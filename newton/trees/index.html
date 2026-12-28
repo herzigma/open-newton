@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+<title>Trees · Open Newton</title>
+<meta name="description" content="Every tree crown over 13 feet that a 2021 laser survey found in Newton, Massachusetts. Find the tallest trees on your street.">
+<meta name="theme-color" content="#00703c">
+<link rel="icon" href="../home/mark.svg">
+<link rel="stylesheet" href="../home/site.css">
+</head>
+<body class="mapped">
+<header class="top"><a class="brand" href="../">Open Newton</a><nav aria-label="Site"><ul><li><a href="../walk/">Walk</a></li><li><a href="../atlas.html">3D atlas</a></li><li><a href="../map/">Parcels</a></li><li><a href="../zoning/">Zoning</a></li><li><a href="../old-maps/">Old maps</a></li><li><a href="../trees/" aria-current="page">Trees</a></li><li><a href="../streets/">Streets</a></li><li><a href="../transit/">Transit</a></li><li><a href="../about/">About</a></li></ul></nav></header>
+<main class="stage">
+<canvas id="map" tabindex="0" aria-label="Map of tree crowns in Newton. Arrow keys move, plus and minus zoom, Home shows all of Newton, Enter picks the center."></canvas>
+<section class="panel" aria-label="Trees">
+<h1>Find the tallest tree on your street</h1>
+<div class="find"><input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Street or address" aria-label="Find a street or address"><ul id="found" role="listbox" hidden></ul></div>
+<div id="detail" aria-live="polite"><p id="total">Loading the tree crowns…</p></div>
+<div id="key" class="key"></div>
+<p class="small">This comes from USGS LiDAR flown March 20 and 21, 2021 (before the leaves came out), so trees may have been cut or planted since. And the survey doesn’t track species.</p>
+</section>
+<div class="zoom" role="group" aria-label="Zoom"><button id="plus" type="button" aria-label="Zoom in">+</button><button id="minus" type="button" aria-label="Zoom out">−</button><button id="fit" type="button" aria-label="Show all of Newton" title="Show all of Newton">⤢</button></div>
+<div id="scale" aria-hidden="true"></div>
+<p class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Trees: USGS 3DEP LiDAR, 2021.</p>
+<noscript><p class="panel">This map needs JavaScript.</p></noscript>
+</main>
+<script type="module" src="trees.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Newton data
+
+Snapshot `newton-2026-12-28`. Every file here is built by the commands in the [main README](../../README.md#rebuild-the-data) and checked by `python -m unittest discover tests`. Coordinates are local US survey feet (or tenths of a foot, where the file says so) east and north of 735000, 2948000 in EPSG:2249, which is near City Hall.
+
+## Files
+
+| Files | What they hold | Source | Terms |
+| --- | --- | --- | --- |
+| `parcels.csv`, `assessor.csv` | 24,136 lots and 30,333 assessor records, fiscal year 2026 | [MassGIS Level 3 parcels](https://www.mass.gov/info-details/massgis-data-property-tax-parcels) with the Newton Assessing Department | Public record |
+| `footprints.csv`, `building-parcel-overlaps.csv` | 29,043 building outlines and the lots they stand on | [MassGIS Building Structures](https://www.mass.gov/info-details/massgis-data-building-structures-2-d), May 2026 | Public record |
+| `lidar-heights.csv`, `walk/green/canopy.json.gz` | Roof height, slope and towers per building, and 117,780 tree crowns | Measured by `newton_lidar` from USGS 3DEP LiDAR, `MA_CentralEastern_2021_B21`, flown March 20 and 21, 2021 | Public domain |
+| `city/` | Street pavement edges, poles, parks, ponds, parking, trails, zoning, villages | [City of Newton open GIS data](https://github.com/NewtonMAGIS/GISData), commit `67e9536`, and [gisweb.newtonma.gov](https://gisweb.newtonma.gov/server/rest/services) | Subject to the Massachusetts public records law. No warranty, and no other license stated |
+| `osm/`, `walk/ground/sidewalks.json.gz`, `walk/ground/centrelines.json.gz`, `walk/fronts/walls.json.gz`, `walk/fronts/signs.json.gz` | Streets, sidewalks, crossings, signals, parks, shop names, some wall materials, and layers derived from them | OpenStreetMap contributors, extract of December 28, 2026 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `layers/` | Ground elevation, rail lines, bus routes, stations | USGS 3DEP and the MBTA schedule feed | Public domain; [MBTA developer license](https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf) |
+| `landmarks.csv` | Wall material of a few landmarks, each with a published source | National Register nomination forms | Public record |
+| `walk/` | The Walk's tiles and small files made from the tables above | As above | As above |
+
+`sources.json` and `cities/newton.py` pin each download by digest (a checksum), date, and count, so we know if a file changes on us.
+
+## What we leave out
+
+Owner names and addresses, assessed values, sale prices and dates, and the names of City staff who edited a layer. Several sources carry them. Our builders never read those fields, and a test fails if one reaches a file.
+
+## Known limits
+
+- Most building outlines were traced from 2011 photos, so newer ones may be missing and a demolished building may still show up.
+- 3,607 structures don't have a measured height, mostly sheds and garages. 286 of those are outlines newer than the 2021 flight (a height from that flight would just describe the building that used to be there).
+- The laser survey was flown before leaf-out, so it under-counts small and thin trees. It doesn't record species, either.
+- OpenStreetMap doesn't map every sidewalk, so a street without one here may still have one in real life.
+- Newton keeps a street tree inventory, and the City released a 2022 copy through a [public records request](https://www.muckrock.com/foi/newton-18/press-inquiry-tree-inventory-153192/). It would add species, but that site doesn't let a script download it.

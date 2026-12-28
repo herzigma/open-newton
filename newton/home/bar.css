@@ -1,0 +1,17 @@
+/* The top bar and palette for the maps that keep their own layout: parcels, streets and transit. */
+:root{--ink:#15302a;--quiet:#48615a;--muted:#48615a;--rule:#c5d3cc;--line:#c5d3cc;--paper:#fff;--cream:#fff;--card:#fff;--teal:#00552d;--pine:#00552d;--accent:#15302a}
+body{font-family:"Gill Sans","Gill Sans Nova","Gill Sans MT","Avenir Next",Candara,"Trebuchet MS","Segoe UI",sans-serif;font-size:15.5px}
+h1,h2,h3{font-family:inherit;letter-spacing:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 26px;padding:12px clamp(16px,3vw,40px);background:#00703c;color:#fff;font-size:17px;line-height:1.5;border:0;height:auto}
+.top a{color:#fff;text-decoration:none;font-weight:400}
+.top a:hover,.top a[aria-current]{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:#ffc845;text-underline-offset:.18em}
+.top .brand{font:700 22px/1.5 "Gill Sans","Gill Sans Nova","Gill Sans MT","Avenir Next",Candara,"Trebuchet MS","Segoe UI",sans-serif;margin-right:auto;letter-spacing:0;color:#fff}
+.top nav{display:block}.top ul{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0;padding:0;list-style:none}
+@media(max-width:720px){.top{padding:10px 16px}.top ul{display:none}}
+body.grid{grid-template-rows:auto minmax(0,1fr);grid-template-areas:none}
+body.grid>.top{grid-area:1/1/2/-1}body.grid>aside,body.grid>main#view,body.grid>main{grid-area:auto}
+/* Streets: its cards float over a full-page map, so they start below the bar. */
+.top{position:relative;z-index:6}
+#side{top:72px}#side~#info,#info{top:72px}
+.card{border-radius:6px}
+@media(max-width:720px){#side{top:60px}#info{top:auto}}

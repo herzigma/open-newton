@@ -1,0 +1,141 @@
+{
+ "schema_version": 1,
+ "layer": "stop-check",
+ "meaning": "Drawn stations and bus stops compared with the stop records the schedule feed tags municipality = Newton. The tag is the publisher's; the boundary is the MassGIS town polygon. A difference is listed with its reason and its distance from the boundary line. Neither list is a survey or a statement about service on a given day.",
+ "feed": {
+  "url": "https://cdn.mbta.com/MBTA_GTFS.zip",
+  "feed_id": "mbta-ma-us",
+  "feed_version": "Winter 2027, 2026-12-24T17:22:21+00:00, version D",
+  "start": "2026-12-17",
+  "end": "2027-04-03",
+  "sha256": "9f5e3a6b599dfb446a2491711e000ac7cba736e47a892de255cdd7afcc126e01",
+  "publisher": "Massachusetts Bay Transportation Authority (MBTA)",
+  "alignment": "approximate: GTFS shapes are drawing aids, not surveyed track or lane centerlines"
+ },
+ "boundary_sha256": "d3b6ca0f9227a8cff35405503c44477824607daae879a6a818ffad8620c5f320",
+ "stations": {
+  "published": [
+   {
+    "id": "place-WML-0081",
+    "name": "Newtonville",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 4428.4
+   },
+   {
+    "id": "place-WML-0091",
+    "name": "West Newton",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 4982.2
+   },
+   {
+    "id": "place-WML-0102",
+    "name": "Auburndale",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 2531.7
+   },
+   {
+    "id": "place-chhil",
+    "name": "Chestnut Hill",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 568.3
+   },
+   {
+    "id": "place-eliot",
+    "name": "Eliot",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 3107.6
+   },
+   {
+    "id": "place-newtn",
+    "name": "Newton Highlands",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 6268.1
+   },
+   {
+    "id": "place-newto",
+    "name": "Newton Centre",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 6499.7
+   },
+   {
+    "id": "place-river",
+    "name": "Riverside",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 1039.0
+   },
+   {
+    "id": "place-waban",
+    "name": "Waban",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 1808.3
+   },
+   {
+    "id": "place-woodl",
+    "name": "Woodland",
+    "municipality": "Newton",
+    "inside_boundary": true,
+    "distance_to_line_ft": 3352.8
+   }
+  ],
+  "drawn": [
+   "place-WML-0081",
+   "place-WML-0091",
+   "place-WML-0102",
+   "place-chhil",
+   "place-eliot",
+   "place-lake",
+   "place-newtn",
+   "place-newto",
+   "place-river",
+   "place-waban",
+   "place-woodl"
+  ],
+  "in_both": [
+   "place-WML-0081",
+   "place-WML-0091",
+   "place-WML-0102",
+   "place-chhil",
+   "place-eliot",
+   "place-newtn",
+   "place-newto",
+   "place-river",
+   "place-waban",
+   "place-woodl"
+  ],
+  "published_not_drawn": [],
+  "drawn_not_published": [
+   {
+    "id": "place-lake",
+    "name": "Boston College",
+    "municipality": "Boston",
+    "inside_boundary": true,
+    "distance_to_line_ft": 22.0
+   }
+  ]
+ },
+ "bus_stops": {
+  "published": 270,
+  "drawn": 269,
+  "in_both": 269,
+  "published_not_drawn": [
+   {
+    "id": "1965",
+    "name": "Boylston St @ Star Market - Service Rd",
+    "municipality": "Newton",
+    "inside_boundary": false,
+    "distance_to_line_ft": 39.0,
+    "reason": "outside the boundary file"
+   }
+  ],
+  "drawn_not_published": []
+ }
+}

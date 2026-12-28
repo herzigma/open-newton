@@ -1,0 +1,45 @@
+{
+  "crs": "EPSG:2249",
+  "excluded_by_town": {
+    "35": 22,
+    "46": 15
+  },
+  "excluded_rows": 37,
+  "extract_rows": 29080,
+  "file_sha256": {
+    "footprints-excluded.csv": "630e7519b8a031a75997a5cd2df7a293311a89957b19f08c5e1b787556066387",
+    "footprints.csv": "3da54bbe907a8db771ede13a4d1508ccac1ea0dfa53a9fdb7c16117cb6ff8654"
+  },
+  "flags": {
+    "crosses_town_line": 62
+  },
+  "heights": "25436 heights from data/newton/lidar-heights.csv",
+  "imagery_years": {
+    "2011": 26247,
+    "2013": 146,
+    "2014": 28,
+    "2015": 42,
+    "2016": 1180,
+    "2017": 48,
+    "2018": 48,
+    "2019": 125,
+    "2021": 305,
+    "2023": 142,
+    "2025": 732
+  },
+  "kept_rows": 29043,
+  "notes": [
+    "imagery_date is SOURCEDATE, the date of the imagery the outline was drawn from. It is not a construction or occupancy date.",
+    "The extract has no height field. height_ft is empty unless a separate height source fills it."
+  ],
+  "rows_with_height": 25436,
+  "snapshot": "newton-2026-12-28",
+  "source": "https://s3.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/shapefiles/structures/structures_poly_207.zip",
+  "source_edition": "2026-05-20",
+  "source_sha256": "92b82b0efee2e491957af6f28b69764dd9bc9c225e329040a76c1f56a394713a",
+  "source_types": {
+    "FOOTPRINT": 40,
+    "ROOFPRINT": 29003
+  },
+  "unit": "US survey foot"
+}

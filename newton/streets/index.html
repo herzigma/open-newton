@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:" />
+    <title>Streets · Open Newton</title>
+    <link rel="icon" href="../home/mark.svg" />
+    <link rel="stylesheet" href="streets.css" />
+    <link rel="stylesheet" href="../home/bar.css" />
+  </head>
+  <body>
+    <header class="top"><a class="brand" href="../">Open Newton</a><nav aria-label="Site"><ul><li><a href="../walk/">Walk</a></li><li><a href="../atlas.html">3D atlas</a></li><li><a href="../map/">Parcels</a></li><li><a href="../zoning/">Zoning</a></li><li><a href="../old-maps/">Old maps</a></li><li><a href="../trees/">Trees</a></li><li><a href="../streets/" aria-current="page">Streets</a></li><li><a href="../transit/">Transit</a></li><li><a href="../about/">About</a></li></ul></nav></header>
+    <canvas id="map" tabindex="0" aria-label="Map of Newton streets. Drag to move, scroll or pinch to zoom, click a feature to see its source."></canvas>
+
+    <div id="side">
+    <header class="card" id="head">
+      <div class="row">
+        <div>
+          <h1>Newton streets</h1>
+        </div>
+        <button id="panelToggle" class="ghost" aria-expanded="true" aria-controls="panel" title="Show or hide layers">Layers</button>
+      </div>
+      <div id="find">
+        <label for="q" class="sr">Search a street, park or place</label>
+        <input id="q" type="search" placeholder="Search a street, park or place" autocomplete="off" spellcheck="false" />
+        <div id="results" role="listbox" hidden></div>
+      </div>
+      <p id="status" class="help" aria-live="polite">Loading the layers…</p>
+    </header>
+
+    <section class="card" id="panel" aria-label="Layers">
+      <fieldset id="osmSet">
+        <legend>
+          <label class="master"><input type="checkbox" id="osmOn" checked /> OpenStreetMap layers</label>
+        </legend>
+        <p class="help" id="osmWhen"></p>
+        <div class="layers" id="osmLayers"></div>
+        <label class="mode"><input type="checkbox" id="widths" /> Color streets by paved width</label>
+        <div id="widthKey" class="key" hidden></div>
+      </fieldset>
+      <fieldset id="citySet">
+        <legend>
+          <label class="master"><input type="checkbox" id="cityOn" checked /> City of Newton layers</label>
+        </legend>
+        <p class="help" id="cityWhen"></p>
+        <div class="layers" id="cityLayers"></div>
+      </fieldset>
+      <p class="help">
+        Each set of layers comes from one source (OpenStreetMap or the City), never merged with the other. Only what’s mapped
+        gets drawn, so a street with no mapped sidewalk won’t show one. Files: <a href="https://github.com/herzigma/open-newton/blob/main/data/newton/README.md">sources and terms</a>.
+      </p>
+      <div class="row tools">
+        <button id="fit" class="ghost">Whole city</button>
+        <button id="square" class="ghost">Newton Centre</button>
+      </div>
+    </section>
+    </div>
+
+    <section class="card" id="info" hidden aria-live="polite">
+      <div class="row">
+        <span id="badge" class="badge"></span>
+        <button id="close" class="ghost" aria-label="Close">×</button>
+      </div>
+      <h2 id="title"></h2>
+      <p id="sub" class="help"></p>
+      <table id="facts"></table>
+      <p id="from" class="help"></p>
+    </section>
+
+    <footer id="credits">
+      <span id="creditOsm"><a href="https://www.openstreetmap.org/copyright" rel="license">(c) OpenStreetMap contributors</a>, ODbL</span>
+      <span id="creditCity">City of Newton open GIS data, without warranty</span>
+      <span id="scale"></span>
+    </footer>
+
+    <noscript><p class="card" style="left:18px;bottom:60px;padding:14px">This map needs JavaScript. The data files are listed in <a href="https://github.com/herzigma/open-newton/blob/main/data/newton/README.md">data/newton</a>.</p></noscript>
+    <script type="module" src="streets.mjs"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.gz binary
+*.glb binary
+*.mp3 binary
+*.jpg binary
+*.mp4 binary
+# Built files. Review the sources and builders instead.
+newton/atlas.html linguist-generated=true -diff
+newton/walk/app.js linguist-generated=true -diff
+newton/map/data.js linguist-generated=true -diff
+newton/transit/data.js linguist-generated=true -diff
+data/newton/** linguist-generated=true

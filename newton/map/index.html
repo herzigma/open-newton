@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parcels · Open Newton</title>
+<meta name="description" content="Find a Newton tax parcel or structure by address, LOC_ID, map-parcel id or STRUCT_ID, and share a link to it.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<link rel="icon" href="../home/mark.svg">
+<link rel="stylesheet" href="map.css">
+<link rel="stylesheet" href="../home/bar.css">
+<script defer src="data.js"></script>
+<script defer src="logic.js"></script>
+<script defer src="map.js"></script>
+</head>
+<body class="grid">
+<header class="top"><a class="brand" href="../">Open Newton</a><nav aria-label="Site"><ul><li><a href="../walk/">Walk</a></li><li><a href="../atlas.html">3D atlas</a></li><li><a href="../map/" aria-current="page">Parcels</a></li><li><a href="../zoning/">Zoning</a></li><li><a href="../old-maps/">Old maps</a></li><li><a href="../trees/">Trees</a></li><li><a href="../streets/">Streets</a></li><li><a href="../transit/">Transit</a></li><li><a href="../about/">About</a></li></ul></nav></header>
+<aside id="panel">
+<a href="../atlas.html" id="atlas" hidden></a>
+<h1>Newton parcel map</h1>
+<p class="note" id="lede">Loading the parcel map…</p>
+<form id="place" role="search" autocomplete="off">
+<label for="q" class="note">Search an address, LOC_ID, map-parcel id (such as 53037 0031) or STRUCT_ID</label>
+<input type="search" id="q" placeholder="1000 Commonwealth Ave" aria-describedby="hint">
+<div id="list" role="listbox" aria-label="Matches"></div>
+</form>
+<p class="note" id="hint">Select any parcel or structure on the map. Your pick stays in the URL, so copying the link reopens it.</p>
+<div id="details" aria-live="polite"></div>
+<details id="about"><summary>Sources and limits</summary><div class="note" id="sources"></div></details>
+<p class="note" id="notice"></p>
+</aside>
+<main id="view">
+<canvas id="map" tabindex="0" aria-label="Map of Newton tax parcels and structures. Use the arrow keys to move and plus or minus to zoom."></canvas>
+<div class="float" id="nav"><button type="button" id="plus" aria-label="Zoom in">+</button><button type="button" id="minus" aria-label="Zoom out">−</button><button type="button" id="fit" aria-label="Whole city">⤢</button></div>
+<div class="float" id="legend"></div>
+<div id="bar"><span id="dist"></span><span id="credit"></span></div>
+<div id="loading">Preparing the map…</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,175 @@
+{
+ "crs": "EPSG:2249",
+ "origin": [
+  735000,
+  2948000
+ ],
+ "unit": "0.1 US survey foot",
+ "coordinates": "integers: tenths of a foot east and north of origin",
+ "source": "osm-newton-overpass",
+ "publisher": "OpenStreetMap contributors via the Overpass API",
+ "extract_timestamp": "2026-12-28T18:20:18Z",
+ "retrieved": "2026-12-28T18:23:53Z",
+ "extract_sha256": "f35f369490838d484bd7bc8d7e095d14fcd4b9c5b41e8d80d16bdb597e00e3b4",
+ "query": "newton_streets/newton.overpassql",
+ "license": "ODbL 1.0",
+ "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+ "attribution": "(c) OpenStreetMap contributors",
+ "notice": "Map data (c) OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0. https://www.openstreetmap.org/copyright",
+ "copyright_url": "https://www.openstreetmap.org/copyright",
+ "layers": [
+  {
+   "layer": "streets",
+   "label": "Street and service ways",
+   "file": "streets.json.gz",
+   "selector": "way with highway in busway, construction, living_street, motorway, motorway_link, primary, primary_link, proposed, raceway, residential, road, secondary, secondary_link, service, tertiary, tertiary_link, track, trunk, trunk_link, unclassified, not footway=sidewalk or footway=crossing",
+   "extract_count": 6117,
+   "count": 6117,
+   "inside": 6045,
+   "kinds": {
+    "line": 6117
+   },
+   "sha256": "7ba58459fe82464a2bed08d83012cb829172b2494df31282508406a9c43afe85",
+   "bytes": 440463
+  },
+  {
+   "layer": "paths",
+   "label": "Footpaths, paths, cycleways and steps",
+   "file": "paths.json.gz",
+   "selector": "way with any other highway value, not footway=sidewalk or footway=crossing",
+   "extract_count": 1782,
+   "count": 1782,
+   "inside": 1762,
+   "kinds": {
+    "line": 1782
+   },
+   "sha256": "fc95603e0e50fb680e53fab31d72bc18e4c9ad139d41350f3c31a924141cb2fa",
+   "bytes": 110942
+  },
+  {
+   "layer": "sidewalks",
+   "label": "Mapped sidewalks",
+   "file": "sidewalks.json.gz",
+   "selector": "way with highway=footway or highway=path and footway=sidewalk",
+   "extract_count": 3600,
+   "count": 3600,
+   "inside": 3561,
+   "kinds": {
+    "line": 3600
+   },
+   "sha256": "b51c53a81bad5f30cac87aaa2783cdd601c8ad8d2a8dff608ce4a82a4936741c",
+   "bytes": 206935
+  },
+  {
+   "layer": "crossings",
+   "label": "Mapped crossings",
+   "file": "crossings.json.gz",
+   "selector": "way with footway=crossing, or node with highway=crossing",
+   "extract_count": 5554,
+   "count": 5554,
+   "inside": 5548,
+   "kinds": {
+    "line": 2334,
+    "point": 3220
+   },
+   "sha256": "3e39a7b7533744b31b47cd16d5620062adbbbcbe18f23f0547a1062f851cc6fb",
+   "bytes": 106001
+  },
+  {
+   "layer": "signals",
+   "label": "Traffic signals",
+   "file": "signals.json.gz",
+   "selector": "node with highway=traffic_signals",
+   "extract_count": 318,
+   "count": 318,
+   "inside": 318,
+   "kinds": {
+    "point": 318
+   },
+   "sha256": "7e00855d889cf0a67e4bc49679232e4276ef669daf86d568c31bbe9f2cac8f54",
+   "bytes": 4957
+  },
+  {
+   "layer": "parks",
+   "label": "Parks, playgrounds, pitches and reservations",
+   "file": "parks.json.gz",
+   "selector": "any element with leisure in park, playground, pitch, nature_reserve, or boundary=protected_area",
+   "extract_count": 426,
+   "count": 426,
+   "inside": 416,
+   "kinds": {
+    "area": 398,
+    "point": 28
+   },
+   "sha256": "ab930bca9bb1d7ae44a200485ecb567abd15d9f2e1b0a06820010214e040e7dd",
+   "bytes": 132234
+  },
+  {
+   "layer": "water",
+   "label": "Water areas and waterways, for context",
+   "file": "water.json.gz",
+   "selector": "way or relation with natural=water, or way with waterway in river, stream, canal, riverbank",
+   "extract_count": 214,
+   "count": 214,
+   "inside": 207,
+   "kinds": {
+    "area": 55,
+    "line": 159
+   },
+   "sha256": "351ee196800eccf6ac9163de1b3f4ddc3024d2643304b23310e4e8dcf527f87e",
+   "bytes": 89335
+  },
+  {
+   "layer": "pools",
+   "label": "Outdoor swimming pools",
+   "file": "pools.json.gz",
+   "selector": "way or relation with leisure=swimming_pool, not location=indoor",
+   "extract_count": 18,
+   "count": 18,
+   "inside": 18,
+   "kinds": {
+    "area": 18
+   },
+   "sha256": "64ff40723a7001c2bd2b67053fad91e12e28ce289bf44ce85b8f3e4453654024",
+   "bytes": 1811
+  },
+  {
+   "layer": "sand",
+   "label": "Sand areas, such as ball-field infields",
+   "file": "sand.json.gz",
+   "selector": "way or relation with natural=sand",
+   "extract_count": 103,
+   "count": 103,
+   "inside": 103,
+   "kinds": {
+    "area": 103
+   },
+   "sha256": "06cac9f121d44f60ab215d0b2039cd5ece2aa8a730f7a20e686faf53cb46da92",
+   "bytes": 21484
+  },
+  {
+   "layer": "boundary",
+   "label": "Newton boundary as mapped in OpenStreetMap",
+   "file": "boundary.json.gz",
+   "selector": "relation 1942017",
+   "extract_count": 1,
+   "count": 1,
+   "inside": 1,
+   "kinds": {
+    "area": 1
+   },
+   "sha256": "51e0015db589e0561d1cda79ec70ecf701f598103fab06e7aa263d46fd746e5c",
+   "bytes": 7075
+  }
+ ],
+ "highway_ways": {
+  "extract": 13833,
+  "written": 13833,
+  "note": "every way with a highway tag is in exactly one of streets, paths, sidewalks or crossings"
+ },
+ "places": {
+  "file": "places.json",
+  "count": 17,
+  "sha256": "80272003cb94f802dab0cbd749fb483e9593a8a92072267420a4e24b7c3b8e43"
+ }
+}

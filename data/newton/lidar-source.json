@@ -1,0 +1,10 @@
+{
+ "project": "MA_CentralEastern_2021_B21",
+ "tileset": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/",
+ "max_level": 10,
+ "nodes": 5077,
+ "points": 233555102,
+ "bytes": 1650071299,
+ "license": "Public domain (U.S. Geological Survey)",
+ "retrieved": "2026-12-28"
+}

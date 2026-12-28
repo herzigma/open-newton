@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'">
+<title>About · Open Newton</title>
+<meta name="description" content="Where Open Newton's data comes from, how old it is, how it was measured and what it gets wrong.">
+<meta name="theme-color" content="#00703c">
+<link rel="icon" href="../home/mark.svg">
+<link rel="stylesheet" href="../home/site.css">
+<link rel="stylesheet" href="about.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="../">Open Newton</a><nav aria-label="Site"><ul><li><a href="../walk/">Walk</a></li><li><a href="../atlas.html">3D atlas</a></li><li><a href="../map/">Parcels</a></li><li><a href="../zoning/">Zoning</a></li><li><a href="../old-maps/">Old maps</a></li><li><a href="../trees/">Trees</a></li><li><a href="../streets/">Streets</a></li><li><a href="../transit/">Transit</a></li><li><a href="../about/" aria-current="page">About</a></li></ul></nav></header>
+<main>
+<h1>About Open Newton</h1>
+<p class="lead">Open Newton is a free 3D map of Newton, Massachusetts, made from public records. It’s an independent project - not a City of Newton site, and the City didn’t review or endorse it.</p>
+
+<h2>Where it came from</h2>
+<p>Burhan Azeem started <a href="https://github.com/burhanazeem/open-cambridge">Open Cambridge</a>, an open 3D map of that city. Nate Aune carried it to a second city as <a href="https://openmedford.org">Open Medford</a>, building from statewide data that covers every town in Massachusetts. Open Newton takes the code from both and adds what Newton’s own records make possible. All three are open source under the MIT license, and <a href="https://github.com/herzigma/open-newton">Newton’s code is on GitHub</a>.</p>
+
+<h2>What the records are, and how old</h2>
+<div class="scroll"><table>
+<thead><tr><th>What</th><th>Source</th><th>Date</th></tr></thead>
+<tbody>
+<tr><td>Building outlines</td><td>MassGIS Building Structures</td><td>May 2026. Most outlines were traced from 2011 photos and 1,304 from 2019 or later.</td></tr>
+<tr><td>Lots, year built, style, stories</td><td>MassGIS parcels with the Newton Assessing Department</td><td>Fiscal year 2026. Owner names, values and sales are left out.</td></tr>
+<tr><td>Roof heights, slopes, steeples and trees</td><td>Our measurements from USGS LiDAR</td><td>Flown March 20 and 21, 2021</td></tr>
+<tr><td>Street pavement and curbs, poles, parks, ponds, parking, trails</td><td>City of Newton open GIS data</td><td>December 2026</td></tr>
+<tr><td>Zoning and the village center overlay</td><td>City of Newton map server</td><td>December 28, 2026</td></tr>
+<tr><td>Street names, sidewalks, crossings, signals, shop names, some wall materials</td><td>OpenStreetMap contributors, under the ODbL</td><td>December 28, 2026</td></tr>
+<tr><td>Trains, buses and stops</td><td>MBTA schedule feed, and live positions while you have them on</td><td>Winter 2027 schedule</td></tr>
+<tr><td>Old maps and aerial photos</td><td>City of Newton map server</td><td>1831 to 2015</td></tr>
+</tbody>
+</table></div>
+<p>If you have a zoning, assessing, or planning question, go straight to the City’s own records. The lot lines here are just for getting your bearings, not a survey.</p>
+
+<h2>How buildings get their shape</h2>
+<p>In March 2021, a plane flew over Newton and mapped the ground and rooftops with a laser. For each building outline, we take the laser points that hit its roof and subtract the ground beside it. That gives us a height for 25,436 of the 29,043 buildings (including 98% of those larger than 800 square feet). Those same points show whether a roof is flat or pitched, how steep it is, and where a steeple or cupola stands. On 700 buildings where OpenStreetMap volunteers had already recorded the roof type, the laser agreed 692 times.</p>
+<p>A building finished after March 2021 doesn’t have a measured height, so the Walk (the street-level view) draws it from the assessor’s story count - and its card says so.</p>
+
+<h2>What’s made up</h2>
+<p>Colors, windows, doors, porches, plantings, people, and cars. Nobody keeps a public record of those, so the Walk picks them from a building’s age, style, and use. Wall materials come from OpenStreetMap for about 960 buildings; the rest follow the same proportions (so Newton’s Tudors are drawn mostly in brick and its Victorians in wood).</p>
+<p>We compared about a dozen buildings with street-level photos and fixed the mistakes that pointed to a rule we could change for similar buildings. City Hall, for one, first came out as an eight-story office block. Its cupola set the height, and the phone masts on its roof outvoted it in the assessor’s file, where each one has a record of its own. Plenty of single buildings will still look wrong. If you spot one, <a href="https://github.com/herzigma/open-newton/issues">open an issue on GitHub</a> with the address.</p>
+
+<h2>Your privacy</h2>
+<p>There aren’t any accounts, cookies, or tracking on this site, and “Your location” stays in your browser. GitHub hosts the pages and, like any web host, sees each visitor’s IP address. Only three features contact another server, and only while you’re using them: old maps (the City of Newton), plus live departures and live vehicles (the MBTA).</p>
+
+<h2>Files</h2>
+<p>If you want to see what’s under the hood, the <a href="https://github.com/herzigma/open-newton/blob/main/data/newton/README.md">data notes</a> list every file, its source, and its terms.</p>
+</main>
+<footer class="foot"><p>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Data from the City of Newton, provided without warranty, MassGIS, USGS and the MBTA.</p></footer>
+</body>
+</html>

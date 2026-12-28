@@ -1,0 +1,23 @@
+{
+  "file_sha256": {
+    "building-parcel-overlaps.csv": "a23c29dee54ca6a71c3c894270556c10c208763cb315aff9c65b9c4b26bc6781"
+  },
+  "footprints": 29043,
+  "footprints_by_parcels_touched": {
+    "1": 26447,
+    "10": 1,
+    "2": 2249,
+    "3": 275,
+    "4": 53,
+    "5": 13,
+    "6": 2,
+    "7": 2,
+    "8": 1
+  },
+  "footprints_with_largest_share_under_90pct": 754,
+  "footprints_with_no_overlap": 0,
+  "footprints_with_second_share_5pct_or_more": 1082,
+  "overlap_rows": 32091,
+  "rule": "Every positive-area intersection of a footprint and a tax parcel polygon, slivers included. Line and point contacts are left out.",
+  "snapshot": "newton-2026-12-28"
+}

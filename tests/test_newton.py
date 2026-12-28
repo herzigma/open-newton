@@ -1,0 +1,121 @@
+"""Checks of the committed data and pages. Standard library only.
+
+    python -m unittest discover tests
+"""
+import csv
+import gzip
+import json
+import math
+import re
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA, SITE = ROOT / "data/newton", ROOT / "newton"
+sys.path.insert(0, str(ROOT))
+
+
+def load(path):
+    raw = (DATA / path).read_bytes()
+    return json.loads(gzip.decompress(raw) if path.endswith(".gz") else raw)
+
+
+def table(name):
+    with (DATA / name).open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+class Data(unittest.TestCase):
+    def test_every_builder_check_passes(self):
+        for args in (["-m", "newton_streets.check"], ["-m", "newton_walk.check"], ["-m", "newton_walk.pavement", "--check"],
+                     ["-m", "newton_walk.fronts", "--check"], ["-m", "newton_walk.ground", "--check"], ["-m", "newton_walk.feel", "--check"],
+                     ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_lidar.measure", "--check"]):
+            with self.subTest(check=args[1]):
+                r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_no_personal_fields(self):
+        """Owner names, sales, values and staff names are in several sources and must reach no output."""
+        bad = re.compile(rb'"?(owner1?|own_addr|own_co|ls_price|sale_price|sale_date1?|ls_book|total_val|creator|editor)"?\s*[:,]', re.I)
+        for path in [*DATA.rglob("*"), SITE / "map/data.js", SITE / "transit/data.js"]:
+            if path.is_file() and path.suffix in (".csv", ".json", ".gz", ".js", ".geojson"):
+                raw = path.read_bytes()
+                raw = gzip.decompress(raw) if path.suffix == ".gz" else raw
+                hit = bad.search(raw[:4000] if path.suffix == ".csv" else raw)
+                self.assertIsNone(hit, f"{path.relative_to(ROOT)}: {hit and hit.group()}")
+
+    def test_heights_follow_house_styles(self):
+        parcels = {r["source_row"]: r for r in table("parcels.csv")}
+        lot = {r["source_row"]: r["parcel_source_row"] for r in table("building-parcel-overlaps.csv") if r["rank"] == "1"}
+        by = {}
+        for f in table("footprints.csv"):
+            if f["height_ft"] and float(f["gis_area_sqft"]) > 800:
+                by.setdefault(parcels[lot[f["source_row"]]]["style"], []).append(float(f["height_ft"]))
+        mid = {k: sorted(v)[len(v) // 2] for k, v in by.items()}
+        self.assertLess(mid["Ranch"], mid["Cape Cod"])
+        self.assertLess(mid["Cape Cod"], mid["Colonial"])
+        self.assertLess(mid["Colonial"], mid["Victorian"])
+
+    def test_measured_roofs_agree_with_openstreetmap(self):
+        pitched = {r[0]: r[1] for r in load("walk/fronts/roofs.json.gz")["rows"]}
+        known = [(pitched[r[0]], r[2] != "flat") for r in load("walk/fronts/walls.json.gz")["rows"] if r[2] and r[0] in pitched]
+        self.assertGreater(len(known), 600)
+        self.assertGreater(sum(bool(a) == b for a, b in known) / len(known), 0.97)
+
+    def test_city_hall_is_not_an_office_block(self):
+        """Its cupola once set its height, and the phone masts on its roof its use."""
+        row = next(int(r["source_row"]) for r in table("building-parcel-overlaps.csv") if r["loc_id"] == "F_735080_2948099" and r["rank"] == "1")
+        d = load("walk/fronts/fronts.json.gz")
+        parcel = d["parcels"][next(s for s in d["structures"] if s[0] == row)[1]]
+        self.assertEqual(d["fronts"][parcel[6]], "civic")
+        self.assertEqual(parcel[8], "1000 COMMONWEALTH AVE")
+        height = dict(load("walk/heights.json.gz")["rows"])[row] / 10
+        self.assertTrue(45 < height < 70, height)
+        tower = next(r for r in load("walk/fronts/roofs.json.gz")["rows"] if r[0] == row)[3]
+        self.assertTrue(100 < tower[3] / 10 < 125, tower)
+
+    def test_openstreetmap_derivatives_carry_the_odbl(self):
+        for path in ("walk/ground/sidewalks.json.gz", "walk/ground/centrelines.json.gz", "walk/fronts/walls.json.gz"):
+            self.assertIn("ODbL", load(path)["license"], path)
+
+    def test_transit(self):
+        shapes = load("layers/service-shapes.json")
+        names = {s["name"] for s in shapes["stations"]}
+        self.assertLessEqual({"Riverside", "Woodland", "Waban", "Eliot", "Newton Highlands", "Newton Centre", "Chestnut Hill",
+                              "Newtonville", "West Newton", "Auburndale"}, names)
+
+
+class Pages(unittest.TestCase):
+    pages = [ROOT / "index.html", *sorted(SITE.glob("*.html")), *sorted(SITE.glob("*/index.html"))]
+
+    def test_local_links_exist(self):
+        for page in self.pages:
+            text = re.sub(r"<script type=\"application/octet-stream\".*?</script>|<!--.*?-->", "", page.read_text(encoding="utf-8"), flags=re.S)
+            for link in re.findall(r'(?:href|src)="([^"#?]+)[^"]*"', text):
+                if re.match(r"[a-z]+:", link) or "${" in link or "@@" in link:
+                    continue
+                target = (page.parent / link).resolve()
+                self.assertTrue(target.is_file() or (target / "index.html").is_file(), f"{page.relative_to(ROOT)} -> {link}")
+
+    def test_no_other_town(self):
+        for page in self.pages:
+            text = page.read_text(encoding="utf-8")
+            if page.name != "atlas.html":
+                self.assertNotRegex(text, r"Tufts|Mystic|Fells|unconfirmed", page.relative_to(ROOT))
+
+    def test_openstreetmap_is_credited(self):
+        for name in ("index.html", "zoning/index.html", "old-maps/index.html", "trees/index.html", "streets/index.html"):
+            self.assertIn("openstreetmap.org/copyright", (SITE / name).read_text(encoding="utf-8"), name)
+
+    def test_village_links_open_a_place(self):
+        places = {p["key"] for p in load("osm/places.json")["places"]}
+        links = set(re.findall(r'href="walk/#([a-z-]+)"', (SITE / "index.html").read_text(encoding="utf-8")))
+        self.assertEqual(len(places), 17)
+        self.assertGreaterEqual(len(links), 13)
+        self.assertLessEqual(links, places)
+
+
+if __name__ == "__main__":
+    unittest.main()

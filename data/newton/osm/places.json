@@ -1,0 +1,415 @@
+{
+ "crs": "EPSG:2249",
+ "origin": [
+  735000,
+  2948000
+ ],
+ "unit": "0.1 US survey foot",
+ "coordinates": "integers: tenths of a foot east and north of origin",
+ "source": "osm-newton-overpass",
+ "publisher": "OpenStreetMap contributors via the Overpass API",
+ "extract_timestamp": "2026-12-28T18:20:18Z",
+ "retrieved": "2026-12-28T18:23:53Z",
+ "extract_sha256": "f35f369490838d484bd7bc8d7e095d14fcd4b9c5b41e8d80d16bdb597e00e3b4",
+ "query": "newton_streets/newton.overpassql",
+ "license": "ODbL 1.0",
+ "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+ "attribution": "(c) OpenStreetMap contributors",
+ "notice": "Map data (c) OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0. https://www.openstreetmap.org/copyright",
+ "copyright_url": "https://www.openstreetmap.org/copyright",
+ "layer": "places",
+ "count": 17,
+ "places": [
+  {
+   "key": "newton-centre",
+   "name": "Newton Centre",
+   "point": [
+    36721,
+    -25607
+   ],
+   "bbox": [
+    36721,
+    -25607,
+    36721,
+    -25607
+   ],
+   "source": [
+    {
+     "id": "node/158843606",
+     "osm_name": "Newton Centre",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158843606"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "west-newton",
+   "name": "West Newton",
+   "point": [
+    -48276,
+    44841
+   ],
+   "bbox": [
+    -48276,
+    44841,
+    -48276,
+    44841
+   ],
+   "source": [
+    {
+     "id": "node/158843651",
+     "osm_name": "West Newton",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158843651"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "newtonville",
+   "name": "Newtonville",
+   "point": [
+    3626,
+    49724
+   ],
+   "bbox": [
+    3626,
+    49724,
+    3626,
+    49724
+   ],
+   "source": [
+    {
+     "id": "node/158842519",
+     "osm_name": "Newtonville",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158842519"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "newton-corner",
+   "name": "Newton Corner",
+   "point": [
+    64315,
+    74776
+   ],
+   "bbox": [
+    64315,
+    74776,
+    64315,
+    74776
+   ],
+   "source": [
+    {
+     "id": "node/158861525",
+     "osm_name": "Newton Corner",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158861525"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "nonantum",
+   "name": "Nonantum",
+   "point": [
+    16135,
+    83537
+   ],
+   "bbox": [
+    16135,
+    83537,
+    16135,
+    83537
+   ],
+   "source": [
+    {
+     "id": "node/158842513",
+     "osm_name": "Nonantum",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158842513"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "auburndale",
+   "name": "Auburndale",
+   "point": [
+    -104611,
+    39147
+   ],
+   "bbox": [
+    -104611,
+    39147,
+    -104611,
+    39147
+   ],
+   "source": [
+    {
+     "id": "node/158857484",
+     "osm_name": "Auburndale",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158857484"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "waban",
+   "name": "Waban",
+   "point": [
+    -60213,
+    -38610
+   ],
+   "bbox": [
+    -60213,
+    -38610,
+    -60213,
+    -38610
+   ],
+   "source": [
+    {
+     "id": "node/158843872",
+     "osm_name": "Waban",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158843872"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "newton-highlands",
+   "name": "Newton Highlands",
+   "point": [
+    6345,
+    -55240
+   ],
+   "bbox": [
+    6345,
+    -55240,
+    6345,
+    -55240
+   ],
+   "source": [
+    {
+     "id": "node/158917941",
+     "osm_name": "Newton Highlands",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158917941"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "upper-falls",
+   "name": "Newton Upper Falls",
+   "point": [
+    -32387,
+    -100843
+   ],
+   "bbox": [
+    -32387,
+    -100843,
+    -32387,
+    -100843
+   ],
+   "source": [
+    {
+     "id": "node/158917208",
+     "osm_name": "Newton Upper Falls",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158917208"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "lower-falls",
+   "name": "Newton Lower Falls",
+   "point": [
+    -129432,
+    -41558
+   ],
+   "bbox": [
+    -129432,
+    -41558,
+    -129432,
+    -41558
+   ],
+   "source": [
+    {
+     "id": "node/158807334",
+     "osm_name": "Newton Lower Falls",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158807334"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "chestnut-hill",
+   "name": "Chestnut Hill",
+   "point": [
+    118536,
+    -37210
+   ],
+   "bbox": [
+    118536,
+    -37210,
+    118536,
+    -37210
+   ],
+   "source": [
+    {
+     "id": "node/6841549328",
+     "osm_name": "Chestnut Hill",
+     "place": null,
+     "url": "https://www.openstreetmap.org/node/6841549328"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "thompsonville",
+   "name": "Thompsonville",
+   "point": [
+    68047,
+    -63905
+   ],
+   "bbox": [
+    68047,
+    -63905,
+    68047,
+    -63905
+   ],
+   "source": [
+    {
+     "id": "node/158823525",
+     "osm_name": "Thompsonville",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/158823525"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "oak-hill",
+   "name": "Oak Hill",
+   "point": [
+    57050,
+    -136331
+   ],
+   "bbox": [
+    57050,
+    -136331,
+    57050,
+    -136331
+   ],
+   "source": [
+    {
+     "id": "node/7159916070",
+     "osm_name": "Oak Hill",
+     "place": "village",
+     "url": "https://www.openstreetmap.org/node/7159916070"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "city-hall",
+   "name": "City Hall",
+   "point": [
+    -837,
+    1060
+   ],
+   "bbox": [
+    -837,
+    1060,
+    -837,
+    1060
+   ],
+   "source": [
+    {
+     "id": "node/257584252",
+     "osm_name": "Newton City Hall",
+     "place": "townhall",
+     "url": "https://www.openstreetmap.org/node/257584252"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "heartbreak-hill",
+   "name": "Heartbreak Hill",
+   "point": [
+    56687,
+    -2638
+   ],
+   "bbox": [
+    56687,
+    -2638,
+    56687,
+    -2638
+   ],
+   "source": [
+    {
+     "id": "node/67501171",
+     "osm_name": "Heartbreak Hill (Bottom/Start)",
+     "place": "hill",
+     "url": "https://www.openstreetmap.org/node/67501171"
+    }
+   ],
+   "position": "the source node"
+  },
+  {
+   "key": "crystal-lake",
+   "name": "Crystal Lake",
+   "point": [
+    20610,
+    -34988
+   ],
+   "bbox": [
+    13720,
+    -42778,
+    27500,
+    -27197
+   ],
+   "source": [
+    {
+     "id": "way/117315100",
+     "osm_name": "Crystal Lake",
+     "place": "water",
+     "url": "https://www.openstreetmap.org/way/117315100"
+    }
+   ],
+   "position": "centre of the bounding box of the source elements"
+  },
+  {
+   "key": "echo-bridge",
+   "name": "Echo Bridge",
+   "point": [
+    -49424,
+    -80868
+   ],
+   "bbox": [
+    -51039,
+    -82590,
+    -47808,
+    -79146
+   ],
+   "source": [
+    {
+     "id": "way/49666456",
+     "osm_name": "Echo Bridge",
+     "place": null,
+     "url": "https://www.openstreetmap.org/way/49666456"
+    }
+   ],
+   "position": "centre of the bounding box of the source elements"
+  }
+ ]
+}

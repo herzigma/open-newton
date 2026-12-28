@@ -1,0 +1,43 @@
+{
+  "assessor_rows": 30333,
+  "assessor_rows_on_a_tax_parcel": 30292,
+  "assessor_rows_with_blank_loc_id": 15,
+  "crs": "EPSG:2249",
+  "distinct_loc_ids": 24136,
+  "file_sha256": {
+    "assessor.csv": "0dcd622535f0c7d8c5e30fab4e427e0b1eda2363a8eefe0dcb45d6c7e45e6a49",
+    "parcels.csv": "9ae30963c9978f7deec10f1447ced90bf9a647bab2188e33bc1e0786c7b9b027"
+  },
+  "fiscal_year": 2026,
+  "flags": {
+    "area_diff_over_5pct": 3930,
+    "geometry_repaired": 4,
+    "lot_size_differs_across_rows": 62,
+    "multipart": 15,
+    "multiple_assessor_rows": 1621,
+    "no_assessor_row": 178,
+    "no_recorded_area": 183,
+    "row_or_water": 76
+  },
+  "geometry_repairs": 4,
+  "notes": [
+    "recorded_area_sqft is LOT_SIZE x 43,560, which assumes LOT_UNITS A means acres. The package does not define A; the MassGIS Level 3 standard would settle it.",
+    "gis_area_sqft is measured from the polygon after reprojection, in US survey square feet.",
+    "Parcel fields from the assessor table are filled only when the parcel has exactly one assessor record, except an address that all its records share; every record is in assessor.csv."
+  ],
+  "parcel_rows": 24136,
+  "parcels_with_assessor_rows": 23958,
+  "parcels_with_one_assessor_row": 22337,
+  "parcels_with_recorded_area": 23891,
+  "poly_types": {
+    "FEE": 24060,
+    "RAIL_ROW": 15,
+    "ROW": 35,
+    "WATER": 26
+  },
+  "snapshot": "newton-2026-12-28",
+  "source": "https://s3.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/shapefiles/l3parcels/L3_SHP_M207_NEWTON.zip",
+  "source_sha256": "a30be98482b783cd3bbe92eeb31e34de477594eb760021a9d11cdf5b3245b31e",
+  "unit": "US survey foot",
+  "use_codes_without_description": []
+}

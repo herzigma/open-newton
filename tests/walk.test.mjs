@@ -1,0 +1,128 @@
+// Node tests of the Walk's pure modules against the committed data:  node --test tests/walk.test.mjs
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {test} from "node:test";
+import {gunzipSync} from "node:zlib";
+import {frontsTable, plan, shapeTable} from "../newton/walk/src/fronts.mjs";
+import {heightTable, terrain} from "../newton/walk/src/geo.mjs";
+import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
+import {recordedPoles} from "../newton/walk/src/life-streets.mjs";
+import {streetSection} from "../newton/walk/src/streets.mjs";
+import {roadWidth} from "../newton/walk/src/style.mjs";
+import {project, unproject} from "../newton/walk/src/vehicles.mjs";
+import {VIEWS} from "../newton/walk/src/views.mjs";
+import {widthClass} from "../newton/streets/model.mjs";
+
+const load = f => {
+  const raw = readFileSync(new URL("../data/newton/" + f, import.meta.url));
+  return JSON.parse(f.endsWith(".gz") ? gunzipSync(raw) : raw);
+};
+const streets = load("osm/streets.json.gz").features, widths = load("city/road-widths.json").ways;
+const ground = terrain(load("layers/terrain.json")).height;
+
+const away = (x, y, line) => {
+  let best = Infinity;
+  for (let k = 0; k < line.length - 2; k += 2) {
+    const [ax, ay, bx, by] = line.slice(k, k + 4).map(v => v / 10), dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+  }
+  return best;
+};
+
+test("longitude and latitude land on the Newton grid", () => {
+  const [x, y] = project(-71.208917, 42.337403); // City Hall, from pyproj
+  assert.ok(Math.hypot(x + 135, y - 113) < 12, `${x}, ${y}`);
+  if (unproject) {
+    const [lon, lat] = unproject(x, y);
+    assert.ok(Math.abs(lon + 71.208917) < 1e-6 && Math.abs(lat - 42.337403) < 1e-6);
+  }
+});
+
+test("the painted ground never shows through the street laid on it", () => {
+  const land = terrain(load("layers/terrain.json"));
+  assert.ok([land.west, land.north].every(v => v % land.step === 0), "grid posts miss the ground tiles");
+  // viewer/terrain.js lays streets on 25 ft cells, each cut from its north-west to its south-east corner.
+  const street = (x, y) => {
+    const L = 25, w = Math.floor(x / L) * L, n = Math.ceil(y / L) * L, s = (x - w) / L, t = (n - y) / L;
+    const a = land.surface(w, n), d = land.surface(w + L, n - L);
+    if (s >= t) return a + s * (land.surface(w + L, n) - a) + t * (d - land.surface(w + L, n));
+    return a + t * (land.surface(w, n - L) - a) + s * (d - land.surface(w, n - L));
+  };
+  // Just enough of three.js for groundMesh to hand back its triangles.
+  const THREE = {Float32BufferAttribute: class { constructor(a) { this.a = a; } }, MeshLambertMaterial: class {},
+    BufferGeometry: class { setAttribute(k, v) { this[k] = v.a; } setIndex(i) { this.i = i; } computeVertexNormals() {} computeBoundingSphere() {} },
+    Mesh: class { constructor(g) { this.geometry = g; } }};
+  let worst = 0;
+  for (const [i, j] of [[5, -1], [0, 0], [-7, -4], [3, 6], [11, -4], [-4, -9]]) { // hills and flat ground
+    const {position: p, i: index} = groundMesh(THREE, i, j, land.surface, land.step, null, {}).geometry;
+    for (let k = 0; k < index.length; k += 3)
+      for (const [a, b, c] of [[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4]]) {
+        const [x, z, y] = [0, 1, 2].map(m => (a * p[3 * index[k] + m] + b * p[3 * index[k + 1] + m] + c * p[3 * index[k + 2] + m]) / (a + b + c));
+        worst = Math.max(worst, Math.abs(z - street(x, -y)));
+      }
+  }
+  assert.ok(worst < 0.01, `${worst.toFixed(2)} ft apart`);
+});
+
+test("every opening view stands on the street it names", () => {
+  for (const [key, v] of Object.entries(VIEWS)) {
+    const d = Math.min(...streets.filter(f => f.tags.name === v.street).flatMap(f => f.g.map(l => away(v.x, v.y, l))));
+    assert.ok(d < 25, `${key} is ${d.toFixed(0)} ft from ${v.street}`);
+  }
+});
+
+test("a street takes its measured width before a mapped or default one", () => {
+  assert.equal(roadWidth({highway: "residential", width: "10", pavement_ft: 24.9}), 24.9);
+  assert.ok(roadWidth({highway: "residential", width: "10"}) > 32);
+  assert.equal(widthClass([19.9, 5]), "a");
+  assert.equal(widthClass([24, 5]), "c");
+  assert.equal(widthClass(undefined), "none");
+});
+
+test("moved centre lines keep their junctions", () => {
+  const moved = load("walk/ground/centrelines.json.gz").ways, to = new Map();
+  for (const f of streets)
+    for (const [i, l] of f.g.entries())
+      for (let k = 0; k < l.length; k += 2) {
+        const at = l[k] + "," + l[k + 1], now = moved[f.id] ? moved[f.id][i][k] + "," + moved[f.id][i][k + 1] : at;
+        assert.equal(to.get(at) ?? now, now, `a junction at ${at} came apart`);
+        to.set(at, now);
+        const [x, y] = now.split(",").map(Number);
+        assert.ok(Math.hypot(x - l[k], y - l[k + 1]) <= 152);
+      }
+});
+
+test("the street section draws the City's pavement and kerbs", () => {
+  const pave = load("walk/ground/pavement.json.gz"), walks = load("walk/ground/sidewalks.json.gz");
+  const s = streetSection({"osm:streets": streets.map(f => ({...f, tags: {...f.tags, pavement_ft: widths[f.id]?.[0]}})), "city:pavement": pave,
+    "osm:sidewalk-areas": walks.walks.flatMap(([id, surface, polys]) => polys.map(g => ({id, kind: "area", tags: {surface}, g}))),
+    "city:pavement-edges": load("city/pavement-edges.json.gz").features, "osm:sidewalks": load("osm/sidewalks.json.gz").features});
+  const near = s.fitRoads(3692, -2470, 300); // Centre Street in Newton Centre
+  assert.ok(near.length > 0 && near.length < 400);
+  assert.ok(s.curbs.length > 15000);
+  assert.ok(s.walks.length > 3000);
+});
+
+test("poles carry a lamp only where the City records one", () => {
+  const poles = recordedPoles({index: {near() {}}}, load("city/poles.json.gz").features).box(3000, -3200, 4400, -1800);
+  assert.ok(poles.length > 40);
+  assert.ok(poles.some(p => p.lit) && poles.some(p => !p.lit));
+});
+
+test("buildings near the village centres can all be planned, and no plan is out of scale", () => {
+  const fronts = frontsTable(load("walk/fronts/fronts.json.gz")), heights = heightTable(load("walk/heights.json.gz"));
+  const shapes = shapeTable(load("walk/fronts/roofs.json.gz"), load("walk/fronts/walls.json.gz"));
+  let planned = 0, hall = null;
+  for (const [i, j] of [[3, -3], [-5, 4], [0, 4], [0, -6], [-7, -4], [5, -1], [3, 6], [-1, 0], [0, 0]])
+    for (const b of load(`walk/tiles/${i}_${j}.json.gz`).b) {
+      const info = fronts.get(b[0]), p = plan(b, boxOf(b, heights, ground), info, ground, null, shapes.get(b[0]));
+      if (!p) continue;
+      planned++;
+      assert.ok(p.eave > p.floor && p.top >= p.eave && p.levels >= 1 && p.levels < 20, `row ${b[0]}`);
+      if (p.cls === "house" && info?.main && info.stories >= 2 && p.top - p.floor > 24) assert.ok(p.levels >= 2, `row ${b[0]} lost a storey`);
+      if (info?.address === "1000 COMMONWEALTH AVE") hall = p;
+    }
+  assert.ok(planned > 500, `${planned} planned`);
+  assert.ok(hall && hall.levels === 2 && hall.tower && hall.look.finish === "brick", "City Hall is two storeys of brick with a cupola");
+});

@@ -1,0 +1,45 @@
+{
+ "osm": {
+  "sha256": "f35f369490838d484bd7bc8d7e095d14fcd4b9c5b41e8d80d16bdb597e00e3b4",
+  "timestamp": "2026-12-28T18:20:18Z",
+  "retrieved": "2026-12-28T18:23:53Z",
+  "elements": 57790
+ },
+ "city": {
+  "repo": "https://github.com/NewtonMAGIS/GISData",
+  "commit": "67e95367756d3b3808d0f91529f27f9aa57f42de",
+  "commit_date": "2026-12-03"
+ },
+ "live": {
+  "fields": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/Basemap4Esri/MapServer/12",
+   "sha256": "708123ba390b13cfd9e66b6a33e5f425991019441cff50671dd00be9895f6662",
+   "retrieved": "2026-12-28T18:23:54Z",
+   "count": 505
+  },
+  "trails": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/TrailMaps/MapServer/2",
+   "sha256": "2878372b61b1ea95eb89472ad936ee6efcc3f79fa8bee24544df58ef9f2697dd",
+   "retrieved": "2026-12-28T18:23:54Z",
+   "count": 1004
+  },
+  "bikeways": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer/22",
+   "sha256": "4dac288eb72d9f46f367c9da82eb2334ab165bb0e0dd23de884783ddf1fdd97e",
+   "retrieved": "2026-12-28T18:23:55Z",
+   "count": 154
+  },
+  "village-overlay": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer/23",
+   "sha256": "568bddb3fb6ab11ea53bbae658584732650057bb30f3961bf4db8e2509610ab6",
+   "retrieved": "2026-12-28T18:23:55Z",
+   "count": 181
+  },
+  "zoning-live": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer/24",
+   "sha256": "f1e6477b4588bc871844097970eb03cc1d0d37a9b590cc76d54d0dd2ca4dffe0",
+   "retrieved": "2026-12-28T18:24:00Z",
+   "count": 2350
+  }
+ }
+}

@@ -1,0 +1,100 @@
+"""The registered inputs of the street data. Values read from the files on 2026-12-28 UTC.
+
+data/newton/sources.json, written by newton_streets.fetch, holds the digest, timestamp and count of the
+OpenStreetMap extract and of each live City layer. The City's GitHub files are pinned by commit.
+"""
+import json
+from dataclasses import dataclass, field
+
+from newton_streets import ROOT
+
+REGISTER = ROOT / "data/newton/sources.json"
+
+# ---------- OpenStreetMap ----------
+OSM_SOURCE_ID = "osm-newton-overpass"
+OSM_RAW = ROOT / "sources/newton/streets/newton-osm-raw.json"
+OSM_QUERY = "newton_streets/newton.overpassql"
+OSM_BOUNDARY_RELATION = 1942017         # Newton, admin_level 8
+
+# ---------- City of Newton GIS ----------
+CITY_REPO = "https://github.com/NewtonMAGIS/GISData"
+CITY_COMMIT = "67e95367756d3b3808d0f91529f27f9aa57f42de"
+CITY_COMMIT_DATE = "2026-12-03"
+CITY_DIR = ROOT / "sources/newton/city-gis"
+LIVE_DIR = ROOT / "sources/newton/city-live"
+LIVE_SERVER = "https://gisweb.newtonma.gov/server/rest/services/"
+
+
+@dataclass(frozen=True)
+class CityLayer:
+    key: str        # output file name, data/newton/city/<key>.json.gz
+    group: str      # how the page groups it
+    label: str      # plain words for the legend
+    kind: str       # polygon, line or point
+    source: str     # a path in the City repository, or "live:<key in LIVE>"
+    fields: dict = field(default_factory=dict)  # published field -> output name. Nothing else is copied.
+    keep: object = None      # function of the published properties
+    const: dict = field(default_factory=dict)   # added to every feature
+
+
+# Layers the City serves but does not put on GitHub. Only these fields are requested: the trails layer
+# also names the staff who drew each line, which is never downloaded.
+LIVE = {
+    "fields": ("Basemap4Esri/MapServer/12", "Name,Surface,Sport"),
+    "trails": ("TrailMaps/MapServer/2", "Name,Type,Site,SurfaceType,Accessible"),
+    "bikeways": ("Data/MapServer/22", "Name,Status,FacilityType"),
+    "village-overlay": ("Data/MapServer/23", "Zone,Name"),
+    "zoning-live": ("Data/MapServer/24", "Zoning,POLY_TYPE,LastEdit"),
+}
+
+OPEN = "Open Space/OpenSpace.geojson"
+OPEN_FIELDS = {"Name": "NAME", "OS_Type": "TYPE", "Pub_Access": "ACCESS"}
+
+
+def _os(*types):
+    return lambda p: p["OS_Type"] in types
+
+
+CITY_LAYERS = (
+    CityLayer("parks-rec", "parks", "Parks and school grounds", "polygon", OPEN, OPEN_FIELDS,
+              _os("PARKS", "SCHOOL", "GOLF")),
+    CityLayer("open-space", "parks", "Conservation land, reservations, aqueducts and medians", "polygon", OPEN,
+              OPEN_FIELDS, _os("CON COMM", "DCR", "AQUEDUCT", "MEDIAN", "VACANT", "EXEMPT")),
+    CityLayer("cemeteries", "parks", "Cemeteries", "polygon", OPEN, OPEN_FIELDS, _os("CEM")),
+    CityLayer("recreation", "parks", "Sports fields and courts", "polygon", "live:fields",
+              {"Name": "NAME", "Surface": "SURFACE", "Sport": "SPORT"}),
+    CityLayer("trails", "trails", "Trails", "line", "live:trails",
+              {"Name": "NAME", "Type": "TYPE", "Site": "SITE", "SurfaceType": "SURFACE", "Accessible": "ACCESSIBLE"}),
+    CityLayer("bikeways", "bike", "Bicycle network", "line", "live:bikeways",
+              {"Name": "NAME", "Status": "STATUS", "FacilityType": "TYPE"}),
+    CityLayer("ponds", "water", "Ponds and lakes", "polygon", "Surface Waters/SurfaceWater.geojson",
+              {"NAME": "NAME"}, lambda p: p["DISPLAY"] in (1, 2) and (p["NAME"] or "").strip() != "Charles River"),
+    CityLayer("charles-river", "water", "Charles River", "polygon", "Surface Waters/SurfaceWater.geojson",
+              {"NAME": "NAME"}, lambda p: (p["NAME"] or "").strip() == "Charles River"),
+    CityLayer("streams", "water", "Brooks", "line", "Streams/Streams.geojson",
+              {"NAME": "NAME", "TYPE": "TYPE", "Flow": "FLOW"}),
+    CityLayer("parking-lots", "parking", "Mapped parking lots", "polygon", "Parking Lots/ParkingLots.geojson",
+              {"Name": "NAME", "Type": "TYPE", "NumSpaces": "SPACES"}),
+    CityLayer("asphalt-paint", "parking", "Parking lot stripes", "line", "Parking Lots/ParkingLines.geojson",
+              const={"Type": "PARKING"}),
+    CityLayer("poles", "poles", "Utility poles and streetlights", "point", "Utility Poles/UtilityPoles.geojson",
+              {"POINT_SUBT": "TYPE", "LUMENSIZE": "LUMENS"}, lambda p: p["POINT_SUBT"] in ("P", "RP", "SL", "HS")),
+    CityLayer("pavement-edges", "pavement", "Street pavement edges", "line",
+              "Streets/StreetsPavementEdge.geojson", {"NAME": "NAME", "PkngReg": "PARKING"}),
+    CityLayer("road-centerlines", "centerlines", "Street centerlines", "line",
+              "Streets/StreetCenterLines.geojson", {"NAME": "NAME", "TYPE": "TYPE", "ONEWAY": "ONEWAY"}),
+    CityLayer("villages", "places", "Village labels", "point", "Villages/Villages.geojson", {"NAME": "NAME"}),
+    CityLayer("historic-districts", "places", "Historic districts", "polygon",
+              "Historic Districts/HistoricDistricts.geojson", {"Name": "NAME", "Type": "TYPE"},
+              lambda p: True),
+    CityLayer("zoning", "zoning", "Zoning districts", "polygon", "live:zoning-live",
+              {"Zoning": "ZONE", "POLY_TYPE": "POLY"}),
+    CityLayer("village-overlay", "zoning", "Village Center Overlay District", "polygon", "live:village-overlay",
+              {"Zone": "ZONE", "Name": "NAME"}),
+)
+
+
+def register():
+    if not REGISTER.is_file():
+        raise SystemExit("Missing data/newton/sources.json. Run python -m newton_streets.fetch.")
+    return json.loads(REGISTER.read_text(encoding="utf-8"))

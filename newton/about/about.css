@@ -1,0 +1,10 @@
+main { max-width: 760px; margin: 0 auto; padding: clamp(32px, 5vw, 64px) 20px 40px; }
+main h1 { font-size: clamp(38px, 5vw, 60px); line-height: 1; letter-spacing: -.02em; }
+main .lead { font-size: 22px; line-height: 1.4; margin-top: 18px; }
+main h2 { font-size: 28px; line-height: 1.15; margin-top: 44px; }
+main p { margin-top: 12px; font-size: 18px; }
+.scroll { overflow-x: auto; margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 16.5px; }
+th { text-align: left; color: var(--soft); font-weight: 400; }
+th, td { padding: 10px 18px 10px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.foot { max-width: 760px; margin: 0 auto; padding: 20px 20px 48px; font-size: 15.5px; color: var(--soft); }
