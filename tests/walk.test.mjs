@@ -126,3 +126,15 @@ test("buildings near the village centres can all be planned, and no plan is out 
   assert.ok(planned > 500, `${planned} planned`);
   assert.ok(hall && hall.levels === 2 && hall.tower && hall.look.finish === "brick", "City Hall is two storeys of brick with a cupola");
 });
+
+test("every train that runs in Newton can be drawn, sign and all", async t => {
+  const fleet = await import("../viewer/fleet-detail.mjs").catch(e => (e.code === "ERR_MODULE_NOT_FOUND" ? null : Promise.reject(e)));
+  if (!fleet) return t.skip("three.js is not installed: npm ci --prefix viewer");
+  const routes = load("layers/service-shapes.json").routes.map(r => r.id ?? r.route);
+  assert.ok(routes.includes("Green-B") && routes.includes("Green-D"), routes.join());
+  const tram = {cars: 2, length: 72, width: 8.7, body: "#F2F2F0", stripe: "#00843D", tall: 1.12, pantograph: true};
+  const coach = {cars: 6, length: 85, width: 10, body: "#C4C8CC", stripe: "#80276C", tall: 1.33, lead: {length: 71, body: "#80276C", stripe: "#FFD100", tall: 1.36}};
+  for (const route of routes)
+    for (const part of route.startsWith("Green") ? ["head", "car", "tail"] : ["loco", "car"])
+      assert.ok(fleet.railGeometry(route.startsWith("Green") ? tram : coach, part, route), `${route} ${part}`);
+});

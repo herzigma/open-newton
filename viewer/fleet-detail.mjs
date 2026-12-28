@@ -366,6 +366,7 @@ export function railGeometry(spec, variant = "car", route = "Green-D", articulat
       face(0, h - 1.13, 3.73, 0.68, recess, 0.1, 0.066);
       // Seven-row amber matrix. Show a route, never invent a terminus.
       const letters = {
+        B: [30, 17, 17, 30, 17, 17, 30],
         D: [30, 17, 17, 17, 17, 17, 30],
         E: [31, 16, 16, 30, 16, 16, 31],
         R: [30, 17, 17, 30, 20, 18, 17],
