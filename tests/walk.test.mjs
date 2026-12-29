@@ -6,7 +6,8 @@ import {gunzipSync} from "node:zlib";
 import {frontsTable, plan, shapeTable} from "../newton/walk/src/fronts.mjs";
 import {heightTable, terrain} from "../newton/walk/src/geo.mjs";
 import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
-import {recordedPoles} from "../newton/walk/src/life-streets.mjs";
+import {shellMeshes} from "../newton/walk/src/shell.mjs";
+import {driveGraph, lotPlan, parkingLines, recordedPoles, stallPlan} from "../newton/walk/src/life-streets.mjs";
 import {streetSection} from "../newton/walk/src/streets.mjs";
 import {roadWidth} from "../newton/walk/src/style.mjs";
 import {project, unproject} from "../newton/walk/src/vehicles.mjs";
@@ -137,4 +138,38 @@ test("every train that runs in Newton can be drawn, sign and all", async t => {
   for (const route of routes)
     for (const part of route.startsWith("Green") ? ["head", "car", "tail"] : ["loco", "car"])
       assert.ok(fleet.railGeometry(route.startsWith("Green") ? tram : coach, part, route), `${route} ${part}`);
+});
+
+test("a shopfront under a pitched roof stops at the eave", async t => {
+  const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
+  if (!THREE) return t.skip("three.js is not installed: npm ci --prefix viewer");
+  const fronts = frontsTable(load("walk/fronts/fronts.json.gz")), heights = heightTable(load("walk/heights.json.gz"));
+  const shapes = shapeTable(load("walk/fronts/roofs.json.gz"), load("walk/fronts/walls.json.gz"));
+  const mats = {masked: () => null, plain: () => null};
+  let seen = 0;
+  for (const b of load("walk/tiles/3_-3.json.gz").b) {
+    const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, null, shapes.get(b[0]));
+    if (!p || !["shop", "office"].includes(p.cls) || !["inset", "hip"].includes(p.roof.form)) continue;
+    seen++;
+    p.shopWalls = p.walls.flatMap((w, k) => (w.body && !w.facet && w.len >= 9 ? [k] : []));
+    p.front = p.shopWalls[0];
+    for (const mesh of shellMeshes(THREE, [p], mats).children) {
+      if (!/ (plain|mask):/.test(mesh.name)) continue;
+      const at = mesh.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) assert.ok(at.getY(i) < p.eave + 0.1, `row ${p.row}: ${(at.getY(i) - p.eave).toFixed(1)} ft above the eave`);
+    }
+  }
+  assert.ok(seen > 0, "no pitched shop in the tile");
+});
+
+test("the City's painted spaces hold parked cars, on the street and in the lots", () => {
+  const paint = load("city/asphalt-paint.json.gz").features, lots = load("city/parking-lots.json.gz").features;
+  const {street, lot} = parkingLines(paint, lots);
+  assert.ok(stallPlan(driveGraph(streets), street).length > 200);
+  const cars = lotPlan(lot, {fill: 1});
+  assert.ok(cars.length > 5000 && cars.length < 14000, `${cars.length} spaces`);
+  // No two cars overlap: every pair in one busy lot is a car's width apart.
+  const here = cars.filter(c => Math.hypot(c.x - 4050, c.y + 2310) < 300);
+  assert.ok(here.length > 60, `${here.length} at Newton Centre`);
+  for (const c of here) for (const o of here) if (o !== c) assert.ok(Math.hypot(o.x - c.x, o.y - c.y) >= 7);
 });

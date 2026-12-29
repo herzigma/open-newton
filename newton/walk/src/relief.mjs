@@ -292,7 +292,7 @@ export function* reliefSteps(THREE, plans, opts) {
           }
           // Brackets under a heavy cornice, near the walker.
           if (near && sg.cornice === 0 && p.levels > 1) {
-            const top = p.top + sg.parapet;
+            const top = p.eave + sg.parapet;
             bz = top - 1.35;
             for (let u = sg.u0 + 1.2; u < sg.u1 - 0.8; u += 2.6) {
               cu = u;

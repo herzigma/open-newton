@@ -16,7 +16,7 @@ import {createSurfaces, KIND} from "./surfaces.mjs";
 import {drapeTile} from "./drape.mjs";
 import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
-import {tileKey, tilesNear} from "./geo.mjs";
+import {inRings, tileKey, tilesNear} from "./geo.mjs";
 import {cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
 
 const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in viewer/walk-visibility.mjs
@@ -227,7 +227,7 @@ export function createGround(ctx) {
       near(items, x, y, r, (p, i) => list.push(i));
       for (const i of list) {
         batch.kind = kinds ? kinds[i] : kind;
-        batch.plane(items[i], h, typeof color === "function" ? color(i) : color);
+        batch.plane(items[i], typeof h === "function" ? h(i) : h, typeof color === "function" ? color(i) : color);
         if (++n % 300 === 0 || ctx.get("pace").due()) yield; // light builder: yield when the slice is spent
       }
     };
@@ -459,7 +459,11 @@ export function createGround(ctx) {
     // [ground r4] Paint 0.07 ft up: road and paint are draped on the terrain lattice with different
     // triangles, which disagree by a few millimetres on a slope; at 0.025 ft the asphalt cut notches
     // into the paint (the jog in the centre line).
-    yield* lay(s.markings, solid, 0.07, tint ? i => paints[tint[i]] : paints[0]);
+    // Newton's lots lie at curb height (0.33 ft), so the lines painted in one lie that much higher.
+    const lotsHere = [];
+    near(s.drives, x, y, r, p => lotsHere.push(p));
+    const inLot = ([q]) => lotsHere.some(p => inRings((q[0] + q[4]) / 2, (q[1] + q[5]) / 2, p));
+    yield* lay(s.markings, solid, i => inLot(s.markings[i]) ? 0.4 : 0.07, tint ? i => paints[tint[i]] : paints[0]);
     solid.paint = false;
     const kerbs = [];
     near(s.curbs, x, y, r, l => kerbs.push(l));

@@ -165,7 +165,8 @@ export function lookOf(row, cls, info, measured = null) {
     finish = cls === "outbuilding" ? (r < 70 ? "boards" : "stucco") :
       r < 66 ? "boards" : r < 84 ? "shingle" : year && year < 1950 && r < 93 ? "brick" : "stucco";
   else if (cls === "apartment") finish = r < 55 ? "brick" : r < 80 ? "tan" : "stucco";
-  else if (cls === "shop") finish = r < 50 ? "brick" : r < 70 ? "tan" : "stucco";
+  // Every Newton shop whose wall OpenStreetMap's mappers recorded is brick (8 of 8, December 2026).
+  else if (cls === "shop") finish = r < 85 ? "brick" : r < 95 ? "tan" : "stucco";
   else if (cls === "civic") finish = r < 78 ? "brick" : r < 92 ? "tan" : "stucco";
   else if (cls === "office" || cls === "civic") finish = r < 45 ? "brick" : r < 70 ? "tan" : "stucco";
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
@@ -517,9 +518,9 @@ const SEG_ACCENT = ["#23392f", "#5b1f22", "#1f2f45", "#2c2b29", "#4a3a26", "#334
 const SEG_TRIM = ["#e9e1cf", "#d8cfbf", "#c9c0b0", "#efe9dc"];
 
 /**
- * A long street wall of a shop or office record drawn as a row of storefront buildings, 25 to 40 ft
- * each: its own finish and tone, shop colour, cornice profile and parapet step, with a pier between.
- * The two end segments keep the structure's own finish so the corners match its side walls. Returns
+ * A long street wall of a shop or office record drawn as a row of storefronts, 25 to 40 ft each: its own
+ * shop colour, trim, cornice profile and parapet step, with a pier between. Newton's outlines are one
+ * building each, so the wall itself keeps one finish and colour from end to end. Returns
  * [{u0, u1, finish, wall, accent, trim, cornice, parapet, awning, seed}]; illustration throughout.
  */
 export function frontSegments(p, w, wi) {
@@ -534,17 +535,16 @@ export function frontSegments(p, w, wi) {
   const out = [];
   for (let i = 0; i < m; i++) {
     const h = hash(seed0 * 17 + i * 101);
-    // Newton's outlines are one building each, so its shops share one wall; only signs, awnings and doors differ.
-    const finish = L.finish;
+    const finish = L.finish, flat = p.roof.form === "flat";
     out.push({
       u0: cuts[i], u1: cuts[i + 1], finish, seed: h,
       wall: L.wall,
       accent: SEG_ACCENT[(h >>> 9) % SEG_ACCENT.length],
-      trim: SEG_TRIM[(seed0 >>> 13) % SEG_TRIM.length],
-      cornice: p.roof.form === "flat" ? (seed0 >>> 17) % 3 : 1,
-      parapet: 0,
+      trim: SEG_TRIM[(h >>> 13) % SEG_TRIM.length],
+      cornice: flat ? (h >>> 17) % 3 : 1,
+      parapet: !flat ? 0 : m > 1 ? [0, 1, 2, 0, 1.5][(h >>> 19) % 5] : [0, 0, 1.5, 1][(h >>> 19) % 4],
       // A crown over the cornice: 0 none, 1 a raised centre panel with its own cap, 2 corner blocks.
-      crown: 0,
+      crown: flat && cuts[i + 1] - cuts[i] >= 18 ? [0, 1, 2, 0, 1][(h >>> 26) % 5] : 0,
       awning: (h >>> 21) % 5 < 2,
       shape: L.shape,
     });

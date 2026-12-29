@@ -8,10 +8,12 @@
 //   names     street-name blades at junctions of differently named OpenStreetMap streets: the names are
 //             OpenStreetMap records, the blades and their corners are illustration.
 //   parked    parked cars along the kerb, kept clear of City driveways, mapped crossings, signals and
-//             MBTA stops: illustration.
+//             MBTA stops, and in most of the spaces the City paints on its streets and in its lots:
+//             the painted lines are records, the cars are illustration.
 //   edges     the driven street graph the moving cars and people follow: OpenStreetMap centerlines,
 //             widths as mapped or a class default (illustration).
 //   stops     MBTA bus stop points (record, approximate); the pole and flag drawn there are illustration.
+import {inRings} from "./geo.mjs";
 import {roadWidth} from "./style.mjs";
 
 export const LIFE_ILLUSTRATIONS = {
@@ -822,6 +824,63 @@ export function stallPlan(g, ticks, {fill = 0.85} = {}) {
     const x = (m.x + next.x) / 2 + m.ux * 0.8, y = (m.y + next.y) / 2 + m.uy * 0.8;
     if (out.some(o => Math.abs(o.x - x) < 5 && Math.abs(o.y - y) < 5)) continue;
     out.push({x, y, h: Math.atan2(m.ux, m.uy) + (hash(x, y, 5) - 0.5) * 0.04, seed: Math.floor(hash(x, y, 9) * 1e6), stall: true, angled: true});
+  }
+  return out;
+}
+
+/**
+ * The City's painted parking lines ([x0, y0, x1, y1] feet), split into those in a mapped parking lot and those
+ * on a street. features: asphalt-paint [{p: {Type}, g: [line]}]; lots: parking-lots [{g: rings}], both in tenths.
+ */
+export function parkingLines(features, lots) {
+  const idx = grid(200), street = [], lot = [];
+  for (const f of lots) {
+    const xs = f.g[0].filter((_, k) => k % 2 === 0), ys = f.g[0].filter((_, k) => k % 2);
+    const at = (fn, list) => list.reduce((a, b) => fn(a, b)) / 10;
+    idx.add(f.g, at(Math.min, xs), at(Math.min, ys), at(Math.max, xs), at(Math.max, ys));
+  }
+  for (const f of features) {
+    if (!f.p || !/^(ROAD|PARKING)$/.test(f.p.Type)) continue;
+    for (const l of f.g) {
+      if (l.length !== 4) continue;
+      let inside = false;
+      const x = (l[0] + l[2]) / 2, y = (l[1] + l[3]) / 2;
+      idx.near(x / 10, y / 10, 0, rings => (inside = inside || inRings(x, y, rings)));
+      (inside ? lot : street).push(l.map(v => v / 10));
+    }
+  }
+  return {street, lot};
+}
+
+/**
+ * Parked cars in the spaces the City paints in its lots. A space is the gap, about a car's width and door,
+ * between two side lines drawn the same way; a line twice as long is shared by two spaces nose to nose. A car
+ * (illustration) stands in some of the spaces. Returns [{x, y, h, seed, lot: true}] like stallPlan's list.
+ */
+export function lotPlan(lines, {fill = 0.6, clear = () => false} = {}) {
+  const sides = [], idx = grid(40), taken = grid(40), out = [];
+  for (const [x0, y0, x1, y1] of lines) {
+    const len = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / len, uy = (y1 - y0) / len;
+    const n = len >= 13 && len <= 24 ? 1 : len >= 30 && len <= 42 ? 2 : 0;
+    for (let k = 0; k < n; k++) sides.push({x: x0 + ux * len * (k + 0.5) / n, y: y0 + uy * len * (k + 0.5) / n, ux, uy});
+  }
+  for (const s of sides) idx.add(s, s.x, s.y);
+  for (const s of sides) {
+    let next = null, best = Infinity;
+    idx.near(s.x, s.y, 14, o => {
+      const dx = o.x - s.x, dy = o.y - s.y, over = dx * -s.uy + dy * s.ux;
+      if (o === s || Math.abs(o.ux * s.ux + o.uy * s.uy) < 0.97 || Math.abs(dx * s.ux + dy * s.uy) > 5) return;
+      if (over >= 7.5 && over <= 11.5 && over < best) [best, next] = [over, o];
+    });
+    if (!next) continue;
+    const x = (s.x + next.x) / 2, y = (s.y + next.y) / 2;
+    if (hash(x, y, 31) > fill || clear(x, y)) continue;
+    let free = true;
+    taken.near(x, y, 7, o => (free = free && Math.hypot(o.x - x, o.y - y) >= 7));
+    if (!free) continue;
+    const c = {x, y, h: Math.atan2(s.ux, s.uy) + (hash(x, y, 7) < 0.5 ? Math.PI : 0) + (hash(x, y, 5) - 0.5) * 0.05, seed: Math.floor(hash(x, y, 9) * 1e6), lot: true};
+    taken.add(c, x, y);
+    out.push(c);
   }
   return out;
 }

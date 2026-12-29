@@ -106,14 +106,18 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     }
   }
 
-  // A shop or office street wall as a row of storefront buildings (fronts.mjs frontSegments): each
-  // with its own finish and tone, shop colour, upper windows, cornice profile and parapet step, a
+  // A shop or office street wall as a row of storefronts (fronts.mjs frontSegments): each
+  // with its own shop colour, trim, upper windows, cornice profile and parapet step, a
   // storefront cornice over the shops and a pier between buildings.
   function shopRow(p, w, wi, zG, zBody) {
     const segs = frontSegments(p, w, wi);
     const paint = cur.col, frame = cur.frame;
     const tb = get("trim");
-    const tops = segs.map(sg => p.top + sg.parapet);
+    // Up to the eave, not the ridge: a shop under a pitched roof ends where its roof begins (flat: the same height).
+    const tops = segs.map(sg => p.eave + sg.parapet);
+    // The gable over a shop on the end wall of a ridged roof.
+    if (w.z0 > p.eave + 0.02 || w.z1 > p.eave + 0.02)
+      wallQuad(get("plain:" + p.look.finish), w, 0, w.len, p.eave, p.eave, w.z0, w.z1, (u, z) => [u / 8.1, (z - zG) / p.storey]);
     segs.forEach((sg, i) => {
       const len = sg.u1 - sg.u0, masonry = sg.finish === "brick" || sg.finish === "tan";
       const wallCol = new THREE.Color(sg.wall), stone = new THREE.Color(masonry ? "#d8cfbf" : sg.trim);
@@ -130,6 +134,18 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       const top = tops[i];
       if (top > zBody + 0.02)
         wallQuad(get("plain:" + sg.finish), w, sg.u0, sg.u1, zBody, zBody, top, top, (u, z) => [u / 8.1, (z - zG) / p.storey]);
+      // A tall plain wall over a single shop storey: raised panel frames, one over each shop bay.
+      if (p.levels === 1 && top - zG > 4) {
+        const z0 = zG + 0.9, z1 = top - 2.9, bays = Math.max(1, Math.round(len / 13)), pitch = (len - 1.8) / bays;
+        cur.col = sg.finish === "brick" ? q.set("#8d5140") : sg.finish === "tan" ? q.set("#8c7352") : q.copy(wallCol).multiplyScalar(0.88);
+        if (z1 - z0 > 0.8) for (let b = 0; b < bays; b++) {
+          const a = sg.u0 + 0.9 + pitch * b + 0.7, c = a + pitch - 1.4;
+          prism(tb, w, a, c, z1 - 0.3, z1, 0.18, "ftb");
+          prism(tb, w, a, c, z0, z0 + 0.3, 0.18, "ftb");
+          prism(tb, w, a, a + 0.3, z0 + 0.3, z1 - 0.3, 0.18, "fse");
+          prism(tb, w, c - 0.3, c, z0 + 0.3, z1 - 0.3, 0.18, "fse");
+        }
+      }
       // Storefront cornice between the shops and the storeys over them.
       cur.col = stone;
       if (p.levels > 1) prism(tb, w, sg.u0, sg.u1, zG - 0.55, zG + 0.2, 0.85, "ftb");

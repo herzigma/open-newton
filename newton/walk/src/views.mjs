@@ -11,8 +11,8 @@
 // from north (portrait: the heading on a screen taller than wide; portraitTilt: its look up, in degrees), or null.
 
 export const VIEWS = {
-  // Centre Street at Beacon Street, looking up Centre Street past the shops.
-  "newton-centre": {x: 3692, y: -2470, heading: 8, street: "Centre Street"},
+  // Union Street, looking east along its shops on both sides.
+  "newton-centre": {x: 4240, y: -2729, heading: 62, street: "Union Street"},
   "west-newton": {x: -4990, y: 4447, heading: 80, street: "Washington Street"},
   "newtonville": {x: 388, y: 4850, heading: 356, street: "Walnut Street"},
   "newton-corner": {x: 6475, y: 7508, heading: 145, street: "Centre Street"},

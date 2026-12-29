@@ -22,7 +22,7 @@ import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
 import {loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
-  lampPlanner, recordedPoles, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, clearance, trailAxle, busLane} from "./life-streets.mjs";
+  lampPlanner, recordedPoles, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, lotPlan, parkingLines, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
 import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
 
@@ -41,6 +41,7 @@ const ROAD_Z = 0.05, WALK_Z = 0.42;
 // The bus model's axles (feet along it from its centre, front toward +z), hub height and tyre radius
 // (viewer/fleet-detail.mjs), and how near the camera its turning wheels are drawn.
 const BUS_LANE_CAR_FT = 3.6;
+const LOT_FT = 0.33; // a lot's surface above the street (ground.mjs)
 const BUS_FRONT_AXLE = 13.25, BUS_REAR_AXLE = -12.2, BUS_HUB_Y = 1.68, BUS_WHEEL_R = 1.67, WHEELS_SHOWN_FT = 400;
 
 /** The kerb nearest a point: {x, y} set back from the street edge, {u, v} toward the street, rank. */
@@ -242,10 +243,10 @@ export function createLife(ctx) {
         if (Math.hypot(n.x - s.x, n.y - s.y) < 75) signalOf.set(i, s);
       });
     // Cars in the stalls the City paints come first; a kerbside car planned on top of one gives way.
-    const ticks = [];
-    for (const f of layers["city:asphalt-paint"] || [])
-      if (f.p && f.p.Type === "ROAD") for (const l of f.g) if (l.length === 4) ticks.push([l[0] / 10, l[1] / 10, l[2] / 10, l[3] / 10]);
-    const stalls = stallPlan(g, ticks);
+    const painted = parkingLines(layers["city:asphalt-paint"] || [], layers["city:parking-lots"] || []);
+    const stalls = stallPlan(g, painted.street);
+    const poleAt = clearance((layers["city:poles"] || []).map(p => [p.g[0][0] / 10, p.g[0][1] / 10, 5]));
+    const inLots = lotPlan(painted.lot, {clear: poleAt});
     const stallAt = clearance(stalls.map(p => [p.x, p.y, 14]));
     const busLines = features("mbta:bus").map(b => ({route: b.route, toward: b.toward, ...measure(Float64Array.from(b.g, v => v / 10))})).filter(m => m.len > 200);
     // No car parks in a bus's lane: the drawn buses, illustrated and live, run 5.5 ft right of the
@@ -254,7 +255,7 @@ export function createLife(ctx) {
     let busLaneCleared = 0;
     const parked = [];
     const cells = new Map();
-    for (const p of [...stalls, ...f.parked.filter(p => !stallAt(p.x, p.y))]) {
+    for (const p of [...stalls, ...inLots, ...f.parked.filter(p => !stallAt(p.x, p.y))]) {
       if (inLane(p.x, p.y, BUS_LANE_CAR_FT)) {
         busLaneCleared++;
         continue;
@@ -349,7 +350,7 @@ export function createLife(ctx) {
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
       parked, parkedCells: cells, busLines, railLines, tracks,
-      counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, names: f.names.length, kerbside: 0},
+      counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, inLots: inLots.length, names: f.names.length, kerbside: 0},
     };
   }
 
@@ -627,7 +628,8 @@ export function createLife(ctx) {
           if (occupied(c)) continue;
           // One in forty is a box truck, never beside the camera, where it would hide the street. It is longer
           // than a car: both its ends must be on the carriageway, off the sidewalk.
-          let set = c.seed % 40 === 6 && d > 90 && trucks.length ? trucks[0] : autos[c.seed % autos.length];
+          // Never in a painted space, which is a car long.
+          let set = c.seed % 40 === 6 && !c.stall && !c.lot && d > 90 && trucks.length ? trucks[0] : autos[c.seed % autos.length];
           if (set.truck) {
             if (c.truck === undefined) {
               const ends = [-13, 13].map(d => [c.x + Math.sin(c.h) * d, c.y + Math.cos(c.h) * d]);
@@ -646,7 +648,7 @@ export function createLife(ctx) {
           parkedDrawn.push({x: c.x, y: c.y, h: c.h, half: set.truck ? 13 : 8, angled: !!c.angled});
           onSlope(q, c.x, c.y, c.h);
           const lift = set.fine ? fleet.liftFt : 0; // fine sets exist only while fineOn()
-          set.set(counts[k]++, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift, -c.y), q, one), pick(c.seed).paint);
+          set.set(counts[k]++, m.compose(p.set(c.x, ground(c.x, c.y) + ROAD_Z + lift + (c.lot ? LOT_FT : 0), -c.y), q, one), pick(c.seed).paint);
         }
     parkedMeshes.forEach((set, k) => set.count(counts[k]));
     parkedAt = [x, y];
