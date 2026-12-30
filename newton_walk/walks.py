@@ -174,7 +174,8 @@ def build(pavement, mapped):
     centres = common.read_gz(OUT / "ground/centrelines.json.gz")["ways"]
     walks, fronts, tally = [], [], dict(traced=0.0, estimated=0.0, mapped=0.0, none=0.0, unknown=0.0)
     for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"]:
-        if f["kind"] != "line" or f["tags"].get("highway") not in STREETS or f["tags"].get("tunnel") == "yes":
+        if f["kind"] != "line" or f["tags"].get("highway") not in STREETS or f["tags"].get("tunnel") == "yes" \
+                or f["tags"].get("bridge", "no") != "no":          # a bridge's sidewalks are part of its deck
             continue
         says = tagged(f["tags"])
         for part, flat in enumerate(centres.get(f["id"], f["g"])):
@@ -262,7 +263,13 @@ def build(pavement, mapped):
                     fronts.append(shapely.make_valid(shapely.Polygon(a + b[::-1])))
     # Corners the casts miss: what is left of the ground beside a shop's lot, unless another lot is near.
     shops, others = shapely.union_all(lot[shop]), shapely.STRtree(lot[~shop])
-    paved = shapely.union_all([*fronts, *pavement])
+    # Not down beside the Pike or the tracks, where no shop has its front.
+    low = [shapely.LineString(np.reshape(t["line"], (-1, 2))).buffer(400) for t in common.read_gz(OUT / "ground/grades.json.gz")["tracks"]]
+    low += [shapely.LineString(np.reshape(g, (-1, 2))).buffer(600) for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"]
+            if f["tags"].get("highway", "").startswith("motorway") for g in f["g"] if len(g) >= 4]
+    low = shapely.union_all(low)
+    fronts = [g for f in fronts for g in shapely.get_parts(f.difference(low)) if g.area > 1000]
+    paved = shapely.union_all([*fronts, *pavement, low])
     for g in shapely.get_parts(shops.buffer(450, join_style="mitre").difference(shapely.union_all([paved, shops]))):
         if g.area > 5000 and g.distance(shops) < 10 and not len(others.query(g, predicate="dwithin", distance=200)):
             fronts.append(g)

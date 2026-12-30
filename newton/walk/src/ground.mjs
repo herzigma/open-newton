@@ -17,6 +17,7 @@ import {drapeTile} from "./drape.mjs";
 import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
 import {inRings, tileKey, tilesNear} from "./geo.mjs";
+import {viewerTerrain} from "./data.mjs";
 import {cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
 
 const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in viewer/walk-visibility.mjs
@@ -143,7 +144,7 @@ export function createGround(ctx) {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     const group = new THREE.Group();
     const height = illustrated ? (x, y) => data.terrain.height(x, y) - SINK : data.terrain.height;
-    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain.step, tex, st);
+    const ground = groundMesh(THREE, t.i, t.j, height, data.terrain.step, tex, st, data.terrain.divisions);
     ground.userData.painted = drawn;
     ground.userData.parcels = t.data.p;
     ground.receiveShadow = true;
@@ -226,8 +227,10 @@ export function createGround(ctx) {
       const list = [];
       near(items, x, y, r, (p, i) => list.push(i));
       for (const i of list) {
+        const up = typeof h === "function" ? h(i) : h;
+        if (up === null) continue;
         batch.kind = kinds ? kinds[i] : kind;
-        batch.plane(items[i], typeof h === "function" ? h(i) : h, typeof color === "function" ? color(i) : color);
+        batch.plane(items[i], up, typeof color === "function" ? color(i) : color);
         if (++n % 300 === 0 || ctx.get("pace").due()) yield; // light builder: yield when the slice is spent
       }
     };
@@ -463,7 +466,8 @@ export function createGround(ctx) {
     const lotsHere = [];
     near(s.drives, x, y, r, p => lotsHere.push(p));
     const inLot = ([q]) => lotsHere.some(p => inRings((q[0] + q[4]) / 2, (q[1] + q[5]) / 2, p));
-    yield* lay(s.markings, solid, i => inLot(s.markings[i]) ? 0.4 : 0.07, tint ? i => paints[tint[i]] : paints[0]);
+    const over = s.overMarks || new Set(); // on a bridge: laid on its deck below
+    yield* lay(s.markings, solid, i => over.has(i) ? null : inLot(s.markings[i]) ? 0.4 : 0.07, tint ? i => paints[tint[i]] : paints[0]);
     solid.paint = false;
     const kerbs = [];
     near(s.curbs, x, y, r, l => kerbs.push(l));
@@ -501,6 +505,41 @@ export function createGround(ctx) {
     }
     yield;
     yield* drapeGroundSteps(g, data.viewerTerrain, x, y);
+    // Bridge decks: the street's asphalt, sidewalks, curbs and paint on each measured deck (bridges.mjs has the rest).
+    for (const d of data.terrain.decks) {
+      if (d.box[0] > x + r || d.box[2] < x - r || d.box[1] > y + r || d.box[3] < y - r) continue;
+      const top = new Batch(m.pave), foot = new Batch(m.walk), trim = new Batch(m.curb), part = new THREE.Group();
+      foot.alignSlabs = true;
+      foot.types = [];
+      trim.ink = trim.relief = true;
+      for (const p of d.road) top.plane(p, 0.03, white);
+      foot.kind = KIND.concrete;
+      for (const p of d.walk) foot.plane(p, 0.39, white);
+      if (d.kind === "path") foot.plane([d.ring], 0.1, white);
+      foot.kind = KIND.loose;
+      if (d.kind === "rail") foot.plane([d.ring], 0.1, white);
+      for (const l of d.curbs) curb(trim, l);
+      trim.paint = true;
+      for (const i of over) {
+        const q = s.markings[i][0], mx = (q[0] + q[4]) / 20, my = (q[1] + q[5]) / 20;
+        if (mx > d.box[0] - 8 && mx < d.box[2] + 8 && my > d.box[1] - 8 && my < d.box[3] + 8) trim.plane(s.markings[i], 0.1, paints[tint ? tint[i] : 0]);
+      }
+      top.mount(part, "Bridge roadways");
+      foot.mount(part, "Bridge sidewalks");
+      trim.mount(part, "Bridge curbs and paint");
+      // On the deck's own surface, which runs a little past its edge, then the ground.
+      const level = (px, py) => {
+        const z = d.height(px, py);
+        return z === z ? z : data.terrain.surface(px, py);
+      };
+      yield* drapeGroundSteps(part, viewerTerrain(data.terrain, () => new THREE.Vector3(), level), x, y);
+      for (const mesh of [...part.children]) {
+        mesh.userData = {illustration: "paving, curbs and paint on measured bridge decks", kind: "street section"};
+        mesh.raycast = () => {};
+        g.add(mesh);
+      }
+      yield;
+    }
     const publish = yield* sf.prepare(g, walls(x, y, 330), kerbs, x, y);
     g.userData.publish = publish;
     // --- light builder: upload the new block's buffers a frame at a time before the swap ---

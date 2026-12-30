@@ -851,7 +851,7 @@ export function trackMeshes(THREE, runs, ground, phone = false) {
     const frames = run.map((p, i) => {
       const a = run[Math.max(0, i - 1)], b = run[Math.min(run.length - 1, i + 1)];
       const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
-      return {x: p[0], y: p[1], nx: -dy / d, ny: dx / d, tx: dx / d, ty: dy / d, z: ground(p[0], p[1])};
+      return {x: p[0], y: p[1], nx: -dy / d, ny: dx / d, tx: dx / d, ty: dy / d, z: p[2] ?? ground(p[0], p[1])};
     });
     const bias = run.bias || 0, at = (f, off, h) => [f.x + f.nx * off, f.z + h + bias, -(f.y + f.ny * off)];
     for (let i = 1; i < frames.length; i++) {

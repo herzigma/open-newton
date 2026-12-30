@@ -5,15 +5,80 @@ export const TILE_FT = 1000;
 export const EYE_FT = 5.5;
 export const SLAB_FT = 1.5;
 
-/** A terrain sampler over data/newton/layers/terrain.json. Heights in feet NAVD88. */
-export function terrain(json) {
+const cellId = (i, j) => (i + 512) * 1024 + (j + 512);
+
+/** Distance from a point to the nearest edge of a flat ring. */
+function toRing(x, y, r) {
+  let best = Infinity;
+  for (let k = 0; k < r.length; k += 2) {
+    const ax = r[k], ay = r[k + 1], dx = r[(k + 2) % r.length] - ax, dy = r[(k + 3) % r.length] - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+  }
+  return best;
+}
+
+/** The height at (u, v) in a square of a mesh split from its north-west to its south-east post. */
+const split = (sw, se, nw, ne, u, v) => (u + v <= 1 ? sw + u * (se - sw) + v * (nw - sw) : ne + (1 - u) * (nw - ne) + (1 - v) * (se - ne));
+
+/**
+ * data/newton/walk/ground/grades.json.gz (newton_walk/grades.py) as the Walk reads it: the squares of fine ground
+ * around the Pike, the tracks and the bridges, and the bridge decks that lie over it. Heights in feet.
+ */
+export function gradesTable(json) {
+  const cells = new Map(), decks = [], under = new Map();
+  for (const [i, j, d] of json.cells) {
+    const side = Math.round(Math.sqrt(d.length)), v = new Float32Array(d.length);
+    for (let k = 0, row = 0, z = 0; k < d.length; k++) {
+      if (k % side === 0) z = row += d[k];
+      else z += d[k];
+      v[k] = z / 10;
+    }
+    cells.set(cellId(i, j), {n: side - 1, v});
+  }
+  for (const d of json.decks) {
+    const posts = new Map(d.posts.map(([i, j, z]) => [i * 65536 + j, z / 10])), box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < d.ring.length; k += 2) {
+      box[0] = Math.min(box[0], d.ring[k] / 10); box[2] = Math.max(box[2], d.ring[k] / 10);
+      box[1] = Math.min(box[1], d.ring[k + 1] / 10); box[3] = Math.max(box[3], d.ring[k + 1] / 10);
+    }
+    const deck = {...d, posts, box};
+    /** The deck's surface at a point on it or a few feet beside it. */
+    deck.height = (x, y) => {
+      const fx = x / json.post_ft, fy = y / json.post_ft, i = Math.floor(fx), j = Math.floor(fy), at = (a, b) => posts.get(a * 65536 + b);
+      return split(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), fx - i, fy - j);
+    };
+    decks.push(deck);
+    for (let i = Math.floor(box[0] / json.cell_ft); i <= Math.floor(box[2] / json.cell_ft); i++)
+      for (let j = Math.floor(box[1] / json.cell_ft); j <= Math.floor(box[3] / json.cell_ft); j++) {
+        const id = cellId(i, j);
+        if (!under.has(id)) under.set(id, []);
+        under.get(id).push(deck);
+      }
+  }
+  return {cells, decks, under, cell: json.cell_ft, over: new Map(json.over.map(([row, z]) => [row, z / 10])), above: json.over, walls: json.walls, tracks: json.tracks};
+}
+
+/**
+ * A terrain sampler over data/newton/layers/terrain.json, with the fine squares and bridge decks of `grades`
+ * (gradesTable) where it has them. Heights in feet NAVD88.
+ */
+export function terrain(json, grades = null) {
   const g = json.grid;
   const rows = json.values.length, cols = json.values[0].length;
   const v = new Float32Array(rows * cols);
   json.values.forEach((row, r) => row.forEach((x, c) => (v[r * cols + c] = x / 10)));
   const at = (c, r) => v[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, c))];
+  const fineCell = (x, y) => grades && grades.cells.get(cellId(Math.floor(x / grades.cell), Math.floor(y / grades.cell)));
+  function inCell({n, v}, x, y) {
+    const fx = (x / grades.cell - Math.floor(x / grades.cell)) * n, fy = (y / grades.cell - Math.floor(y / grades.cell)) * n;
+    const i = Math.min(n - 1, Math.floor(fx)), j = Math.min(n - 1, Math.floor(fy)), k = j * (n + 1) + i;
+    return split(v[k], v[k + 1], v[k + n + 1], v[k + n + 2], fx - i, fy - j);
+  }
   /** Ground height at a point in local feet, bilinear between grid posts, clamped at the edge. */
   function height(x, y) {
+    const cell = fineCell(x, y);
+    if (cell) return inCell(cell, x, y);
     const fc = (x - g.west) / g.step, fr = (g.north - y) / g.step;
     const c = Math.floor(fc), r = Math.floor(fr), tc = fc - c, tr = fr - r;
     const a = at(c, r), b = at(c + 1, r), d = at(c, r + 1), e = at(c + 1, r + 1);
@@ -25,6 +90,8 @@ export function terrain(json) {
    * so they sit exactly on the drawn surface.
    */
   function surface(x, y) {
+    const cell = fineCell(x, y);
+    if (cell) return inCell(cell, x, y);
     const fc = (x - g.west) / g.step, fs = (y - g.north) / g.step;
     const c = Math.floor(fc), s = Math.floor(fs);
     const u = fc - c, w = fs - s;
@@ -32,8 +99,111 @@ export function terrain(json) {
     const za = at(c, r), zb = at(c + 1, r), zc = at(c, r - 1), zd = at(c + 1, r - 1);
     return u + w <= 1 ? za + u * (zb - za) + w * (zc - za) : zd + (1 - u) * (zc - zd) + (1 - w) * (zb - zd);
   }
+  // The ground mesh needs a few feet to step up from the foot of a wall to its top. That slot lies behind the face, out of
+  // sight from below; from above bridges.mjs covers it with a strip level with the top, which is what one stands on there.
+  const LEDGE = 9, REACH = 17, faces = new Map();
+  for (const w of grades ? grades.walls : []) for (let k = 0; k + 7 < w.length; k += 4) {
+    const [ax, ay, , a1, bx, by, , b1] = w.slice(k, k + 8).map(v => v / 10), len = Math.hypot(bx - ax, by - ay);
+    if (len < 0.5) continue;
+    const f = {ax, ay, ux: (bx - ax) / len, uy: (by - ay) / len, len, a1, b1};
+    for (let i = Math.floor((Math.min(ax, bx) - REACH) / 50); i <= Math.floor((Math.max(ax, bx) + REACH) / 50); i++)
+      for (let j = Math.floor((Math.min(ay, by) - REACH) / 50); j <= Math.floor((Math.max(ay, by) + REACH) / 50); j++) {
+        const id = cellId(i, j);
+        faces.has(id) ? faces.get(id).push(f) : faces.set(id, [f]);
+      }
+  }
+  /** The level behind the top of a retaining wall at a point up to 17 ft behind its face; -Infinity anywhere else. */
+  function ledge(x, y) {
+    let best = -Infinity;
+    for (const f of faces.get(cellId(Math.floor(x / 50), Math.floor(y / 50))) || []) {
+      const t = (x - f.ax) * f.ux + (y - f.ay) * f.uy, off = (y - f.ay) * f.ux - (x - f.ax) * f.uy; // high ground on the left
+      if (t < -0.5 || t > f.len + 0.5 || off < 0 || off > REACH) continue;
+      const top = f.a1 + (f.b1 - f.a1) * Math.max(0, Math.min(1, t / f.len));
+      let wide = LEDGE, far = -Infinity;
+      for (let o = LEDGE; o <= REACH; o += 2) {
+        const z = surface(f.ax + f.ux * t - f.uy * o, f.ay + f.uy * t + f.ux * o);
+        if (z > far) (far = z), (wide = o);
+        if (z > top - 1) break;
+      }
+      if (off < wide && far > top - 5) best = Math.max(best, top + (far - top) * (off / wide));
+    }
+    return best;
+  }
+  /** What one stands on away from a bridge: the ground, or the level behind a wall's top. */
+  const stand = (x, y) => (faces.size ? Math.max(surface(x, y), ledge(x, y)) : surface(x, y));
   const bounds = {west: g.west, north: g.north, east: g.west + (cols - 1) * g.step, south: g.north - (rows - 1) * g.step};
-  return {height, surface, step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
+  /** Posts to a side of the 125 ft square that holds a point: 1, or more where the ground is fine. */
+  const divisions = (x, y) => fineCell(x, y)?.n || 1;
+  /** The bridge deck over (or under) a point, the highest where two cross; null where there is none. */
+  function deckAt(x, y) {
+    const list = grades && grades.under.get(cellId(Math.floor(x / grades.cell), Math.floor(y / grades.cell)));
+    let best = null;
+    if (list) for (const d of list) {
+      if (x < d.box[0] || x > d.box[2] || y < d.box[1] || y > d.box[3] || !inRings(x * 10, y * 10, [d.ring])) continue;
+      const z = d.height(x, y);
+      if (z === z && (!best || z > best.z)) best = {deck: d, z};
+    }
+    return best;
+  }
+  /**
+   * The height underfoot for something that stood at height `was` a moment ago. A bridge puts two surfaces over one
+   * point: whoever comes along the street stays up on the deck, and whoever comes along the Pike passes below. To start
+   * on one of them, `was` is Infinity for the deck and -Infinity for the ground.
+   */
+  function follow(x, y, was = -Infinity) {
+    const z = stand(x, y), d = deckAt(x, y);
+    if (!d) {
+      // Just over the edge of a deck, by a mapped line that is a few feet out: still on it.
+      const near = was - z > 4 && was < Infinity && deckBeside(x, y, 14, true), up = near ? near.height(x, y) : NaN;
+      return Math.abs(up - was) < 3 ? up : z;
+    }
+    if (was === Infinity || (was === -Infinity && d.deck.hidden)) return d.z; // hidden: no mapped way says it is a bridge
+    return was - z > d.z - was ? d.z : z;
+  }
+  /**
+   * The height at which something starts at (x, y) on a street line (flat feet): it is followed in from the nearest point
+   * of the line that is clear of every bridge. `bridge`: the line is mapped as one, for when no such point is near.
+   */
+  function enter(pts, x, y, bridge = false) {
+    if (!deckAt(x, y)) return stand(x, y);
+    const walk = [];
+    let near = 0, best = Infinity;
+    for (let k = 0; k + 3 < pts.length; k += 2) {
+      const dx = pts[k + 2] - pts[k], dy = pts[k + 3] - pts[k + 1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 6));
+      for (let i = 0; i < n; i++) walk.push([pts[k] + (dx * i) / n, pts[k + 1] + (dy * i) / n]);
+    }
+    walk.forEach(([a, b], k) => {
+      const d = Math.hypot(a - x, b - y);
+      if (d < best) (best = d), (near = k);
+    });
+    for (let d = 1; d < 50; d++)
+      for (const side of [1, -1]) {
+        const from = walk[near + side * d];
+        if (!from || deckAt(...from)) continue;
+        let z = stand(...from);
+        for (let k = near + side * d; k !== near; k -= side) z = follow(...walk[k], z);
+        return follow(x, y, z);
+      }
+    return follow(x, y, bridge ? Infinity : -Infinity);
+  }
+  /** The street bridge a point is on, or within `reach` ft of the edge of; null away from one. */
+  function deckBeside(x, y, reach = 8, any = false) {
+    let best = null, near = reach;
+    if (grades) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
+      for (const d of grades.under.get(cellId(Math.floor((x + i * reach) / grades.cell), Math.floor((y + j * reach) / grades.cell))) || []) {
+        if ((!any && d.kind !== "road") || x < d.box[0] - reach || x > d.box[2] + reach || y < d.box[1] - reach || y > d.box[3] + reach) continue;
+        const gap = inRings(x * 10, y * 10, [d.ring]) ? 0 : toRing(x * 10, y * 10, d.ring) / 10;
+        if (gap <= near) (best = d), (near = gap - 1e-9);
+      }
+    return best;
+  }
+  /** Street level: the deck on or right beside a street bridge, else the ground. For what stands beside a street. */
+  function street(x, y) {
+    const z = stand(x, y), d = deckBeside(x, y), up = d ? d.height(x, y) : NaN;
+    return up - z > 4 ? up : z;
+  }
+  return {height, surface, ledge, divisions, deckAt, deckBeside, follow, enter, street, decks: grades ? grades.decks : [], over: grades ? grades.over : new Map(),
+    walls: grades ? grades.walls : [], above: grades ? grades.above : [], step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
 }
 
 export const tileOf = (x, y) => [Math.floor(x / TILE_FT), Math.floor(y / TILE_FT)];

@@ -11,7 +11,7 @@
 //   data.plan(x, y, mode)         {wanted: [{i, j, key, d, level}], drop: [key]}: what to build or drop
 //   data.radius(mode)             loading radius in feet
 import {createNavigator} from "../../../viewer/navigation.mjs";
-import {TILE_FT, bucket, gzJSON, heightTable, terrain, tileKey, tilesNear} from "./geo.mjs";
+import {TILE_FT, bucket, gradesTable, gzJSON, heightTable, inRings, terrain, tileKey, tilesNear} from "./geo.mjs";
 import {streetSection} from "./streets.mjs";
 
 const ROOT = "../../";
@@ -28,17 +28,19 @@ async function getJSON(path) {
  * elevationAt, slopeAt, normalAt}. Heights are the Newton drawn surface, so draped street pieces,
  * structures and the walker all stand on the same ground.
  */
-export function viewerTerrain(t, normal) {
-  const e = 2;
+export function viewerTerrain(t, normal, level = t.surface) {
+  const e = 4;
   const slopeAt = (x, y, out = [0, 0]) => {
-    out[0] = (t.surface(x + e, y) - t.surface(x - e, y)) / (2 * e);
-    out[1] = (t.surface(x, y + e) - t.surface(x, y - e)) / (2 * e);
+    out[0] = (level(x + e, y) - level(x - e, y)) / (2 * e);
+    out[1] = (level(x, y + e) - level(x, y - e)) / (2 * e);
     return out;
   };
   return {
     enabled: true,
     data: {grid: {west: t.west, north: t.north}},
-    elevationAt: (x, y) => t.surface(x, y),
+    elevationAt: (x, y) => level(x, y),
+    // How many parts a 25 ft lattice square is cut into a side (viewer/terrain.js), so that pieces bend at the fine posts.
+    parts: (i, j) => Math.max(1, Math.round(t.divisions(t.west + (i + 0.5) * 25, t.north - (j + 0.5) * 25) / 5)),
     slopeAt,
     normalAt(x, y, target) {
       const [a, b] = slopeAt(x, y);
@@ -57,7 +59,9 @@ export function createData(ctx) {
   data.load = async () => {
     data.manifest = await getJSON("data/newton/walk/manifest.json");
     const layers = Object.fromEntries(data.manifest.layers.map(r => [r.key, r]));
-    data.terrain = terrain(await getJSON(layers.terrain.path));
+    const [ground, grades] = await Promise.all([getJSON(layers.terrain.path), getJSON("data/newton/walk/ground/grades.json.gz").then(gradesTable)]);
+    data.grades = grades;
+    data.terrain = terrain(ground, grades);
     data.viewerTerrain = viewerTerrain(data.terrain, () => new ctx.THREE.Vector3());
     return data;
   };
@@ -80,7 +84,8 @@ export function createData(ctx) {
     const layers = Object.fromEntries(m.layers.map(r => [r.key, r]));
     tasks.push(getJSON(layers["service-shapes"].path).then(d => {
       const names = new Map(d.routes.map(r => [r.id, r.name]));
-      bucket(d.shapes.map(s => ({g: s.line.flat().map(v => Math.round(v * 10)), route: s.route, name: names.get(s.route)})), items, "mbta:rail");
+      // Each line shape with the height of its track (newton_walk/grades.py), a point every 10 ft.
+      bucket(data.grades.tracks.map(t => ({g: t.line, z: t.z, route: t.route, name: names.get(t.route)})), items, "mbta:rail");
       stations = d.stations;
       data.transit.rail = d;
     }));
@@ -108,6 +113,7 @@ export function createData(ctx) {
         // OpenStreetMap's sidewalks, then the ones the state's road records give a width for.
         raw["osm:sidewalk-areas"] = [...areas(d.walks, surface => ({surface})), ...areas(d.state, width => ({width}))];
         raw["shop-fronts"] = d.fronts;
+        raw.decks = data.grades.decks;
         bucket(raw["osm:sidewalk-areas"], items, "osm:sidewalk-areas");
       }));
     }
@@ -116,6 +122,12 @@ export function createData(ctx) {
     // only. The Geometry view keeps the OpenStreetMap lines, which were put in `items` above.
     for (const f of raw["osm:streets"]) if (widths[f.id]) f.tags = {...f.tags, pavement_ft: widths[f.id][0]};
     raw["osm:streets"] = raw["osm:streets"].map(f => (centres[f.id] ? {...f, g: centres[f.id]} : f));
+    // A footbridge newer than the survey has no measured deck: left out, rather than laid across the water below it.
+    raw["osm:paths"] = raw["osm:paths"].filter(f => f.kind !== "line" || !f.tags.bridge || f.tags.bridge === "no" || !f.g.some(l => {
+      const z = k => data.terrain.surface(l[2 * k] / 10, l[2 * k + 1] / 10), n = l.length / 2, x = (l[0] + l[l.length - 2]) / 20, y = (l[1] + l[l.length - 1]) / 20;
+      const wet = ["city:charles-river", "osm:water"].some(k => (raw[k] || []).some(w => w.kind !== "line" && inRings(x * 10, y * 10, w.g)));
+      return !data.terrain.deckAt(x, y) && (wet || data.terrain.surface(x, y) < Math.min(z(0), z(n - 1)) - 5);
+    }));
     Object.assign(data, {layers: raw, items, boundary, stations, heights, trees});
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;

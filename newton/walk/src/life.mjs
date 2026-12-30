@@ -21,7 +21,7 @@ import {createNPC, npcSpeed} from "../../../viewer/street-people.mjs";
 import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
 import {loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
-import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
+import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, levelAlong, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, recordedPoles, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, lotPlan, parkingLines, clearance, trailAxle, busLane} from "./life-streets.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
 import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
@@ -109,14 +109,34 @@ let lit = false, fgTries = 0, fgMade = 0, hiddenNow = 0, laneSeen = 0;
 
 export function createLife(ctx) {
   const {THREE, data} = ctx;
-  const ground = (x, y) => data.terrain.surface(x, y);
+  // Street level, for what stands beside a street: the deck on a street bridge, the ground elsewhere.
+  const ground = (x, y) => data.terrain.street(x, y);
+  // The height under something that moves, kept on the level it came in on: over a bridge, or under it (geo.mjs
+  // follow). `e` is the street it appears on.
+  const level = (o, x, y, e) => (o.z = o.z === undefined ? data.terrain.enter(e.pts, x, y, e.deck) : data.terrain.follow(x, y, o.z));
+  // The same for a bus route, worked out once from its start: a height every 20 ft, steadied.
+  const routeLevels = new WeakMap();
+  function routeLevel(line, s) {
+    let z = routeLevels.get(line);
+    if (!z) {
+      const n = Math.max(2, Math.ceil(line.len / 20) + 1), raw = [], q = {};
+      for (let k = 0, was; k < n; k++) {
+        along(line, Math.min(line.len, k * 20), q);
+        raw.push((was = data.terrain.follow(q.x + q.dy * 5.5, q.y - q.dx * 5.5, was)));
+      }
+      const calm = raw.map((v, k) => median(raw.slice(Math.max(0, k - 2), k + 3)));
+      routeLevels.set(line, (z = calm.map((v, k) => (calm[Math.max(0, k - 1)] + 2 * v + calm[Math.min(n - 1, k + 1)]) / 4)));
+    }
+    const at = Math.max(0, Math.min(z.length - 1.001, s / 20)), k = Math.floor(at);
+    return z[k] + (z[k + 1] - z[k]) * (at - k);
+  }
   // A car's turn and lean on the road: heading h (radians from north) with its nose and side tipped to
   // the ground under its ends and sides, so a car on a hill sits on all four wheels. Writes into q.
   const slopeF = new THREE.Vector3(), slopeR = new THREE.Vector3(), slopeU = new THREE.Vector3(), slopeB = new THREE.Matrix4();
   // The nose and side tip with the road but no steeper than a street (1 in 8): a kerb under one wheel
   // does not stand the car on its side.
-  const onSlope = (q, x, y, h, half = 5, side = 2.6) => {
-    const s = Math.sin(h), c = Math.cos(h);
+  const onSlope = (q, x, y, h, z, half = 5, side = 2.6) => {
+    const s = Math.sin(h), c = Math.cos(h), ground = (a, b) => data.terrain.follow(a, b, z);
     const tip = v => Math.max(-0.125, Math.min(0.125, v));
     const rise = tip((ground(x + s * half, y + c * half) - ground(x - s * half, y - c * half)) / (2 * half)) * 2 * half;
     const lean = tip((ground(x + c * side, y - s * side) - ground(x - c * side, y + s * side)) / (2 * side)) * 2 * side;
@@ -265,7 +285,8 @@ export function createLife(ctx) {
       cells.get(k).push(p);
       parked.push(p);
     }
-    const railLines = features("mbta:rail").map(r => ({route: r.route, name: r.name, ...measure(Float64Array.from(r.g, v => v / 10))})).filter(m => m.len > 400);
+    const railLines = features("mbta:rail").map(r => ({route: r.route, name: r.name, z: Float64Array.from(r.z, v => v / 10),
+      ...measure(Float64Array.from(r.g, v => v / 10))})).filter(m => m.len > 400);
     for (const l of busLines) l.stops = stops.filter(s => s.routes.includes(l.route)).map(s => projectOn(l, s.point)).filter(p => p && p.d < 60).map(p => p.s).sort((a, b) => a - b);
     // One track bed for each line: a shape that runs along another already kept (the same line the other
     // way) is the same track.
@@ -291,6 +312,7 @@ export function createLife(ctx) {
       if (!t) continue;
       const head = Math.hypot(l.pts[0] - t.pts[0], l.pts[1] - t.pts[1]), tail = Math.hypot(l.pts[0] - t.pts[t.pts.length - 2], l.pts[1] - t.pts[t.pts.length - 1]);
       const src = t.pts, flip = tail < head, pts = new Float64Array(src.length);
+      l.z = flip ? Float64Array.from(t.z).reverse() : t.z;
       for (let k = 0; k < src.length; k += 2) {
         const from = flip ? src.length - 2 - k : k;
         pts[k] = src[from];
@@ -392,7 +414,7 @@ export function createLife(ctx) {
             runs.push((run = []));
             run.bias = k * 0.04; // beds of neighbouring lines that overlap do not flicker
           }
-          run.push([q.x, q.y]);
+          run.push([q.x, q.y, levelAlong(l, s)]);
         } else run = null;
       }
     });
@@ -406,6 +428,12 @@ export function createLife(ctx) {
   // wall, the lamp arm comes out of the facade and the wires end in mid-air. Buildings build before street
   // life in each tile, so the records there are loaded; a lamp with no records near is kept.
   function standing(l) {
+    // Nor one in the water, or down under a bridge.
+    if (l.wet === undefined) {
+      const water = (data.streets && data.streets.water) || [];
+      l.wet = !data.terrain.deckBeside(l.x, l.y) && water.some(p => inRings(l.x * 10, l.y * 10, p));
+    }
+    if (l.wet) return false;
     if (l.inside === undefined) {
       const b = ctx.get("buildings"), recs = b && b.near ? b.near(l.x, l.y, 12) : [];
       if (!recs.length) return true;
@@ -877,6 +905,11 @@ export function createLife(ctx) {
       const [right, left] = kerbsHere(e, param, a.dir, p);
       off = Math.max(-(left - keep), Math.min(right - keep, off));
     }
+    // On a bridge, inside its parapets.
+    if (e.deck) {
+      const inside = o => data.terrain.deckAt(p.x + ty * o + ty * Math.sign(o) * 2.2, p.y - tx * o - tx * Math.sign(o) * 2.2);
+      for (let k = 0; k < 12 && Math.abs(off) > 1 && data.terrain.deckAt(p.x, p.y) && !inside(off); k++) off -= Math.sign(off) * 1.5;
+    }
     out.x = p.x + ty * off;
     out.y = p.y - tx * off;
     out.heading = Math.atan2(tx, ty);
@@ -1281,14 +1314,15 @@ export function createLife(ctx) {
       const dc = Math.hypot(p.x - x, p.y - y);
       detail(c, dc);
       c.travelled += c.v * dt;
-      if (c.model) c.model.pose(p.x, p.y, c.shown, ground(p.x, p.y) + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown));
+      const z = level(c, p.x, p.y, c.e);
+      if (c.model) c.model.pose(p.x, p.y, c.shown, z + ROAD_Z, c.travelled, onSlope(c.model.tilt, p.x, p.y, c.shown, z));
       // viewer/vehicles.js turns a bicycle's wheels, cranks and the rider's legs backwards as its phase
       // grows (the foot at the bottom of the stroke moves toward the front wheel), so a bike counts down.
       else if (c.npc) {
         const steer = wrap(p.heading - c.shown); // easing round a corner: the bars turn into it, the rider leans
-        c.npc.place(p.x, p.y, c.shown, ground(p.x, p.y) + ROAD_Z)
+        c.npc.place(p.x, p.y, c.shown, z + ROAD_Z)
           .update(dt, {speed: c.v, steer: clamp(-steer * 2, -0.4, 0.4), lean: clamp(steer * 0.8, -0.25, 0.25), look: ctx.camera.position});
-      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: ground(p.x, p.y) + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
+      } else poseActor(c.actor, {x: p.x, y: p.y, heading: c.shown, elevation: z + ROAD_Z}, c.bike ? -c.wheel : c.wheel);
       // A car the walker is about to stand inside (the walker walks the street line) is not drawn through
       // the camera: hidden within BODY_CLEAR ft of its body, shown again a foot further off. Beside it, or
       // in front of or behind it in a queue, it stays in view.
@@ -1421,7 +1455,7 @@ export function createLife(ctx) {
       // The skeleton poses on the GPU; far people on a phone update at a lower rate.
       a.lag = (a.lag || 0) + dt;
       if (d < 160 || !ctx.phone() || a.lag > 0.12) {
-        a.npc.place(p.x, p.y, a.shown, ground(p.x, p.y) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
+        a.npc.place(p.x, p.y, a.shown, level(a, p.x, p.y, a.e) + WALK_Z).update(a.lag, {speed: a.v, look: ctx.camera.position});
         a.lag = 0;
       }
       if (d > (ctx.phone() ? 330 : 440)) drop(people, i);
@@ -1506,7 +1540,8 @@ export function createLife(ctx) {
     o.rear = a.rear;
     const hx = Math.sin(a.heading), hy = Math.cos(a.heading);
     const x = a.rear.x - hx * BUS_REAR_AXLE + hy * offset, y = a.rear.y - hy * BUS_REAR_AXLE - hx * offset;
-    mesh.position.set(x, ground(x, y) + lift, -y);
+    o.z = routeLevel(line, s);
+    mesh.position.set(x, o.z + lift, -y);
     mesh.rotation.y = -a.heading + Math.PI;
     // The wheels roll with the distance driven, at most a wheel turn a frame so a jump along the
     // route does not spin them; drawn only near the camera.
@@ -1547,7 +1582,11 @@ export function createLife(ctx) {
     const d = Math.hypot(dx, dy) || 1, tx = dx / d, ty = dy / d;
     const mx = sb < 0 ? b.x - (tx * (sf - sb)) / 2 : (a.x + b.x) / 2, my = sb < 0 ? b.y - (ty * (sf - sb)) / 2 : (a.y + b.y) / 2;
     const x = mx + ty * offset, y = my - tx * offset;
-    mesh.position.set(x, ground(x, y) + lift, -y);
+    // Between the heights of the track under its two ends, and tipped with them.
+    const za = levelAlong(line, sb), zb = levelAlong(line, sf);
+    mesh.position.set(x, (za + zb) / 2 + lift, -y);
+    mesh.rotation.order = "YXZ";
+    mesh.rotation.x = -Math.atan2(zb - za, sf - sb);
     mesh.rotation.y = -Math.atan2(tx, ty) + Math.PI;
   }
 
@@ -1787,23 +1826,23 @@ export function createLife(ctx) {
     for (const c of cars) {
       if (!c.at || n >= 120) continue;
       q.setFromAxisAngle(up, -c.shown);
-      b.setMatrixAt(n++, m.compose(p.set(c.at.x, ground(c.at.x, c.at.y) + ROAD_Z + 0.03, -c.at.y), q, sc.set(c.bike ? 2.2 : 7.6, 1, c.len + 2.5)));
+      b.setMatrixAt(n++, m.compose(p.set(c.at.x, (c.z ?? ground(c.at.x, c.at.y)) + ROAD_Z + 0.03, -c.at.y), q, sc.set(c.bike ? 2.2 : 7.6, 1, c.len + 2.5)));
     }
     for (const o of buses) {
       if (!o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], ground(o.at[0], o.at[1]) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.z ?? ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     for (const o of liveNow.values()) {
       if (o.kind !== "bus" || !o.at || n >= 120) continue;
       q.setFromAxisAngle(up, -o.at[2]);
-      b.setMatrixAt(n++, m.compose(p.set(o.at[0], ground(o.at[0], o.at[1]) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
+      b.setMatrixAt(n++, m.compose(p.set(o.at[0], (o.z ?? ground(o.at[0], o.at[1])) + ROAD_Z + 0.03, -o.at[1]), q, sc.set(10.5, 1, 43)));
     }
     // [integration r2] Soft contact under each person's feet, on the sidewalk they walk on.
     for (const a of people) {
       if (!a.at || n >= 160) continue;
       q.setFromAxisAngle(up, -(a.shown || 0));
-      b.setMatrixAt(n++, m.compose(p.set(a.at.x, ground(a.at.x, a.at.y) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
+      b.setMatrixAt(n++, m.compose(p.set(a.at.x, (a.z ?? ground(a.at.x, a.at.y)) + WALK_Z + 0.02, -a.at.y), q, sc.set(2.1, 1, 2.1)));
     }
     b.count = n;
     b.instanceMatrix.needsUpdate = true;
@@ -2025,7 +2064,7 @@ export function createLife(ctx) {
   let worstFrame = 0, lastFrame = 0;
   function step(dt) {
     if (!stations && ctx.ready() && data.stations.length) {
-      stations = stationSigns(THREE, data.stations, data.terrain.surface);
+      stations = stationSigns(THREE, data.stations, data.terrain.street);
       ctx.world.add(stations);
     }
     if (!illustrated() || !ctx.ready() || !ensure()) return;

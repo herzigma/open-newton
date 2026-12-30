@@ -46,6 +46,7 @@ def main():
         run("layers/terrain.py", "--fetch", "sources/newton/terrain/dem.f32", "--write")
     if a.lidar:
         run("-m", "newton_lidar.measure")
+        run("-m", "newton_lidar.decks")
     for step in ("parcels", "structures", "overlaps", "atlas"):
         run("-m", "massgis." + step)
     run("-m", "newton_streets.build")

@@ -4,11 +4,12 @@ import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
 import {COMMERCIAL, frontSegments, frontsTable, frontWall, joinedTo, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
-import {heightTable, terrain} from "../newton/walk/src/geo.mjs";
+import {bridgeMeshes} from "../newton/walk/src/bridges.mjs";
+import {gradesTable, heightTable, terrain} from "../newton/walk/src/geo.mjs";
 import {settle} from "../newton/walk/src/green-plan.mjs";
 import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
 import {shellMeshes} from "../newton/walk/src/shell.mjs";
-import {driveGraph, lotPlan, parkingLines, recordedPoles, stallPlan} from "../newton/walk/src/life-streets.mjs";
+import {along, driveGraph, levelAlong, lotPlan, measure, parkingLines, recordedPoles, stallPlan} from "../newton/walk/src/life-streets.mjs";
 import {streetSection} from "../newton/walk/src/streets.mjs";
 import {roadWidth} from "../newton/walk/src/style.mjs";
 import {project, unproject} from "../newton/walk/src/vehicles.mjs";
@@ -230,4 +231,113 @@ test("the City's painted spaces hold parked cars, on the street and in the lots"
   const here = cars.filter(c => Math.hypot(c.x - 4050, c.y + 2310) < 300);
   assert.ok(here.length > 60, `${here.length} at Newton Centre`);
   for (const c of here) for (const o of here) if (o !== c) assert.ok(Math.hypot(o.x - c.x, o.y - c.y) >= 7);
+});
+
+// ---- roads, tracks and bridges at their own heights ----
+const grades = gradesTable(load("walk/ground/grades.json.gz")), land = terrain(load("layers/terrain.json"), grades);
+const graph = () => {
+  const moved = load("walk/ground/centrelines.json.gz").ways;
+  return driveGraph(streets.map(f => (moved[f.id] ? {...f, g: moved[f.id]} : f)));
+};
+
+test("the Pike and the tracks run below the streets that cross them", () => {
+  // Place, a point on the bridge, and the least clearance: 14 ft is about the lowest that trucks and trains can use.
+  for (const [name, x, y] of [["Harvard Street over the Pike", 1700, 5543], ["Centre Street over the Pike", 3108, 6131], ["Centre Street over the D Line", 2973, -3694], ["Walnut Street over the D Line", 627, -5624]]) {
+    const deck = land.deckAt(x, y);
+    assert.ok(deck, `no deck at ${name}`);
+    const clear = deck.z - land.surface(x, y);
+    assert.ok(clear > 13 && clear < 32, `${name}: ${clear.toFixed(1)} ft from road to road`);
+  }
+  for (const [k, d] of land.decks.entries()) {
+    if (d.kind === "path") continue; // a footbridge may start in the side of a bank
+    let over = 0;
+    for (let i = 0; i < d.ring.length; i += 2) over = Math.max(over, land.surface(d.ring[i] / 10, d.ring[i + 1] / 10) - d.height(d.ring[i] / 10, d.ring[i + 1] / 10));
+    assert.ok(over < 1.5, `ground stands ${over.toFixed(1)} ft above deck ${k} (${d.kind}) at ${d.box.slice(0, 2).map(Math.round)}`);
+  }
+});
+
+test("the fine ground meets the coarse ground at its rim", () => {
+  const coarse = terrain(load("layers/terrain.json")), L = land.step;
+  let worst = 0, rims = 0;
+  const fine = new Set(load("walk/ground/grades.json.gz").cells.map(([i, j]) => i + "_" + j));
+  for (const key of fine) {
+    const [i, j] = key.split("_").map(Number);
+    for (const [a, b, dx, dy] of [[i - 1, j, 0, 1], [i, j - 1, 1, 0]]) {
+      if (fine.has(a + "_" + b)) continue;
+      rims++;
+      for (let t = 0; t <= 1; t += 0.1) worst = Math.max(worst, Math.abs(land.surface(i * L + dx * t * L, j * L + dy * t * L) - coarse.surface(i * L + dx * t * L, j * L + dy * t * L)));
+    }
+  }
+  assert.ok(rims > 500 && worst < 0.2, `${worst.toFixed(2)} ft at the rim`);
+});
+
+test("trains climb no steeper than trains can, and their beds are clear", () => {
+  const at = {};
+  for (const k of grades.tracks) {
+    const m = measure(Float64Array.from(k.line, v => v / 10));
+    m.z = k.z.map(v => v / 10);
+    let steepest = 0, buried = 0, n = 0;
+    for (let s = 100; s < m.len; s += 20) {
+      along(m, s, at);
+      if (k.route === "Green-B" || at.x < -13500 || at.x > 13800) continue; // the B Line runs in the street
+      steepest = Math.max(steepest, Math.abs(levelAlong(m, s) - levelAlong(m, s - 100)) / 100);
+      n++;
+      if (!land.deckAt(at.x, at.y) && land.surface(at.x, at.y) - levelAlong(m, s) > 1) buried++;
+    }
+    assert.ok(steepest < 0.04, `${k.route} climbs ${(100 * steepest).toFixed(1)}%`);
+    assert.ok(buried <= n * 0.01, `${k.route}: ${buried} of ${n} points under the ground`);
+  }
+});
+
+test("a car drives onto a bridge and under it without a jump", () => {
+  const g = graph(), q = {};
+  let bridges = 0, jumps = [], lifted = [], below = 0;
+  for (const e of g.edges.filter(e => e.deck)) {
+    along(e, e.len / 2, q);
+    if (!land.deckAt(q.x, q.y) || q.x < -12000) continue; // past the city line the survey stops short of the ramps
+    for (const n of [e.a, e.b])
+      for (const id of g.nodes[n].edges) {
+        const o = g.edges[id];
+        if (o === e || o.deck) continue;
+        bridges++;
+        let was = -Infinity, worst = 0;
+        const go = (edge, s) => {
+          along(edge, s, q);
+          const z = land.follow(q.x, q.y, was);
+          if (was > -1e9) worst = Math.max(worst, Math.abs(z - was));
+          was = z;
+        };
+        for (let s = Math.min(150, o.len); s >= 0; s -= 2) go(o, o.a === n ? s : o.len - s);
+        for (let s = 0; s <= e.len; s += 2) go(e, e.a === n ? s : e.len - s);
+        if (worst > 1.6) jumps.push(`${worst.toFixed(1)} ft on ${o.name || o.cls} at ${Math.round(q.x)},${Math.round(q.y)}`);
+      }
+  }
+  for (const e of g.edges.filter(e => !e.deck && e.rank >= 1)) {
+    let was;
+    for (let s = 0; s <= e.len; s += 4) {
+      along(e, s, q);
+      const z = was === undefined ? land.enter(e.pts, q.x, q.y, false) : land.follow(q.x, q.y, was);
+      if (land.deckAt(q.x, q.y)) below++;
+      if (Math.abs(z - was) > 4 && Math.abs(q.x) < 12000) lifted.push(`${e.name || e.cls} at ${Math.round(q.x)},${Math.round(q.y)}`);
+      was = z;
+    }
+  }
+  assert.ok(bridges > 80, `${bridges} ways onto bridges`);
+  assert.ok(jumps.length <= 2, jumps.join("; "));
+  assert.ok(below > 500, `${below} points at bridges`);
+  assert.deepEqual(lifted, [], "roads that jump between the two levels of a bridge");
+});
+
+test("every bridge can be drawn", async t => {
+  const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
+  if (!THREE) return t.skip("needs npm ci --prefix viewer");
+  const group = bridgeMeshes(THREE, land);
+  let triangles = 0;
+  group.traverse(m => {
+    if (!m.geometry) return;
+    const p = m.geometry.attributes.position.array;
+    assert.ok(p.every(Number.isFinite), "a bridge mesh has a corner without a place");
+    triangles += p.length / 9;
+  });
+  assert.ok(triangles > 10000, `${triangles} triangles`);
 });

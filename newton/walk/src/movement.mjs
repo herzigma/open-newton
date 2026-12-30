@@ -124,6 +124,16 @@ export function createMovement(ctx) {
   // ---------- where the walker is ----------
 
   const nav = () => ctx.data.nav;
+  // The height underfoot. A bridge puts two surfaces over one point, so the walker keeps to the level they are on
+  // (geo.mjs follow); after a jump, a mapped bridge says which it is.
+  let stood = null;
+  function footing(x, y) {
+    if (!stood || Math.hypot(x - stood[0], y - stood[1]) > 60) {
+      const path = pos && nav() && (!foot || pos.dist < 30) && ctx.data.streets.paths[pos.i];
+      stood = [x, y, path ? ctx.data.terrain.enter(path[1].map(v => v / 10), x, y, !!path[5]) : -Infinity];
+    }
+    return (stood = [x, y, ctx.data.terrain.follow(x, y, stood[2])])[2];
+  }
   function at() {
     const n = nav();
     if (pos && n) {
@@ -237,6 +247,7 @@ export function createMovement(ctx) {
     place();
   }
   ctx.on("layers", () => {
+    stood = null; // the streets now say whether this spot is on a bridge or under it
     if (snapWanted) snap();
     else if (foot) {
       pos = rail(...foot);
@@ -672,7 +683,7 @@ export function createMovement(ctx) {
     shownYaw += wrap(yaw - shownYaw) * k;
     shownTilt += (tilt - shownTilt) * k;
     if (Math.abs(wrap(yaw - shownYaw)) < 1e-4 && Math.abs(tilt - shownTilt) < 1e-4) ease = 0;
-    const s = at(), ground = ctx.data.terrain.surface(s.x, s.y);
+    const s = at(), ground = footing(s.x, s.y);
     if (roof) {
       // Behind and above the walker, looking down at a point 15 ft over the walker's ground
       // (viewer/walk.js); never lower than 30 ft over a hill behind.
@@ -691,7 +702,7 @@ export function createMovement(ctx) {
       const want = kept && major && (s.dx || s.dy) ? KEEP : 0;
       keep = keep === null ? want : keep + (want - keep) * (1 - Math.exp(-dt * 1.5));
       const ex = s.x + (s.dy || 0) * keep, ey = s.y - (s.dx || 0) * keep;
-      camera.position.set(ex, ctx.data.terrain.surface(ex, ey) + (riding ? BIKE_EYE_HEIGHT : EYE_FT), -ey);
+      camera.position.set(ex, ctx.data.terrain.follow(ex, ey, ground) + (riding ? BIKE_EYE_HEIGHT : EYE_FT), -ey);
       camera.rotation.y = -shownYaw;
       camera.rotation.x = shownTilt;
     }

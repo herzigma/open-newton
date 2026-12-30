@@ -233,8 +233,8 @@ def main(argv=None):
     m = json.loads(files["manifest.json"])
     print(f"data/newton/walk/: {m['counts']['tiles']} tiles, {m['counts']['buildings']} structures, "
           f"{m['heights']['count']} heights, {m['counts']['parcels']} parcels")
-    from newton_walk import feel, fronts, ground, pavement, roofs, signs, skyline
-    for step in (fronts, roofs, ground, pavement, signs, feel, skyline):
+    from newton_walk import feel, fronts, grades, ground, pavement, roofs, signs, skyline
+    for step in (fronts, roofs, ground, grades, pavement, signs, feel, skyline):
         step.main([])
     return 0
 

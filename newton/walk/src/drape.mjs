@@ -1,6 +1,6 @@
 // Vector ground near the camera: every mapped line, point and area of a tile as triangles lying on
 // the drawn terrain. Each shape is cut to the two triangles of each 125 ft terrain cell it crosses,
-// so every vertex lies in the plane of the ground triangle under it and edges stay sharp at eye height.
+// (or of each fine square, near the Pike, the tracks and bridges), so every vertex lies in the plane of the ground triangle under it and edges stay sharp at eye height.
 // Pure: `triangulate(contour, holes)` (THREE.ShapeUtils.triangulateShape) and `toRGBA` are passed in.
 import {TILE_FT} from "./geo.mjs";
 import {roadWidth} from "./style.mjs";
@@ -147,8 +147,15 @@ export function drapeTile(i, j, items, parcels, style, ground, triangulate, toRG
         const r0 = Math.max(0, Math.floor((by0 - y0) / step)), r1 = Math.min(n - 1, Math.floor((by1 - y0) / step));
         for (let c = c0; c <= c1; c++)
           for (let r = r0; r <= r1; r++) {
-            const ax = x0 + c * step, ay = y0 + r * step, bx = ax + step, by = ay + step;
-            for (const tri of [[[ax, ay], [bx, ay], [ax, by]], [[bx, ay], [bx, by], [ax, by]]]) {
+            const X = x0 + c * step, Y = y0 + r * step, m = ground.divisions ? ground.divisions(X + step / 2, Y + step / 2) : 1, s = step / m;
+            const u0 = Math.max(0, Math.floor((bx0 - X) / s)), u1 = Math.min(m - 1, Math.floor((bx1 - X) / s));
+            const v0 = Math.max(0, Math.floor((by0 - Y) / s)), v1 = Math.min(m - 1, Math.floor((by1 - Y) / s));
+            const tris2 = [];
+            for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) {
+              const ax = X + u * s, ay = Y + v * s, bx = ax + s, by = ay + s;
+              tris2.push([[ax, ay], [bx, ay], [ax, by]], [[bx, ay], [bx, by], [ax, by]]);
+            }
+            for (const tri of tris2) {
               const outer = clipRing(poly[0], tri);
               if (!outer.length || Math.abs(ringArea(outer)) < 1e-4) continue;
               const holes = poly.slice(1).map(h => clipRing(h, tri)).filter(h => h.length && Math.abs(ringArea(h)) > 1e-4);

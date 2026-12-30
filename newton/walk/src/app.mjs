@@ -14,6 +14,7 @@ import {illustrationsIn} from "./meshes.mjs";
 import {createData} from "./data.mjs";
 import {createGround} from "./ground.mjs";
 import {createBuildings} from "./buildings.mjs";
+import {createBridges} from "./bridges.mjs";
 import {createLight} from "./light.mjs";
 // --- light builder: pacing for sliced building (pace.mjs) ---
 import {createPace} from "./pace.mjs";
@@ -265,6 +266,7 @@ async function start() {
   // --- end light builder ---
   modules.ground = createGround(ctx);
   modules.buildings = createBuildings(ctx);
+  modules.bridges = createBridges(ctx);
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);
   // Ride along runs after the street life has moved the live vehicles and before the light renders.

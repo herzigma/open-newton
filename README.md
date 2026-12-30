@@ -33,6 +33,7 @@ A few other things are specific to Newton:
 
 - 16,712 utility poles and streetlights stand where the City records them, and they only light up where it records a lamp.
 - Neither the City nor the state publishes building heights for Newton, so heights, slopes, steeples, and cupolas all come from laser points (lidar, measured in `newton_lidar`).
+- More than half of the Mass Pike in Newton sits at least 6 ft below the ground next to it. The Walk puts the Pike, the D Line, and the commuter rail at their surveyed heights, and runs the streets over them on measured bridges.
 - Zoning and old maps pull straight from layers the City already serves.
 
 ## Something look wrong?
@@ -58,9 +59,9 @@ Later, `python build.py` rebuilds from the files you already have. After changin
 | --- | --- |
 | `cities/newton.py` | Newton's profile: map origin, source files, digests and dates |
 | `massgis/` | Lots, outlines and the 3D atlas, from statewide layers |
-| `newton_lidar/` | Roof and tree measurement |
+| `newton_lidar/` | Roof, tree and bridge measurement |
 | `newton_streets/` | OpenStreetMap and City of Newton layers, street widths |
-| `newton_walk/` | The Walk's tiles, pavement, roofs, signs and addresses |
+| `newton_walk/` | The Walk's tiles, ground heights, pavement, roofs, signs and addresses |
 | `layers/` | Ground elevation and the MBTA |
 | `viewer/`, `tour/`, `journey/`, `trees/`, `walk/`, `audio/` | Drawing code and assets shared with Open Cambridge, at their original paths |
 | `data/newton/` | Everything the pages read. [Sources, terms and limits](data/newton/README.md) |

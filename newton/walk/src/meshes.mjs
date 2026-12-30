@@ -19,7 +19,7 @@ function area(r) {
 }
 
 /** The box a structure is drawn as, in feet: base, top and whether its height is mapped. */
-export function boxOf(b, heights, ground) {
+export function boxOf(b, heights, ground, over = null) {
   let lo = Infinity, hi = -Infinity, sx = 0, sy = 0, n = 0;
   for (const poly of b[5]) {
     const r = poly[0];
@@ -33,7 +33,8 @@ export function boxOf(b, heights, ground) {
     }
   }
   const h = heights ? heights.get(b[0]) : undefined;
-  const base = lo - 0.3;
+  // A building over the Pike or a track stands on its own level, not on the road below it.
+  const base = Math.max(lo, over?.get(b[0]) ?? -Infinity) - 0.3;
   if (!h) return {base, top: hi + SLAB_FT, height: null};
   // The roof's own elevation: on a slope the ground in the middle of an outline is not the ground it was measured from.
   const top = Math.max((h.base ?? ground(sx / n / 10, sy / n / 10)) + h.ft, base + 2);
@@ -165,19 +166,28 @@ export function buildingMeshes(THREE, tile, heights, ground, style, opts = {}) {
 }
 
 /** The ground of a tile: the terrain posts inside it, with the tile's painted texture. */
-export function groundMesh(THREE, i, j, ground, step, texture, style) {
-  const n = Math.round(TILE_FT / step);
-  const pos = [], uv = [], idx = [];
-  for (let r = 0; r <= n; r++)
-    for (let q = 0; q <= n; q++) {
-      const x = i * TILE_FT + q * step, y = j * TILE_FT + r * step;
+export function groundMesh(THREE, i, j, ground, step, texture, style, divisions = () => 1) {
+  const n = Math.round(TILE_FT / step), x0 = i * TILE_FT, y0 = j * TILE_FT;
+  const pos = [], uv = [], idx = [], posts = new Map();
+  const post = (x, y) => {
+    const key = Math.round((x - x0) * 8) * 16384 + Math.round((y - y0) * 8);
+    let k = posts.get(key);
+    if (k === undefined) {
+      posts.set(key, (k = pos.length / 3));
       pos.push(x, ground(x, y), -y);
-      uv.push(q / n, r / n);
+      uv.push((x - x0) / TILE_FT, (y - y0) / TILE_FT);
     }
+    return k;
+  };
   for (let r = 0; r < n; r++)
     for (let q = 0; q < n; q++) {
-      const a = r * (n + 1) + q, b = a + 1, c = a + n + 1, d = c + 1;
-      idx.push(a, b, c, b, d, c);
+      // A square with fine ground (geo.mjs terrain) is cut at its posts.
+      const X = x0 + q * step, Y = y0 + r * step, m = divisions(X + step / 2, Y + step / 2), s = step / m;
+      for (let v = 0; v < m; v++)
+        for (let u = 0; u < m; u++) {
+          const a = post(X + u * s, Y + v * s), b = post(X + (u + 1) * s, Y + v * s), c = post(X + u * s, Y + (v + 1) * s), d = post(X + (u + 1) * s, Y + (v + 1) * s);
+          idx.push(a, b, c, b, d, c);
+        }
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

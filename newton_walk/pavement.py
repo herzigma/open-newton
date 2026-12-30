@@ -21,10 +21,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from newton_streets import CITY_CREDIT, CITY_NOTICE, OSM_NOTICE, OSM_OUT, common, sources  # noqa: E402
+from newton_streets import CITY_CREDIT, CITY_NOTICE, CITY_OUT, OSM_NOTICE, OSM_OUT, common, sources  # noqa: E402
 from newton_walk import OUT, SCHEMA  # noqa: E402
 
 PAVEMENT, SIDEWALKS = OUT / "ground/pavement.json.gz", OUT / "ground/sidewalks.json.gz"
+GRADES = OUT / "ground/grades.json.gz"
 SOURCE = "Streets/StreetsPavement.geojson"
 CELL = 5000          # tenths of a foot
 WALK_FT = 5.0
@@ -85,6 +86,22 @@ def build():
     geoms = shapely.transform([shape(f["geometry"]) for f in features], local)
     surface = shapely.union_all(shapely.make_valid(geoms))
     surface = shapely.make_valid(surface.simplify(3))
+    # Where a bridge carries a road, the deck has the pavement (newton_walk.grades). What passes under it keeps its own.
+    found = common.read_gz(GRADES)["decks"]
+    decks = [(d["kind"], shapely.Polygon(np.reshape(d["ring"], (-1, 2))), d["along"]) for d in found]
+    widths = json.loads((CITY_OUT / "road-widths.json").read_text(encoding="utf-8"))["ways"]
+    centres = common.read_gz(OUT / "ground/centrelines.json.gz")["ways"]
+    below = [shapely.LineString(np.reshape(g, (-1, 2))).buffer(widths.get(f["id"], [30])[0] * 5 + 60, cap_style="flat")
+             for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"] if f["kind"] == "line" and not f["tags"].get("bridge")
+             for g in centres.get(f["id"], f["g"]) if len(g) >= 4]
+    below_tree, carried = shapely.STRtree(below), []
+    for d, (kind, ring, _) in zip(found, decks):
+        if d.get("hidden"):
+            carried.append(ring)
+        elif kind in ("road", "fast"):
+            under = below_tree.geometries[below_tree.query(ring, predicate="intersects")]
+            carried.append(ring.difference(shapely.union_all(under)) if len(under) else ring)
+    surface = shapely.make_valid(surface.difference(shapely.union_all(carried)))
     x0, y0, x1, y1 = (int(v // CELL) for v in surface.bounds)
     # Cut in strips first: the City's surface is one polygon with thousands of holes.
     cells = []
@@ -115,6 +132,12 @@ def build():
         width = width if 3 <= width <= 25 else WALK_FT
         lines = shapely.MultiLineString([np.reshape(g, (-1, 2)) for g in f["g"] if len(g) >= 4])
         strip = lines.buffer(width * 5, cap_style="flat", join_style="mitre", mitre_limit=2)
+        for kind, ring, along in decks:         # a sidewalk that goes over a bridge is the deck's
+            if kind != "path" and lines.intersects(ring):
+                xy = shapely.get_coordinates(lines.intersection(ring))
+                run = xy[-1] - xy[0]
+                if abs(run @ np.asarray(along)) > 0.7 * np.hypot(*run):
+                    strip = strip.difference(ring)
         whole.append(strip)
         near = tree.query(strip, predicate="intersects")
         if len(near):
@@ -125,6 +148,9 @@ def build():
     # The sides OpenStreetMap leaves out, from the state's widths, each clear of the pavement and of the strips before it.
     added, fronts, miles = unmapped.build(parts, whole)
     laid = np.asarray(whole + [g for _, _, g in added], dtype=object)
+    spans = shapely.union_all([ring for kind, ring, _ in decks if kind in ("road", "fast")])
+    shapely.prepare(spans)
+    fronts = [g.difference(spans) if g.intersects(spans) else g for g in fronts]
     laid_tree = shapely.STRtree(laid)
 
     def clear(g, before):

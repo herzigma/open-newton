@@ -212,7 +212,7 @@ export function streetGraph(features) {
       const last = k === line.length - 2;
       if (!last && uses.get(line[k] + "," + line[k + 1]) < 2) continue;
       const piece = line.slice(start, k + 2);
-      if (piece.length >= 4) paths.push([name, piece, major, node(piece[0], piece[1]), node(piece[piece.length - 2], piece[piece.length - 1])]);
+      if (piece.length >= 4) paths.push([name, piece, major, node(piece[0], piece[1]), node(piece[piece.length - 2], piece[piece.length - 1]), f.tags.bridge && f.tags.bridge !== "no" ? 1 : 0]);
       start = k;
     }
   }
@@ -853,7 +853,7 @@ export function streetSection(layers, trees = []) {
   const walkGrid = () => (city ? (grid ??= edgeGrid(walks)) : null);
   const roadLines = streets.flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
   // The City's pavement is the road surface. Only lanes it leaves out (parking aisles, drives) are widened lines.
-  const lanesOnly = pavement ? streets.filter(f => !f.tags.pavement_ft) : streets;
+  const lanesOnly = pavement ? streets.filter(f => !f.tags.pavement_ft && !overDeck(f, get("decks"))) : streets;
   const laneLines = lanesOnly.flatMap(f => lines(f.g).map(line => ({line, w: roadWidth(f.tags)})));
   const roads = [...(pavement ? pavement.cells.flatMap(c => c[2]) : []), ...laneLines.flatMap(r => widen(r.line, r.w))];
   // [integration r4] City trees (tenths of a foot) by 30 ft cell, for the fitted carriageway to stand clear of.
@@ -906,7 +906,7 @@ export function streetSection(layers, trees = []) {
     : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(l, 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
   const footpaths = [], pathKinds = [];
   for (const f of get("osm:paths")) {
-    if (f.kind !== "line" || f.tags.highway === "steps") continue;
+    if (f.kind !== "line" || f.tags.highway === "steps" || overDeck(f, get("decks"))) continue;
     const kind = surfaceKind(f.tags.surface, 3);
     for (const l of lines(f.g)) for (const q of widen(l, 5)) footpaths.push(q), pathKinds.push(kind);
   }
@@ -926,7 +926,8 @@ export function streetSection(layers, trees = []) {
     const bars = stopBars(controls, streets, osm.rects, index);
     const lane = out.lanes; // [ground r3]
     const extra = [...osm.polys, ...bars];
-    return (paint = {polys: [...own.polys, ...extra, ...lane.polys], paint: [...own.paint, ...extra.map(() => 0), ...lane.paint],
+    const before = own.polys.length + extra.length;
+    return (paint = {over: new Set(lane.over.map(k => k + before)), polys: [...own.polys, ...extra, ...lane.polys], paint: [...own.paint, ...extra.map(() => 0), ...lane.paint],
       pads: [...own.pads, ...osm.pads, ...bars], lanes: lane.polys.length, stopBars: bars.length, crossings: osm.rects});
   };
   // Driveway aprons carry the walk across City driveways; their end edges get no kerb.
@@ -982,16 +983,17 @@ export function streetSection(layers, trees = []) {
   lazy(out, "walkKinds", kindsOfWalks);
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);
+  lazy(out, "overMarks", () => painted().over); // which markings are on a bridge's deck
   lazy(out, "paintPads", () => painted().pads);
-  lazy(out, "lanes", () => lanePaint(get("osm:streets"), get("city:asphalt-paint"), get("osm:crossings")));
+  lazy(out, "lanes", () => lanePaint(get("osm:streets"), get("city:asphalt-paint"), get("osm:crossings"), get("decks")));
   lazy(out, "stopBars", () => painted().stopBars); // [ground r4] count of illustrated stop bars
   // [integration r4] The painted full-width crossings ({x, y, ux, uy, half, wide} in tenths of a foot, `ux, uy`
   // along the crossing), so street furniture can keep its posts out of them.
   lazy(out, "crossings", () => painted().crossings);
   lazy(out, "laneMarks", () => painted().lanes); // the last laneMarks markings are OpenStreetMap lane paint
   lazy(out, "wells", pits);
-  // The City's pavement edges are the kerb lines.
-  lazy(out, "curbs", () => get("city:pavement-edges").flatMap(f => lines(f.g)));
+  // The City's pavement edges are the kerb lines, but for those of a street on a bridge: its deck has its own.
+  lazy(out, "curbs", () => get("city:pavement-edges").flatMap(f => lines(f.g)).flatMap(l => offDecks(l, get("decks"))));
   out.bands = [];
   lazy(out, "aprons", () => apronsOf().polys);
   lazy(out, "apronKerbs", () => apronsOf().kerbs);
@@ -1008,6 +1010,42 @@ function bounds(l) {
     b = Math.min(b, l[k + 1]); d = Math.max(d, l[k + 1]);
   }
   return [a, b, c, d];
+}
+
+const inRing = (x, y, r) => {
+  let odd = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
+    if (r[i + 1] > y !== r[j + 1] > y && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd;
+  return odd;
+};
+const deckOver = (x, y, decks, keep = () => true) => decks.find(d => x > d.box[0] * 10 && x < d.box[2] * 10 && y > d.box[1] * 10 && y < d.box[3] * 10 && keep(d) && inRing(x, y, d.ring));
+
+/** Whether a mapped way is a bridge with a measured deck (geo.mjs gradesTable) under its middle. */
+export function overDeck(f, decks) {
+  if (!f.tags || !f.tags.bridge || f.tags.bridge === "no") return false;
+  return lines(f.g).some(l => {
+    for (let k = 0; k + 3 < l.length; k += 2) for (const t of [0.1, 0.5, 0.9]) if (deckOver(l[k] + (l[k + 2] - l[k]) * t, l[k + 1] + (l[k + 3] - l[k + 1]) * t, decks)) return true;
+    return false;
+  });
+}
+
+/** A line cut where it runs along the deck of a road bridge; the pieces that pass under one are kept. */
+export function offDecks(line, decks) {
+  const out = [], [x0, y0, x1, y1] = bounds(line);
+  if (!decks.some(d => x0 < d.box[2] * 10 && x1 > d.box[0] * 10 && y0 < d.box[3] * 10 && y1 > d.box[1] * 10)) return [line];
+  let run = null;
+  for (let k = 0; k + 3 < line.length; k += 2) {
+    const [ax, ay, bx, by] = [line[k], line[k + 1], line[k + 2], line[k + 3]], len = Math.hypot(bx - ax, by - ay) || 1;
+    const parts = Math.max(1, Math.ceil(len / 200));
+    for (let i = 0; i < parts; i++) {
+      const x0 = ax + ((bx - ax) * i) / parts, y0 = ay + ((by - ay) * i) / parts, x1 = ax + ((bx - ax) * (i + 1)) / parts, y1 = ay + ((by - ay) * (i + 1)) / parts;
+      const on = deckOver((x0 + x1) / 2, (y0 + y1) / 2, decks, d => (d.kind === "road" || d.kind === "fast") && Math.abs((bx - ax) * d.along[0] + (by - ay) * d.along[1]) > 0.7 * len);
+      if (on) run = null;
+      else if (run) run.push(x1, y1);
+      else out.push((run = [x0, y0, x1, y1]));
+    }
+  }
+  return out;
 }
 
 /** Unit direction of the longest edge of a flat ring. */
@@ -1231,10 +1269,10 @@ const BIKE = /^lane$/; // [ground r4]
  * plus 10 ft, where a stop bar would sit) and of crossings, and is left out wherever City road paint
  * or a crosswalk lies within 12 ft. Returns {polys, paint} (paint 1 yellow, 0 white).
  */
-export function lanePaint(streets, cityPaint, crossings) {
-  const polys = [], paint = [];
+export function lanePaint(streets, cityPaint, crossings, decks = []) {
+  const polys = [], paint = [], over = [];
   const ways = streets.filter(f => f.kind === "line" && LANE_CLASSES.test((f.tags || {}).highway || ""));
-  if (!ways.length) return {polys, paint};
+  if (!ways.length) return {polys, paint, over};
   // Junction nodes: a vertex where three ways meet, or where one way meets the middle of another
   // (two ways joined end to end are one street running on).
   const nodes = new Map();
@@ -1297,6 +1335,7 @@ export function lanePaint(streets, cityPaint, crossings) {
       if (left) offsets.push([w / 2 - 5, 0, false]);
     }
     if (!offsets.length) continue;
+    const first = polys.length;
     for (const l of lines(f.g)) {
       // Samples every 5 ft along the way, each with its normal and distance along.
       const pts = [];
@@ -1325,6 +1364,7 @@ export function lanePaint(streets, cityPaint, crossings) {
         flush();
       }
     }
+    if (overDeck(f, decks)) for (let k = first; k < polys.length; k++) over.push(k);
   }
-  return {polys, paint};
+  return {polys, paint, over};
 }

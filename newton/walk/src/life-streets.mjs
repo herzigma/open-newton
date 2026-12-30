@@ -61,6 +61,19 @@ export function measure(pts) {
   return {pts, cum, len: cum[cum.length - 1] || 0};
 }
 
+/** The height of a measured track (`z`, feet at each point) at distance s along it. */
+export function levelAlong(m, s) {
+  const {cum, z} = m, n = cum.length;
+  s = Math.max(0, Math.min(m.len, s));
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cum[mid] <= s) lo = mid;
+    else hi = mid;
+  }
+  return z[lo] + (z[hi] - z[lo]) * ((s - cum[lo]) / (cum[hi] - cum[lo] || 1));
+}
+
 /** Point, unit direction and segment index at distance s along a measured line. */
 export function along(m, s, out = {x: 0, y: 0, dx: 1, dy: 0}) {
   const {pts, cum} = m;
@@ -228,7 +241,7 @@ export function driveGraph(streets) {
       const m = measure(pts);
       if (m.len < 1) continue;
       const e = {id: edges.length, name: w.t.name || "", cls: w.c, rank: RANK[w.c], width: w.width, oneway: w.oneway,
-        lanes: parseInt(w.t.lanes) || 0, a: node(piece[0], piece[1]), b: node(piece[piece.length - 2], piece[piece.length - 1]), ...m};
+        lanes: parseInt(w.t.lanes) || 0, deck: !!w.t.bridge && w.t.bridge !== "no", a: node(piece[0], piece[1]), b: node(piece[piece.length - 2], piece[piece.length - 1]), ...m};
       edges.push(e);
       nodes[e.a].edges.push(e.id);
       nodes[e.b].edges.push(e.id);
