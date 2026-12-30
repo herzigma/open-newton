@@ -277,8 +277,7 @@ function measured(mark) {
     for (const ring of mark.faces) {
       const pts = [];
       for (let i = 0; i < ring.length; i += 3) pts.push([ring[i] / 10, ring[i + 1] / 10, ring[i + 2] / 10]);
-      const [a, b, c] = pts, n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])];
-      const zs = pts.map(p => p[2]), level = Math.max(...zs) - Math.min(...zs) < 0.6 || Math.hypot(...n) < 1e-6;
+      const zs = pts.map(p => p[2]), level = Math.max(...zs) - Math.min(...zs) < 0.6;
       k.face(level ? "flat" : "slate", level ? "#8f918f" : roofTone, pts);
     }
     mark.runs.forEach((r, i) => upright(r, i === mark.front));
