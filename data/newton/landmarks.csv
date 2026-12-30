@@ -1,4 +1,8 @@
-loc_id,name,material,source,source_url
-F_735080_2948099,Newton City Hall and War Memorial,brick,"National Register form, ""Exterior Wall Fabric: brick""",https://npgallery.nps.gov/GetAsset/783b09e3-880d-4fae-b3aa-de31f1ce78ed
-F_738130_2954639,Our Lady Help of Christians,brick,"National Register form, ""red-brick construction""",https://npgallery.nps.gov/GetAsset/7121c8bc-1fb4-4164-813b-741651a3d7b1
-F_738470_2945320,First Baptist Church in Newton,stone,"National Register form, ""rock faced granite and brownstone""",https://npgallery.nps.gov/GetAsset/1e90288f-6b58-4c3a-97c4-f6e95da0b412
+loc_id,name,material,stories,drawn_as,source,source_url
+F_735080_2948099,Newton City Hall and War Memorial,brick,,,"National Register form, ""Exterior Wall Fabric: brick""",https://npgallery.nps.gov/GetAsset/783b09e3-880d-4fae-b3aa-de31f1ce78ed
+F_738130_2954639,Our Lady Help of Christians,brick,,,"National Register form, ""red-brick construction""",https://npgallery.nps.gov/GetAsset/7121c8bc-1fb4-4164-813b-741651a3d7b1
+F_738470_2945320,First Baptist Church in Newton,stone,,,"National Register form, ""rock faced granite and brownstone""",https://npgallery.nps.gov/GetAsset/1e90288f-6b58-4c3a-97c4-f6e95da0b412
+F_739317_2945260,Newton Centre Railroad Station,stone,,civic,"National Register form, ""similar to the Newton Highlands Station"", which has ""the same stone"" as Woodland, ""rough cut stone""",https://npgallery.nps.gov/GetAsset/79957810-b973-4d7b-998a-e3a8b37765be
+F_739424_2945316,Newton Centre Baggage and Express Building,stone,,civic,"National Register form, ""reflects its neighbor in style and materials""",https://npgallery.nps.gov/GetAsset/79957810-b973-4d7b-998a-e3a8b37765be
+F_735727_2942610,Newton Highlands Railroad Station,stone,,civic,"National Register form, ""the same stone"" as Woodland, ""rough cut stone""",https://npgallery.nps.gov/GetAsset/79957810-b973-4d7b-998a-e3a8b37765be
+F_730442_2952542,Railroad Hotel,brick,3,,"National Register form, ""three-story brick hotel building""",https://npgallery.nps.gov/GetAsset/40b36a57-8add-4b32-97b2-5f32ba947452

@@ -35,7 +35,8 @@ export function boxOf(b, heights, ground) {
   const h = heights ? heights.get(b[0]) : undefined;
   const base = lo - 0.3;
   if (!h) return {base, top: hi + SLAB_FT, height: null};
-  const top = Math.max(ground(sx / n / 10, sy / n / 10) + h.ft, base + 2);
+  // The roof's own elevation: on a slope the ground in the middle of an outline is not the ground it was measured from.
+  const top = Math.max((h.base ?? ground(sx / n / 10, sy / n / 10)) + h.ft, base + 2);
   return {base, top, height: h.ft};
 }
 

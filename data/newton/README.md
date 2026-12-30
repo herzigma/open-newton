@@ -9,10 +9,12 @@ Snapshot `newton-2026-12-28`. Every file here is built by the commands in the [m
 | `parcels.csv`, `assessor.csv` | 24,136 lots and 30,333 assessor records, fiscal year 2026 | [MassGIS Level 3 parcels](https://www.mass.gov/info-details/massgis-data-property-tax-parcels) with the Newton Assessing Department | Public record |
 | `footprints.csv`, `building-parcel-overlaps.csv` | 29,043 building outlines and the lots they stand on | [MassGIS Building Structures](https://www.mass.gov/info-details/massgis-data-building-structures-2-d), May 2026 | Public record |
 | `lidar-heights.csv`, `walk/green/canopy.json.gz` | Roof height, slope and towers per building, and 117,780 tree crowns | Measured by `newton_lidar` from USGS 3DEP LiDAR, `MA_CentralEastern_2021_B21`, flown March 20 and 21, 2021 | Public domain |
+| `lidar-parts.csv` | Each piece's outline, lot, and roof height (where one outline covers several attached buildings, or one building whose roof steps up or down) | As above | Public domain |
 | `city/` | Street pavement edges, poles, parks, ponds, parking, trails, zoning, villages | [City of Newton open GIS data](https://github.com/NewtonMAGIS/GISData), commit `67e9536`, and [gisweb.newtonma.gov](https://gisweb.newtonma.gov/server/rest/services) | Subject to the Massachusetts public records law. No warranty, and no other license stated |
-| `osm/`, `walk/ground/sidewalks.json.gz`, `walk/ground/centrelines.json.gz`, `walk/fronts/walls.json.gz`, `walk/fronts/signs.json.gz` | Streets, sidewalks, crossings, signals, parks, shop names, some wall materials, and layers derived from them | OpenStreetMap contributors, extract of December 28, 2026 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `osm/`, `walk/ground/centrelines.json.gz`, `walk/fronts/walls.json.gz`, `walk/fronts/signs.json.gz` | Streets, sidewalks, crossings, signals, parks, shop names, some wall materials, and layers derived from them | OpenStreetMap contributors, extract of December 28, 2026 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `walk/ground/sidewalks.json.gz` | OpenStreetMap sidewalks, plus MassDOT Road Inventory widths and traced shapes for the street sides volunteers didn't map | OpenStreetMap contributors; MassDOT [Road Inventory](https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/RoadInventory/MapServer/0) and [traced sidewalks](https://gis.massdot.state.ma.us/arcgis/rest/services/Multimodal/Sidewalk_Polygons_Full_State_Coverage/FeatureServer/0), December 29, 2026 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The Road Inventory is public domain; no license stated for the traced layer |
 | `layers/` | Ground elevation, rail lines, bus routes, stations | USGS 3DEP and the MBTA schedule feed | Public domain; [MBTA developer license](https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf) |
-| `landmarks.csv` | Wall material of a few landmarks, each with a published source | National Register nomination forms | Public record |
+| `landmarks.csv` | Wall material for a few landmarks, and the number of stories for one (each with a published source), plus which ones get drawn as public buildings instead of shops | National Register nomination forms | Public record |
 | `walk/` | The Walk's tiles and small files made from the tables above | As above | As above |
 
 `sources.json` and `cities/newton.py` pin each download by digest (a checksum), date, and count, so we know if a file changes on us.
@@ -25,6 +27,8 @@ Owner names and addresses, assessed values, sale prices and dates, and the names
 
 - Most building outlines were traced from 2011 photos, so newer ones may be missing and a demolished building may still show up.
 - 3,607 structures don't have a measured height, mostly sheds and garages. 286 of those are outlines newer than the 2021 flight (a height from that flight would just describe the building that used to be there).
+- The assessor often lists a shop or office as just 1 story. Where height and floor area say otherwise, the Walk draws as many floors as they support.
 - The laser survey was flown before leaf-out, so it under-counts small and thin trees. It doesn't record species, either.
-- OpenStreetMap doesn't map every sidewalk, so a street without one here may still have one in real life.
+- About half the sidewalks come from state records instead of someone mapping them. They can sit a few feet off, and for about 5% of all sidewalks we're estimating where they go.
+- The Walk smooths out the ground, so the Mass Pike and the train lines don't sit down in their cuts or up on their bridges yet.
 - Newton keeps a street tree inventory, and the City released a 2022 copy through a [public records request](https://www.muckrock.com/foi/newton-18/press-inquiry-tree-inventory-153192/). It would add species, but that site doesn't let a script download it.

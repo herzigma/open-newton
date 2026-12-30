@@ -41,5 +41,26 @@
    "retrieved": "2026-12-28T18:24:00Z",
    "count": 2350
   }
+ },
+ "state_roads": {
+  "url": "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/RoadInventory/MapServer/0",
+  "asked": {
+   "where": "City=207",
+   "outFields": "St_Name,Facility,Lt_Sidewlk,Rt_Sidewlk"
+  },
+  "sha256": "08ce8bcc7786db1a721a94ce9649d8a237d02ac51cab663df7bdded334ea6384",
+  "retrieved": "2026-12-30T01:31:36Z",
+  "count": 5717
+ },
+ "state_sidewalks": {
+  "url": "https://gis.massdot.state.ma.us/arcgis/rest/services/Multimodal/Sidewalk_Polygons_Full_State_Coverage/FeatureServer/0",
+  "asked": {
+   "where": "1=1",
+   "outFields": "OBJECTID",
+   "geometry": "721500,2932500,750500,2960000"
+  },
+  "sha256": "73a37fbb7938c7a775ceb0c9aadf9c8146db3efa20852cf5f42623824f8e6d65",
+  "retrieved": "2026-12-30T01:31:43Z",
+  "count": 3468
  }
 }

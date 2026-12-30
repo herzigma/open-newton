@@ -79,6 +79,7 @@ def assemble():
     import massgis
     from massgis import common, structures
     from massgis.atlas import rings
+    from newton_walk import attached
     city, town = massgis.town("newton")
     origin = city.grid.origin
     out = ROOT / town.out
@@ -88,13 +89,15 @@ def assemble():
     foot_rows = {r["source_row"]: r for r in common.read_csv(out / "footprints.csv")}
     _, kept, _, fgeoms = structures.load(city, town)
     assert len(kept) == len(foot_rows) == town.town_rows
+    cut = attached.parts()
     for k, g in zip(kept, fgeoms):
         r = foot_rows[str(k["source_row"])]
         assert r["struct_id"] == k["struct_id"]
         c = g.centroid
         key = tile_of(c.x - origin[0], c.y - origin[1])
-        tiles[key]["b"].append([int(r["source_row"]), r["struct_id"], r["imagery_date"], r["imagery"],
-                                r["source_type"], rings(g, origin)])
+        drawn = [(int(q["source_row"]), attached.polygon(q), (0, 0)) for q in cut.get(k["source_row"], [])] or [(k["source_row"], g, origin)]
+        for n, q, zero in drawn:
+            tiles[key]["b"].append([n, r["struct_id"], r["imagery_date"], r["imagery"], r["source_type"], rings(q, zero)])
 
     parcel_rows = common.read_csv(out / "parcels.csv")
     pgeoms, _ = common.shapes(common.reader(common.members(common.archive(town.parcel_archive), town.parcels)),
@@ -117,8 +120,11 @@ def assemble():
                 if rr:
                     tiles[(i, j)]["p"].append([r["loc_id"], squash(r["site_addr"]), r["poly_type"], rr])
 
-    # Heights as [source_row, tenths of a foot], one file for the whole city.
-    measured = sorted((int(r["source_row"]), round(float(r["height_ft"]) * 10)) for r in foot_rows.values() if r["height_ft"])
+    # Heights as [source_row, height, elevation of the ground it was measured from], one file for the whole city.
+    tenths = lambda v: round(float(v) * 10)  # noqa: E731
+    measured = sorted((int(r["source_row"]), tenths(r["height_ft"]), tenths(r["ground_ft"]))
+                      for r in attached.rows("lidar-heights.csv") + attached.rows("lidar-parts.csv")
+                      if r["height_ft"] and int(r["source_row"]) not in cut)
     basis = next(r["height_basis"] for r in foot_rows.values() if r["height_ft"])
     flown = sorted({r["height_source_date"] for r in foot_rows.values() if r["height_ft"]})
     files, entries = {"heights.json.gz": pack(dict(schema=SCHEMA, basis=basis, flown=flown, unit="0.1 ft", rows=measured))}, []
@@ -156,9 +162,12 @@ def assemble():
         heights=dict(path=rel(OUT / "heights.json.gz"), sha256=sha256(files["heights.json.gz"]),
                      bytes=len(files["heights.json.gz"]), count=len(measured), basis=basis, flown=flown),
         osm=osm, city=city_refs, layers=layers, tiles=entries,
-        notes=["A structure is drawn as a box from the lowest ground under its outline to the ground at its "
-               "centroid plus its height. A structure with no height is drawn as a 1.5 ft slab and labelled "
-               "not mapped.",
+        notes=["A structure is drawn as a box from the lowest ground under its outline to the elevation of its "
+               "roof: the ground it was measured from plus its height. A structure with no height is drawn as a "
+               "1.5 ft slab and labelled not mapped.",
+               "Attached buildings under one MassGIS outline are cut apart at the lot lines, and a large building "
+               "where its roof steps by a storey or more. The parts are numbered source_row + 100000, + 200000 and "
+               "so on (newton_walk/attached.py).",
                "Parcel lines are for planning, not legal or surveyed boundaries.",
                "Transit paths are GTFS service shapes, approximate.",
                "This is an independent open-records project, not produced or endorsed by the City of Newton "

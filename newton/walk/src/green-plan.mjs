@@ -319,6 +319,27 @@ export function dropReason(t, onRoad, onFoot = null) {
   return t.lidarOnly ? "carriageway" : "city on carriageway";
 }
 
+/**
+ * Stand a lidar crown's trunk clear of the street and the sidewalk. The lidar gives the top of a crown, and a street
+ * tree's crown often leans over the curb or the walk, so where `blocked` holds at that point the trunk goes to the
+ * nearest clear spot (a foot of room all round) up to `most` feet away. Done once per tree; where there is no such
+ * spot the tree keeps its place and dropReason leaves it undrawn. Illustration: canopy.json.gz keeps the crown's
+ * own position, and t.crown holds it here.
+ */
+export function settle(t, blocked, most = 9) {
+  if (!t.lidarOnly || t.settled) return;
+  t.settled = true;
+  if (!blocked(t.x, t.y)) return;
+  for (let d = 1.5; d <= most; d += 1.5)
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6, x = t.x + d * Math.cos(a), y = t.y + d * Math.sin(a);
+      if (blocked(x, y) || !clearOf([blocked], x, y, 1)) continue;
+      t.crown = [t.x, t.y];
+      [t.x, t.y] = [x, y];
+      return;
+    }
+}
+
 /** True when a disc of radius r at (x, y) touches none of the tests (each (x, y) -> boolean). */
 export function clearOf(tests, x, y, r) {
   const pts = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]];

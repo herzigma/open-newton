@@ -12,7 +12,7 @@ import {detailBay, belt} from "../../../viewer/details.js";
 import {storefront} from "../../../viewer/shop.js";
 import {deepBay, depthLimits} from "../../../viewer/depth.js";
 import {HOME, SHOP, OFFICE, instanceRooms} from "../../../viewer/rooms.js";
-import {bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, signRoom, boardText, SEG_INSET} from "./fronts.mjs";
+import {bays, doorBay, porchLevels, porchDepth, levelZ, storeyH, frontSegments, segBays, signRoom, boardText, SEG_INSET, DOOR_BAY} from "./fronts.mjs";
 import {letteringMesh} from "./lettering.mjs";
 
 const RAIL = "#2f3134";
@@ -70,7 +70,7 @@ export function* reliefSteps(THREE, plans, opts) {
     if ((p.cls === "house" || p.cls === "threedecker") && L.kind === "wood" && p.front >= 0 && L.seed % 5 < 3) {
       const f = p.walls[p.front];
       p.walls.forEach((w, wi) => {
-        if (wi === p.front || !w.body || w.facet || w.len < 24 || bays(w).n < 3) return;
+        if (wi === p.front || !w.body || w.party || w.facet || w.len < 24 || bays(w).n < 3) return;
         if (Math.abs(w.nx * f.nx + w.ny * f.ny) > 0.3) return;
         if (side < 0 || w.len > p.walls[side].len) side = wi;
       });
@@ -114,10 +114,12 @@ export function* reliefSteps(THREE, plans, opts) {
       // Water table and corner boards on wood; a stone base course on masonry.
       cu = w.len / 2;
       bz = p.floor;
-      box(0, 0.08, 0.06, w.len + (wood ? 0.3 : 0), 0.18, wood ? 0.16 : 0.12, wood ? L.trim : "#c9c0b0");
+      const shops = shopWalls.has(wi);
+      if (!shops && !w.party) box(0, 0.08, 0.06, w.len + (wood ? 0.3 : 0), 0.18, wood ? 0.16 : 0.12, wood ? L.trim : "#c9c0b0");
       // The foundation, standing a little proud of the wall from below the ground to just over the first
-      // floor: poured concrete, brick or fieldstone under a house, a granite course under masonry.
-      {
+      // floor: poured concrete, brick or fieldstone under a house, a granite course under masonry. A shop row
+      // has its own under each shopfront.
+      if (!shops && !w.party) {
         const g = Math.min(ground(w.x0 + w.nx, w.y0 + w.ny), ground(w.x1 + w.nx, w.y1 + w.ny), ground(mx + w.nx, my + w.ny));
         const drop = p.floor - g;
         if (drop > -0.5 && drop < 12) {
@@ -135,11 +137,11 @@ export function* reliefSteps(THREE, plans, opts) {
       // A two-storey box bay window on some wood houses: the front bay farthest from the door.
       const bayAt = front && wood && !porch && p.cls === "house" && p.levels >= 2 && n >= 3 && L.seed % 3 === 1 ?
         (door <= n / 2 ? n - 1 : 0) : -1;
-      if (shopWalls.has(wi)) {
+      if (shops) {
         shopRow();
         return;
       }
-      for (let level = 0; level < p.levels; level++) {
+      for (let level = w.party ? w.from : 0; level < p.levels; level++) {
         bz = p.floor + levelZ(p, level);
         const sh = storeyH(p, level);
         cu = w.len / 2;
@@ -181,17 +183,20 @@ export function* reliefSteps(THREE, plans, opts) {
       // name recorded in OpenStreetMap nearest it (fronts.mjs matchSigns); otherwise it stays plain.
       function shopRow() {
         const segs = frontSegments(p, w, wi);
-        const sh0 = storeyH(p, 0);
-        const H = Math.min(13.6, Math.max(8, sh0 - 0.4));
         segs.forEach((sg, si) => {
+          const H = Math.min(13.6, Math.max(7.6, p.floor + p.ground - 0.4 - sg.base));
           const len = sg.u1 - sg.u0, mid = (sg.u0 + sg.u1) / 2;
           const skind = sg.finish === "brick" || sg.finish === "tan" ? "brick" : "stucco";
           const sign = named.get(wi + ":" + si);
-          bz = p.floor;
+          bz = sg.base;
           room = null;
+          // The granite under the shopfront, down to the lowest sidewalk along it.
+          const g = u => ground(w.x0 + ex * u + w.nx, w.y0 + ey * u + w.ny), drop = sg.base - Math.min(g(sg.u0), g(mid), g(sg.u1));
+          cu = mid;
+          if (drop > 0) box(0, -(drop + 0.8) / 2, 0.1, len, drop + 0.8, 0.2, "#aaa294");
           // A shop door in its own entry bay at one end of the segment where there is room, with the
           // display windows across the rest; a narrow shop keeps the storefront's own recessed door.
-          const DW = 4.8, entry = len - 1.4 - DW >= 7.4, atLeft = (sg.seed >>> 13) % 2 === 0;
+          const DW = DOOR_BAY, entry = sg.entry, atLeft = sg.left;
           let a0 = sg.u0 + 0.7, a1 = sg.u1 - 0.7, eu = 0;
           if (entry) {
             if (atLeft) { eu = a0 + DW / 2; a0 += DW; } else { eu = a1 - DW / 2; a1 -= DW; }
@@ -316,13 +321,13 @@ export function* reliefSteps(THREE, plans, opts) {
         for (const sx of [-1, 1]) box(sx * aw / 2, top - drop * 0.55, D / 2, 0.06, drop * 0.9, D, c0);
       }
       // A shop entry bay `dw` wide: deep return jambs that set the door back from the display windows, a
-      // painted door with a glazed upper half and a kick plate, a transom up to the sign board, a step
-      // and a lantern. `side` points away from the display windows.
+      // painted door with a glazed upper half and a kick plate, a transom up to the sign board, a flush
+      // threshold and a lantern. `side` points away from the display windows.
       function shopDoor(dw, H, head, sg, near, side) {
         const dc = DOORS[(sg.seed >>> 17) % DOORS.length], jamb = sg.trim, dh = 7.3, lw = 3.2;
         for (const sx of [-1, 1]) box(sx * (dw / 2 - 0.28), head / 2, 0.45, 0.56, head, 0.9, jamb);
         box(0, head - 0.2, 0.5, dw, 0.4, 0.8, jamb);
-        box(0, 0.16, 0.55, dw - 0.5, 0.32, 1.1, "#a39d92");
+        box(0, 0, 0.55, dw - 1.1, 0.08, 1.1, "#a39d92");
         box(0, dh / 2, 0.05, lw + 0.5, dh + 0.25, 0.1, jamb);
         box(0, dh / 2, 0.09, lw, dh, 0.1, dc);
         pane(0, dh * 0.64, 0.15, lw - 0.8, dh * 0.5, "#2a3640");

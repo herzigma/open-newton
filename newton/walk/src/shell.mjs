@@ -74,6 +74,34 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     }
   }
 
+  // Dormers along the street walls of a block whose top floor is in its roof (fronts.mjs plan: attic): a trim face
+  // with a dark window, set 1.2 ft back from the eave, its flat top running back to the slope. Illustration.
+  function dormers(p, edges) {
+    const tb = get("trim"), trim = cur.col.clone(), glass = new THREE.Color("#2a3640"), lead = new THREE.Color("#6f7f78");
+    for (const w of p.walls) {
+      if (!w.body || w.facet || w.ring !== 0 || w.len < 12) continue;
+      const mx = (w.x0 + w.x1) / 2, my = (w.y0 + w.y1) / 2, ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
+      const reach = Math.min(...edges.map(([x, y]) => -((x - mx) * w.nx + (y - my) * w.ny)).filter(d => d > 1));
+      const k = p.roof.rise / reach, z = p.eave + 1.2 * k, h = Math.min(6.4, p.roof.rise * 0.55);
+      if (!(k > 0.4) || !Number.isFinite(k)) continue;
+      const P = (u, o, y) => [w.x0 + ex * u - w.nx * o, w.y0 + ey * u - w.ny * o, y], n = Math.max(1, Math.round(w.len / 17));
+      const quad = (a, b, c2, d) => (tri(tb, [a, b, c2], [[0, 0], [1, 0], [1, 1]]), tri(tb, [a, c2, d], [[0, 0], [1, 1], [0, 1]]));
+      for (let i = 0; i < n; i++) {
+        const u = w.len * (i + 0.5) / n, a = u - 2.3, b = u + 2.3, back = 1.2 + h / k;
+        cur.col = trim;
+        quad(P(a, 1.2, z), P(b, 1.2, z), P(b, 1.2, z + h), P(a, 1.2, z + h));
+        tri(tb, [P(a, back, z + h), P(a, 1.2, z), P(a, 1.2, z + h)], [[0, 1], [1, 0], [1, 1]]);
+        tri(tb, [P(b, 1.2, z), P(b, back, z + h), P(b, 1.2, z + h)], [[0, 0], [1, 1], [0, 1]]);
+        cur.col = glass;
+        quad(P(a + 0.7, 1.12, z + 0.9), P(b - 0.7, 1.12, z + 0.9), P(b - 0.7, 1.12, z + h - 0.8), P(a + 0.7, 1.12, z + h - 0.8));
+        cur.col = lead;
+        quad(P(a - 0.4, 0.7, z + h + 0.1), P(b + 0.4, 0.7, z + h + 0.1), P(b + 0.4, back, z + h + 0.1), P(a - 0.4, back, z + h + 0.1));
+        quad(P(a - 0.4, 0.7, z + h - 0.3), P(b + 0.4, 0.7, z + h - 0.3), P(b + 0.4, 0.7, z + h + 0.1), P(a - 0.4, 0.7, z + h + 0.1));
+      }
+    }
+    cur.col = trim;
+  }
+
   // Steeples and cupolas.
   // Place, width and top are measured (LiDAR). The form is illustration: a spire on a church, a lantern under a
   // small dome on anything else.
@@ -121,11 +149,14 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     segs.forEach((sg, i) => {
       const len = sg.u1 - sg.u0, masonry = sg.finish === "brick" || sg.finish === "tan";
       const wallCol = new THREE.Color(sg.wall), stone = new THREE.Color(masonry ? "#d8cfbf" : sg.trim);
+      // The stone each shopfront stands on, below its own stretch of sidewalk.
+      cur.col = q.set("#aaa294").clone();
+      wallQuad(get("plain:stucco"), w, sg.u0, sg.u1, p.base, p.base, sg.base, sg.base, (u, z) => [u / 8, (z - p.base) / 8]);
       cur.col = wallCol;
       // Shopfronts seen from afar, in this building's shop colour.
       const m = Math.max(1, Math.round(len / 13)), s13 = len / m;
       cur.frame = new THREE.Color(sg.accent);
-      wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, p.floor, p.floor, zG, zG, (u, z) => [(u - sg.u0) / s13, (z - p.floor) / p.ground]);
+      wallQuad(get("mask:" + sg.finish + ":shop"), w, sg.u0, sg.u1, sg.base, sg.base, zG, zG, (u, z) => [(u - sg.u0) / s13, (z - sg.base) / (zG - sg.base)]);
       cur.frame = new THREE.Color(sg.trim);
       const shape = sg.shape;
       const {n, slot} = segBays(sg);
@@ -181,7 +212,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       // A pier between this building and the next, up past the higher of their tops.
       if (i > 0) {
         cur.col = masonry ? q.set("#cbbfae") : q.copy(wallCol).multiplyScalar(0.85);
-        prism(tb, w, sg.u0 - 0.7, sg.u0 + 0.7, p.floor - 0.2, Math.max(top, tops[i - 1]) + 0.45, 0.45, "ftse");
+        prism(tb, w, sg.u0 - 0.7, sg.u0 + 0.7, Math.min(sg.base, segs[i - 1].base) - 2.5, Math.max(top, tops[i - 1]) + 0.45, 0.45, "ftse");
       }
     });
     cur.col = paint;
@@ -210,17 +241,17 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     p.walls.forEach((w, wi) => {
       const feet = (u, z) => [u / 8, (z - p.base) / 8];
       // A wall standing well above its own ground (a slope) gets lower storeys of windows down to it.
+      const shop = shopWalls.has(wi);
       let foot = p.floor;
-      if (w.body && p.floor - w.g > 6.5) {
+      if (w.body && !shop && !w.party && p.floor - w.g > 6.5) {
         const nb = Math.floor((p.floor - w.g - 1.2) / p.storey);
         if (nb >= 1) foot = p.floor - nb * p.storey;
       }
       // Foundation: below the lowest storey, rough and darker.
       cur.col = footing;
-      wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, feet);
+      if (!shop) wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, feet);
       cur.col = paint;
       const top0 = w.z0, top1 = w.z1;
-      const shop = shopWalls.has(wi);
       const B = w.body ? bays(w) : null;
       if (w.body && (B.n > 0 || shop)) {
         const {slot, inset} = B;
@@ -232,7 +263,14 @@ export function shellMeshes(THREE, plans, mats, name = "") {
         if (foot < p.floor)
           wallQuad(get(mask), w, 0, w.len, foot, foot, p.floor, p.floor, (u, z) => [bu(u), (z - p.floor) / p.storey]);
         if (shop) shopRow(p, w, wi, zG, zBody);
-        else {
+        else if (w.party) {
+          // Blank up to the roof next door, then the storeys that stand clear of it.
+          const z = zG + (w.from - 1) * p.storey;
+          wallQuad(get("plain:" + L.finish), w, 0, w.len, p.floor, p.floor, z, z, (u, y) => [u / 8.1, (y - p.floor) / 10.5]);
+          wallQuad(get(mask), w, 0, w.len, z, z, zBody, zBody, (u, y) => [bu(u), (y - zG) / p.storey]);
+          if (top0 > zBody + 0.02 || top1 > zBody + 0.02)
+            wallQuad(get("plain:" + L.finish), w, 0, w.len, zBody, zBody, top0, top1, (u, y) => [u / 8.1, (y - zG) / p.storey]);
+        } else {
           if (big) {
             // A base storey in a lighter stone under a tall block.
             cur.col = q.set("#d6cdbd");
@@ -257,7 +295,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
           cur.col = trimCol;
           prism(tb, w, 0, 0.5, p.floor - 0.2, zBody, 0.12, "fs");
         }
-        if (big && !shop && !w.facet) {
+        if (big && !shop && !w.party && !w.facet) {
           cur.col = q.set("#d6cdbd");
           prism(tb, w, -0.2, w.len + 0.2, zG - 0.5, zG + 0.15, 0.6, "ftb");
           if (w.len >= 20) {
@@ -377,6 +415,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       }
       for (const e of R.edge) poly2(rb, e, () => zTop, P => [P[0] / 10, P[1] / 8]);
       cur.col = trimCol;
+      if (p.attic) dormers(p, R.edge.flat());
       for (const w of p.walls) if (w.ring === p.rings.indexOf(ring)) prism(fb, w, -0.4, w.len + 0.4, p.eave - 0.8, p.eave + 0.15, 0.9, "ftb");
       cur.col = paint;
     } else {

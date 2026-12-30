@@ -27,7 +27,7 @@ import {generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {gzJSON, tilesNear} from "./geo.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
 import {finishNow} from "../../../viewer/slices.mjs";
-import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, settle, around, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
 
 const CANOPY = "../../data/newton/walk/green/canopy.json.gz";
 
@@ -69,6 +69,8 @@ export function createGreen(ctx) {
     walkAt = null;
     driveAt = null;
     pathAt = null;
+    plazaAt = null;
+    railGrid = null;
   }
   // The carriageway the ground draws around (x, y), fitted to the kerbs (streets.mjs fitRoads), as a lookup.
   let roadAt = () => false;
@@ -78,9 +80,15 @@ export function createGreen(ctx) {
     // The ground lays the sidewalks over the road, so a point on a mapped walk is on the walk.
     return (px, py) => fitted(px, py) && !onWalk(px, py);
   }
-  let walkAt = null, driveAt = null, pathAt = null;
+  let walkAt = null, driveAt = null, pathAt = null, plazaAt = null, railGrid = null;
   // Paths, courts, infields and pools: no LiDAR-only tree or shrub stands on them.
   const hardGround = st => (st ? [...(st.footpaths || []), ...(st.courts || []), ...(st.sand || []), ...(st.pools || [])] : []);
+  // The ballast of the two tracks (life-props.mjs trackMeshes) and a train's side clear of a trunk.
+  const RAIL_CLEAR = 17;
+  function onRail(x, y) {
+    railGrid ??= segmentGrid(((data.transit && data.transit.rail && data.transit.rail.shapes) || []).map(s => [s.route, s.line.flat().map(v => v * 10)]));
+    return streetDistance(railGrid, x, y, RAIL_CLEAR) < RAIL_CLEAR;
+  }
   function onWalk(x, y) {
     walkAt ??= polygonTest((data.streets && data.streets.walks) || []);
     return walkAt(x, y);
@@ -178,16 +186,20 @@ export function createGreen(ctx) {
 
   function* build(x, y) {
     const b = budget(), cast = shadows();
+    pathAt ??= polygonTest(hardGround(data.streets));
+    const onFoot = (px, py) => onWalk(px, py) || pathAt(px, py) || onRail(px, py);
+    let seen = 0;
+    for (const t of around(grid, x, y, (ctx.phone() ? FAR.phone : FAR.desktop).to)) {
+      settle(t, (px, py) => roadAt(px, py) || onFoot(px, py));
+      if (++seen % 500 === 0) yield;
+    }
     const chosen = chooseTrees(grid, x, y, b);
-    // [round 4] A lidar crown whose top falls on the carriageway the Walk draws (fitted to the kerbs) is
-    // not drawn: the lidar gives the crown top, not the trunk, and moving the tree would put a guessed
-    // trunk on the ground. The row stays in canopy.json.gz and in the Geometry markers; stats count it.
+    // A lidar crown whose top is over the carriageway or a walk, with no clear ground near it (settle), is not
+    // drawn. The row stays in canopy.json.gz and in the Geometry markers; stats count it.
     const road = carriageway(x, y, b.reach + 40);
     // A City tree is a record of where the trunk stands, so it stays even where the drawn carriageway
     // (an illustration) runs over it; stats count those for the ground.
     let offRoad = 0, cityOnRoad = 0;
-    pathAt ??= polygonTest(hardGround(data.streets));
-    const onFoot = (px, py) => onWalk(px, py) || pathAt(px, py);
     const keep = p => {
       const t = table[p[5]], why = dropReason(t, road, onFoot);
       if (why === "city on carriageway") cityOnRoad++;
@@ -200,22 +212,26 @@ export function createGreen(ctx) {
     const lawns = (data.streets && data.streets.lawns) || [];
     // [round 4] Shrubs along the street side of houses, on the planted strip by the foundation, from the
     // footprints of the tiles loaded so far (a tile that arrives later rebuilds the block).
+    // None under a shop's windows.
+    const drawn0 = ctx.get("buildings"), street = new Set((drawn0 && drawn0.plans ? drawn0.plans() : []).filter(p => p.shopWalls?.length).map(p => p.row));
+    const planted = row => !street.has(row);
     const tiles = new Set(), rings = [];
     for (const w of tilesNear(x, y, b.shrubReach + 60)) {
       const t = ctx.W && ctx.W.tiles.get(w.key);
       if (!t || !t.data || !t.data.b) continue;
       tiles.add(w.key);
-      for (const bl of t.data.b) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
+      for (const bl of t.data.b) if (planted(bl[0])) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
     }
+    plazaAt ??= polygonTest((data.streets && data.streets.plazas) || []);
     driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
     const front = (px, py, nx, ny) => {
       const d0 = streetDistance(streetGrid, px, py, 90);
       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
-      return !road(px, py) && !onWalk(px, py) && !driveAt(px, py);
+      return !road(px, py) && !onWalk(px, py) && !driveAt(px, py) && !plazaAt(px, py);
     };
     const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
-      // No shrub on a carriageway, a sidewalk, a mapped path or a driveway, nor overhanging one.
-      .filter(s => clearOf([road, onWalk, pathAt, driveAt], s[1], -s[2], s[3] / 2))
+      // No shrub on a carriageway, a sidewalk, a mapped path, a driveway, a shop front or a track, nor overhanging one.
+      .filter(s => clearOf([road, onWalk, pathAt, driveAt, plazaAt, onRail], s[1], -s[2], s[3] / 2))
       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);
     const parts = {wood: [], leaves: [], shadows: []}, bush = {leaves: [], shadows: []};
     const add = (into, out) => {
@@ -436,7 +452,7 @@ export function createGreen(ctx) {
     // A lidar crown on the carriageway is left undrawn here too (class widths; the fitted roads are wider).
     const list = farTrees(grid, x, y, f.to, f.max, drawn).filter(t => {
       pathAt ??= polygonTest(hardGround(data.streets));
-      const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => onWalk(px, py) || pathAt(px, py));
+      const why = dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), (px, py) => onWalk(px, py) || pathAt(px, py) || onRail(px, py));
       return why !== "carriageway" && why !== "path";
     });
     yield;
@@ -570,7 +586,8 @@ export function createGreen(ctx) {
     list.forEach((t, k) => {
       // An ellipsoid from half the height to the top, as wide as the recorded crown: the top and the
       // width are the record, the lower half of the crown is left open.
-      v.set(t.x, data.terrain.surface(t.x, t.y) + t.h * 0.75, -t.y);
+      const [cx, cy] = t.crown || [t.x, t.y];
+      v.set(cx, data.terrain.surface(cx, cy) + t.h * 0.75, -cy);
       mat.compose(v, q, sc.set(t.w / 2, t.h / 4, t.w / 2));
       m.setMatrixAt(k, mat);
     });

@@ -5,12 +5,13 @@
 Fails, naming the file, when:
   - a tile's SHA-256 or size differs from the manifest, or a tile on disk is not listed;
   - the structures in the tiles are not exactly the rows of data/newton/footprints.csv, each once,
-    with the same STRUCT_ID, imagery and source type;
+    with the same STRUCT_ID, imagery and source type, or the parts a row is drawn in
+    (newton_walk/attached.py);
   - a parcel LOC_ID of data/newton/parcels.csv is in no tile, or a tile holds one that is not there;
   - a file the view reads from another folder (OpenStreetMap, City of Newton GIS, terrain, transit)
     is missing or its SHA-256 differs from the manifest, so the manifest is stale;
   - an OpenStreetMap file lacks its attribution, or a City file lacks its notice;
-  - the heights differ from data/newton/footprints.csv.
+  - the heights differ from data/newton/footprints.csv and data/newton/lidar-parts.csv.
 """
 import argparse
 import csv
@@ -22,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from newton_walk import attached  # noqa: E402
 from newton_walk import CITY_LAYERS, CITY_NOTICE, OSM_ATTRIBUTION, OSM_LAYERS, OUT, SCHEMA, TILE_FT  # noqa: E402
 
 # Field names a walk file may never hold (personal or sale data).
@@ -69,7 +71,7 @@ def check(out=OUT):
     parcels = {r["loc_id"] for r in read_csv(ROOT / m["massgis"]["parcels_table"]["path"])}
     check_ref(m["massgis"]["footprints"])
     check_ref(m["massgis"]["parcels_table"])
-    seen_rows, seen_lots, parts = set(), set(), 0
+    seen_rows, seen_lots, parts, cut = set(), set(), 0, attached.parts()
     for t in m["tiles"]:
         path = Path(out) / t["file"]
         if not path.is_file():
@@ -86,8 +88,9 @@ def check(out=OUT):
             fail(f"{path} does not match its manifest counts")
         i, j = t["tile"]
         for row, struct_id, imagery_date, imagery, source_type, rings in d["b"]:
-            r = foot.get(str(row))
-            if r is None or row in seen_rows:
+            whole = row % attached.STEP
+            r = foot.get(str(whole))
+            if r is None or row in seen_rows or (row != whole) != (whole in cut):
                 fail(f"{path}: structure row {row} is not in footprints.csv or is drawn twice")
             if (r["struct_id"], r["imagery_date"], r["imagery"], r["source_type"]) != (
                     struct_id, imagery_date, imagery, source_type):
@@ -106,8 +109,9 @@ def check(out=OUT):
                         fail(f"{path}: parcel {loc_id} reaches outside its tile")
             seen_lots.add(loc_id)
             parts += 1
-    if len(seen_rows) != len(foot) or m["counts"]["buildings"] != len(foot):
-        fail(f"tiles hold {len(seen_rows)} structures, footprints.csv has {len(foot)}")
+    want = {int(r) for r in foot if int(r) not in cut} | {int(p["source_row"]) for held in cut.values() for p in held}
+    if seen_rows != want or m["counts"]["buildings"] != len(want):
+        fail(f"tiles hold {len(seen_rows)} structures, footprints.csv and lidar-parts.csv make {len(want)}")
     if seen_lots != parcels or m["counts"]["parcels"] != len(parcels) or m["counts"]["parcel_parts"] != parts:
         fail(f"tiles hold {len(seen_lots)} parcels, parcels.csv has {len(parcels)}")
 
@@ -132,9 +136,10 @@ def check(out=OUT):
         if CITY_NOTICE not in gzip.decompress(check_ref(ref).read_bytes()).decode():
             fail(f"{ref['path']} lacks the City notice")
     heights = json.loads(gzip.decompress(check_ref(m["heights"]).read_bytes()))["rows"]
-    want = {r["source_row"]: float(r["height_ft"]) for r in foot.values() if r["height_ft"]}
-    if {str(row): h / 10 for row, h in heights} != {k: round(v, 1) for k, v in want.items()}:
-        fail("heights.json.gz differs from footprints.csv; run python -m newton_walk.build")
+    want = {r["source_row"]: float(r["height_ft"]) for r in foot.values() if r["height_ft"] and int(r["source_row"]) not in cut}
+    want |= {r["source_row"]: float(r["height_ft"]) for r in attached.rows("lidar-parts.csv") if r["height_ft"]}
+    if {str(row): h / 10 for row, h, _ in heights} != {k: round(v, 1) for k, v in want.items()}:
+        fail("heights.json.gz differs from footprints.csv and lidar-parts.csv; run python -m newton_walk.build")
     return dict(tiles=len(m["tiles"]), buildings=len(seen_rows), parcels=len(seen_lots), parcel_parts=parts,
                 osm_layers=len(osm["layers"]), city_layers=len(city["layers"]), heights=len(heights))
 

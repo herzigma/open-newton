@@ -1,10 +1,13 @@
 """Measure every MassGIS structure and find every tree crown in the LiDAR points.
 
-    python -m newton_lidar.measure            # write both outputs (about ten minutes)
+    python -m newton_lidar.measure            # write all three outputs (about twelve minutes)
     python -m newton_lidar.measure --check    # check the committed outputs; standard library only
 
 Outputs
   data/newton/lidar-heights.csv            one row per structure, with a height or the reason there is none
+  data/newton/lidar-parts.csv              the same for each part of an outline the Walk draws in parts, with the part's
+                                           outline: attached buildings on their own lots (newton_walk/attached.py),
+                                           and buildings whose roof steps by a storey or more (levels.py)
   data/newton/walk/green/canopy.json.gz    one row per tree crown: position, height, width, clearance
 
 Work is done on the Newton grid in feet, in 4,000 ft blocks read with a margin.
@@ -15,7 +18,10 @@ Building height
   2. Ground is the median ground return 3 to 16 ft outside the outline, other outlines left out.
   3. The top is the 99th percentile building return inside the outline shrunk by 1.6 ft, less the ground.
      Height is the same, unless the 80th percentile is lower by over 12 ft and over a third: then a
-     steeple, cupola or tower stands above the main roof, and height is the 80th percentile.
+     steeple, cupola or tower stands above the main roof, and height is the 80th percentile. On a flat roof
+     (step 4) height is the main roof instead: the median of the highest 3 ft band that holds a fifth of the
+     returns. The 99th percentile there is an air conditioner or a stair head, a median 4 ft above the roof.
+     On a pitched roof the returns on chimneys (6 ft over the roof round them) are left out first.
   4. The roof is pitched when neighbouring 3 ft cells slope 11 degrees or more at the median, else flat.
      Slope is the median of the cells between 8 and 62 degrees. Rise is the spread of all its returns, which
      porches and wings stretch, so newton_walk.roofs also limits it by the slope over the half width.
@@ -52,7 +58,10 @@ from pathlib import Path
 from newton_lidar import BUFFER_FT, POINTS, PROJECT, REGISTER, ROOT, TILESET
 
 sys.path.insert(0, str(ROOT))
+from newton_lidar import levels  # noqa: E402
+from newton_walk import attached  # noqa: E402
 HEIGHTS = ROOT / "data/newton/lidar-heights.csv"
+PARTS = ROOT / "data/newton/lidar-parts.csv"
 CROWNS = ROOT / "data/newton/walk/green/canopy.json.gz"
 FT = 3937 / 1200
 BLOCK, MARGIN, CELL = 4000, 80, 2000
@@ -149,20 +158,61 @@ def roof_shape(x, y, h, height, area):
     return out
 
 
+def main_roof(h):
+    """The level of a flat roof, feet above ground: the highest 3 ft band that holds a fifth of the returns."""
+    import numpy as np
+    s = np.sort(h)
+    n = np.searchsorted(s, s + 3, side="right") - np.arange(len(s))
+    held = np.nonzero(n >= 0.2 * len(s))[0]
+    return float(np.median(s[held[-1]: held[-1] + n[held[-1]]])) if len(held) else float(np.percentile(s, 70))
+
+
+def chimneys(x, y, h):
+    """True for returns whose 3.3 ft cell stands over 6 ft above the median of the 5 by 5 cells round it."""
+    import warnings
+    import numpy as np
+    size, reach = 3.3, 2
+    i, j = ((y - y.min()) // size).astype(int), ((x - x.min()) // size).astype(int)
+    grid = np.full((i.max() + 1 + 2 * reach, j.max() + 1 + 2 * reach), np.nan)
+    order = np.lexsort((h, j, i))
+    a, b, z = i[order], j[order], h[order]
+    first = np.nonzero(np.r_[True, (np.diff(a) != 0) | (np.diff(b) != 0)])[0]
+    grid[a[first] + reach, b[first] + reach] = z[first + np.diff(np.r_[first, len(z)]) // 2]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        around = np.nanmedian(np.lib.stride_tricks.sliding_window_view(grid, (2 * reach + 1,) * 2), axis=(2, 3))
+    return h > around[i, j] + 6
+
+
+def roof(x, y, h, area):
+    """The height and roof columns of one roof. h is feet above ground."""
+    import numpy as np
+    most, top = np.percentile(h, (80, 99))
+    row = dict(top_ft=f"{top:.1f}", height_ft=f"{most if top - most > max(12, most / 3) else top:.1f}", roof="")
+    row.update(roof_shape(x, y, h, float(row["height_ft"]), area))
+    if row["roof"] == "flat":
+        row["height_ft"] = f"{max(6.6, main_roof(h)):.1f}"
+    elif row["roof"] == "pitched":
+        clear = h[~chimneys(x, y, h)]
+        if len(clear) >= 20:
+            row["height_ft"] = f"{max(6.6, min(float(row['height_ft']), np.percentile(clear, 99))):.1f}"
+    return row
+
+
 def buildings(rows, near, x, y, z, c, day):
     """Height rows of the structures in one block. near: every outline in reach, for the ground rings."""
     import numpy as np
     import shapely
     order = np.argsort(x, kind="stable")
     x, y, z, c, day = x[order], y[order], z[order], c[order], day[order]
-    roof, ground = c == 6, c == 2
+    built, ground = c == 6, c == 2
     tree = shapely.STRtree(near)
     cells, out = defaultdict(list), []
     for r in rows:
         cells[(math.floor(r["x"] / CELL), math.floor(r["y"] / CELL))].append(r)
     for (i, j), members in cells.items():
-        m = roof & (x > i * CELL - 20) & (x < (i + 1) * CELL + 20) & (y > j * CELL - 20) & (y < (j + 1) * CELL + 20)
-        dx, dy = best_shift([r["g"] for r in members], x[m], y[m])
+        m = built & (x > i * CELL - 20) & (x < (i + 1) * CELL + 20) & (y > j * CELL - 20) & (y < (j + 1) * CELL + 20)
+        dx, dy = best_shift([r["g"] for r in members if "lot" not in r], x[m], y[m])
         for r in members:
             g = shapely.transform(r["g"], lambda q: q + (dx, dy))
             b = g.bounds
@@ -170,7 +220,7 @@ def buildings(rows, near, x, y, z, c, day):
             k = lo + np.nonzero((y[lo:hi] > b[1] - 18) & (y[lo:hi] < b[3] + 18))[0]
             core = g.buffer(-1.64)
             core = core if core.area > 40 else g
-            kr = k[roof[k]]
+            kr = k[built[k]]
             kr = kr[shapely.contains_xy(core, x[kr], y[kr])]
             others = [near[q] for q in tree.query(r["g"].buffer(20)) if near[q] is not r["g"]
                       and not near[q].equals(r["g"])]
@@ -199,11 +249,16 @@ def buildings(rows, near, x, y, z, c, day):
             elif int(r["imagery_date"][:4] or 0) > FLIGHT_YEAR and share < 0.85:
                 row["stop_reason"] = "outline_newer_than_survey"
             else:
-                most, top = np.percentile(z[kr], (80, 99)) - base
-                row["top_ft"] = f"{top:.1f}"
-                row["height_ft"] = f"{most if top - most > max(12, most / 3) else top:.1f}"
-                row.update(roof_shape(x[kr] - dx, y[kr] - dy, z[kr] - base, float(row["height_ft"]), g.area))
                 row["flight_date"] = (DAY0 + timedelta(days=int(np.median(day[kr])))).isoformat()
+                px, py, h = x[kr] - dx, y[kr] - dy, z[kr] - base
+                held = levels.cut(r["g"], px, py, h) if r.get("steps") else []
+                for p in held if len(held) > 1 else []:
+                    inside = p.buffer(-1.64) if p.buffer(-1.64).area > 40 else p
+                    k = shapely.contains_xy(inside, px, py)
+                    out.append(row | roof(px[k], py[k], h[k], p.area) | dict(roof_returns=int(k.sum()), outline=p, stepped=1, lot=r.get("lot")))
+                row.update(roof(px, py, h, g.area))
+            if "lot" in r:
+                row.update(outline=r["g"], stepped=0, lot=r["lot"])
             out.append(row)
     return out
 
@@ -338,6 +393,16 @@ def main():
     origin = city.grid.origin
     _, kept, _, geoms = structures.load(city, town)
     geoms = shapely.transform(geoms, lambda q: q - origin)
+    whole = {k["source_row"]: k for k in kept}
+    cut = [dict(whole[row], lot=lot, g=shapely.transform(g, lambda q: q - origin))
+           for row, held in attached.pieces(city, town, kept, shapely.transform(geoms, lambda q: q + origin)).items()
+           for lot, g in held]
+    # Houses are left whole: a porch or a garage is not another building.
+    lots = {int(r["source_row"]): r for r in attached.rows("parcels.csv")}
+    home = {int(r["source_row"]): int(r["parcel_source_row"]) for r in attached.rows("building-parcel-overlaps.csv") if r["rank"] == "1"}
+    for k in kept + cut:
+        use = lots[k.get("lot") or home[k["source_row"]]]["use_code"][:3]
+        k["steps"] = use not in ("101", "104", "105", "106", "109", "102")
     r = common.reader(common.members(common.archive(town.boundary_archive), town.boundary))
     ids = [rec["TOWN_ID"] for rec in r.iterRecords(fields=["TOWN_ID"])]
     outline, _ = common.shapes(r, town.boundary, city.grid)
@@ -345,6 +410,9 @@ def main():
     for k, g in zip(kept, geoms):
         p = g.representative_point()
         k.update(g=g, x=p.x, y=p.y)
+    for k in cut:
+        p = k["g"].representative_point()
+        k.update(x=p.x, y=p.y)
     bounds = outline.buffer(BUFFER_FT).bounds
     files = sorted(POINTS.glob("*.laz"))
     want = json.loads(REGISTER.read_text(encoding="utf-8"))["nodes"]
@@ -366,7 +434,7 @@ def main():
                         held[(i, j)].append((x[m], y[m], z[m], c[m], day[m]))
     print(f"{total:,} points read into {len(held)} blocks", flush=True)
     members = defaultdict(list)
-    for k in kept:
+    for k in kept + cut:
         members[(math.floor(k["x"] / BLOCK), math.floor(k["y"] / BLOCK))].append(k)
     index = shapely.STRtree(geoms)
 
@@ -382,11 +450,27 @@ def main():
             rows += b
             tops += t
             print(f"block {n}: {len(b)} structures, {len(t)} crowns", flush=True)
+    # The parts of each outline: its lots, each whole or in its levels.
+    parts, stepped = defaultdict(list), {(r["source_row"], r["lot"]) for r in rows if r.get("stepped")}
+    for r in rows:
+        if "outline" in r and (r["stepped"] or (r["source_row"], r["lot"]) not in stepped):
+            parts[r["source_row"]].append(r)
+    cut_up = {k["source_row"] for k in cut}
+    for row in list(parts):         # the levels of an outline that is also cut at lot lines come from its pieces
+        if row in cut_up:
+            parts[row] = [r for r in parts[row] if r["lot"]]
+        parts[row].sort(key=lambda r: (-r["outline"].area, r["outline"].wkt))
+    flat = [r | dict(source_row=row + n * attached.STEP, parcel_source_row=r["lot"] or home[row],
+                     area_sqft=round(r["outline"].area), outline=shapely.to_wkt(r["outline"], rounding_precision=1))
+            for row, held in sorted(parts.items()) for n, r in enumerate(held, 1)]
+    rows = [r for r in rows if "outline" not in r]
     seen = {r["source_row"] for r in rows}
     rows += [dict.fromkeys(FIELDS, "") | dict(snapshot=k["snapshot"], source_row=k["source_row"], struct_id=k["struct_id"],
                                               stop_reason="no_points") for k in kept if k["source_row"] not in seen]
     rows.sort(key=lambda r: r["source_row"])
     common.write_csv(HEIGHTS, rows, FIELDS)
+    columns = FIELDS + ["parcel_source_row", "stepped", "area_sqft", "outline"]
+    common.write_csv(PARTS, [{k: r[k] for k in columns} for r in flat], columns)
     tops = sorted(t for t in tops if tree_shaped(t))
     flown = [(DAY0 + timedelta(days=d)).isoformat() for d in sorted(days) if days[d] > total / 1000]
     doc = dict(title="Newton tree crowns from the 2021 USGS LiDAR",

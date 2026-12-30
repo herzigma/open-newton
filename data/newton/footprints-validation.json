@@ -8,7 +8,7 @@
   "extract_rows": 29080,
   "file_sha256": {
     "footprints-excluded.csv": "630e7519b8a031a75997a5cd2df7a293311a89957b19f08c5e1b787556066387",
-    "footprints.csv": "3da54bbe907a8db771ede13a4d1508ccac1ea0dfa53a9fdb7c16117cb6ff8654"
+    "footprints.csv": "5fc09fe9659a9c5607db26072dc8761824e3c254aea9cd3fc7dad2580a6227c7"
   },
   "flags": {
     "crosses_town_line": 62

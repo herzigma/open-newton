@@ -11,7 +11,7 @@
  "coordinates": "integers: tenths of a foot east and north of origin",
  "tile_ft": 1000,
  "counts": {
-  "buildings": 29043,
+  "buildings": 29456,
   "parcels": 24136,
   "parcel_parts": 32492,
   "tiles": 586
@@ -195,8 +195,8 @@
   },
   "footprints": {
    "path": "data/newton/footprints.csv",
-   "sha256": "3da54bbe907a8db771ede13a4d1508ccac1ea0dfa53a9fdb7c16117cb6ff8654",
-   "bytes": 7096889,
+   "sha256": "5fc09fe9659a9c5607db26072dc8761824e3c254aea9cd3fc7dad2580a6227c7",
+   "bytes": 7580152,
    "count": 29043
   },
   "parcels_table": {
@@ -208,10 +208,10 @@
  },
  "heights": {
   "path": "data/newton/walk/heights.json.gz",
-  "sha256": "4961c4465f05098193f2b4af5fb690c514b5ea9b6ae2eb2a8d9732065f2913d3",
-  "bytes": 99774,
-  "count": 25436,
-  "basis": "USGS 3DEP LiDAR, roof above the ground beside the building, steeples and cupolas left out",
+  "sha256": "e315e717be350ebda4f646ca0785bceef8f0ef5ed317ed84e748c295640d4c43",
+  "bytes": 156766,
+  "count": 25848,
+  "basis": "USGS 3DEP LiDAR, roof above the ground beside the building, steeples, cupolas and rooftop equipment left out",
   "flown": [
    "2021-03-20",
    "2021-03-21"
@@ -470,13 +470,13 @@
   },
   {
    "path": "data/newton/layers/service-shapes.json",
-   "sha256": "fcdfa83847cb688647416173964d1b0a97a9c71abb5d96b47fe4ef865d982303",
+   "sha256": "0f2cd91cef11f4cc6e5c57f4a859a9674a45d07957ef9ca9fdddab96b6ee54f6",
    "bytes": 11813,
    "key": "service-shapes"
   },
   {
    "path": "data/newton/layers/bus-routes.json",
-   "sha256": "74789570445c537da9b05f6ee0e1b5c75271fde9b74b398c111fda94e002aecb",
+   "sha256": "4fc42f96faf60bbbd3be008dd385477f9669d07e3614b728c787f82fb429bcf0",
    "bytes": 107298,
    "key": "bus-routes"
   }
@@ -708,9 +708,9 @@
     -3
    ],
    "file": "tiles/-14_-3.json.gz",
-   "sha256": "63a39919e92921a6061515d8208aa3312c81de9a64817e1691410346f651bbfc",
-   "bytes": 10683,
-   "buildings": 58,
+   "sha256": "832d5495b7e78f7633bd94be171cc2076c4d9ca44ed4f801c1c65fc869be9a1e",
+   "bytes": 10711,
+   "buildings": 59,
    "parcels": 64
   },
   {
@@ -774,9 +774,9 @@
     3
    ],
    "file": "tiles/-14_3.json.gz",
-   "sha256": "9ceee908b4b2921b19036f93f1660d1dd61eac99797f6d3db7a2772cdf442d5c",
-   "bytes": 2631,
-   "buildings": 3,
+   "sha256": "5531ec7e442d74dbff54304b0f50be9589fd497b4e3d14e7c2b0db401ec7a7bd",
+   "bytes": 2962,
+   "buildings": 8,
    "parcels": 8
   },
   {
@@ -818,9 +818,9 @@
     -5
    ],
    "file": "tiles/-13_-5.json.gz",
-   "sha256": "5bef34d7a5b9ec66eb7ecede9cd7ff260c11c349f97aabb14545b900b03de701",
-   "bytes": 3080,
-   "buildings": 7,
+   "sha256": "6244b5bae057c73aaf64ad2abfada1c1daf5532337d3b004da71e6cb6e61e6af",
+   "bytes": 3163,
+   "buildings": 8,
    "parcels": 15
   },
   {
@@ -862,9 +862,9 @@
     -1
    ],
    "file": "tiles/-13_-1.json.gz",
-   "sha256": "888549e74d5cdbede36c9da686c0d0bc897d8e9127fa2c50ee40fe674be30dea",
-   "bytes": 3210,
-   "buildings": 7,
+   "sha256": "5bab07562bc021e76104ac6d5d2bf44a69dba85146e5c7e8177d72e8f5acc78b",
+   "bytes": 3261,
+   "buildings": 8,
    "parcels": 12
   },
   {
@@ -873,9 +873,9 @@
     0
    ],
    "file": "tiles/-13_0.json.gz",
-   "sha256": "750a7acfd9c6c7e28176184a4bf77cd494073cc3109103893b33da1c6e552e0f",
-   "bytes": 4685,
-   "buildings": 8,
+   "sha256": "24a9e73321a985db17b231696068b7e4f875872e67877803073298b040e05d5a",
+   "bytes": 4761,
+   "buildings": 10,
    "parcels": 12
   },
   {
@@ -972,9 +972,9 @@
     -3
    ],
    "file": "tiles/-12_-3.json.gz",
-   "sha256": "fca057ffe53448c393a73ae679f34ef50e0c26def19a4b6a1eeaccf5a2d286e2",
-   "bytes": 5911,
-   "buildings": 15,
+   "sha256": "e9fb200954c44d0ee972ec308bb99812aeee0a4a2251a8b5eeb1988e98cdbccb",
+   "bytes": 6065,
+   "buildings": 19,
    "parcels": 26
   },
   {
@@ -1005,9 +1005,9 @@
     0
    ],
    "file": "tiles/-12_0.json.gz",
-   "sha256": "fa8b06fbf43e9c917f53ce17545c5b78da7bbb5b0a5648302c15704768dc119b",
-   "bytes": 7157,
-   "buildings": 31,
+   "sha256": "20e4adb9c683bc44ec5102d6612903a4aea2901a6505f7d1150678c933c0222a",
+   "bytes": 7695,
+   "buildings": 38,
    "parcels": 28
   },
   {
@@ -1038,9 +1038,9 @@
     3
    ],
    "file": "tiles/-12_3.json.gz",
-   "sha256": "b2f8a52b95c4c73dbe44dd3afe60295acf138cfe90ae4e4b15a4f038d514341b",
-   "bytes": 7034,
-   "buildings": 57,
+   "sha256": "02801a5539c5f1cb71dabd0bdfa7bf93cd112df99aec5b4d4d5097c92aa68d38",
+   "bytes": 7194,
+   "buildings": 62,
    "parcels": 50
   },
   {
@@ -1126,9 +1126,9 @@
     -3
    ],
    "file": "tiles/-11_-3.json.gz",
-   "sha256": "e3e30e0280a41a108ab1ea525ac38388cad7be234d27968942eabbc709c8a324",
-   "bytes": 9795,
-   "buildings": 45,
+   "sha256": "d0b7ca0c5d1b9daf10fcb718e8bb10d1b3caf818aff55a6bcf25030ad8ae17e7",
+   "bytes": 10121,
+   "buildings": 49,
    "parcels": 49
   },
   {
@@ -1170,9 +1170,9 @@
     1
    ],
    "file": "tiles/-11_1.json.gz",
-   "sha256": "31518fe1c6cd41f1e47f5f431ee5b3afa2041c43a1681640c0a174852828b54a",
-   "bytes": 10535,
-   "buildings": 43,
+   "sha256": "4e66fa9a7f832344176a35b371b9b78cffe7c9a2f4925b50eb23cdf425bf4bb9",
+   "bytes": 10641,
+   "buildings": 45,
    "parcels": 45
   },
   {
@@ -1181,9 +1181,9 @@
     2
    ],
    "file": "tiles/-11_2.json.gz",
-   "sha256": "b3bb9b7d07e7486c432d537112c436d0d0b40de7b83b3bde7af3c8215a3a97a8",
-   "bytes": 11352,
-   "buildings": 80,
+   "sha256": "308d0db5f228b13cbd6c03dc0b3eb4565ca2ae99f527361bc362db8bdf56c4e6",
+   "bytes": 11385,
+   "buildings": 81,
    "parcels": 83
   },
   {
@@ -1192,9 +1192,9 @@
     3
    ],
    "file": "tiles/-11_3.json.gz",
-   "sha256": "5954c54b232abe72f266100510fc03449349f91e81c01f51a3d1c3a4f785e21a",
-   "bytes": 8251,
-   "buildings": 46,
+   "sha256": "eead74fad45ce5f497898769e73d472d28a4e4eb3a0cf83732d569e9e890f122",
+   "bytes": 8456,
+   "buildings": 53,
    "parcels": 72
   },
   {
@@ -1280,9 +1280,9 @@
     -3
    ],
    "file": "tiles/-10_-3.json.gz",
-   "sha256": "6690942c0ae744d6e88cd7ed02878fe2c39e91c02873e7cdd0ce7acb65420ccd",
-   "bytes": 8310,
-   "buildings": 45,
+   "sha256": "a6c0a7adf57c681fa9b7b782252d619b872ba34be54e0a9f31d70728a9a09bbc",
+   "bytes": 8387,
+   "buildings": 46,
    "parcels": 58
   },
   {
@@ -1291,9 +1291,9 @@
     -2
    ],
    "file": "tiles/-10_-2.json.gz",
-   "sha256": "1695f5f8d11998b0b2eab829cf89ca30c222fa72197459463c21e3c8cdb16c03",
-   "bytes": 7485,
-   "buildings": 33,
+   "sha256": "69e75c75da23019b4f5aba515b0b3c240d7d473ae7dbb6c72c5ecac35af3fd78",
+   "bytes": 8096,
+   "buildings": 37,
    "parcels": 43
   },
   {
@@ -1324,9 +1324,9 @@
     1
    ],
    "file": "tiles/-10_1.json.gz",
-   "sha256": "afc72bd385062142db3443a272fc97f3d05325f40644dc2906c6f9314365bb32",
-   "bytes": 6095,
-   "buildings": 43,
+   "sha256": "c2c97f75ca63edeca55f545a4005a2a560093d5b512687908d1f0890b1f6b798",
+   "bytes": 6312,
+   "buildings": 47,
    "parcels": 41
   },
   {
@@ -1335,9 +1335,9 @@
     2
    ],
    "file": "tiles/-10_2.json.gz",
-   "sha256": "3963fc4873dbc2fe216430ff1236117ab04f50621573d44b4da7edbe2b2d873e",
-   "bytes": 10290,
-   "buildings": 84,
+   "sha256": "fb05f76c7b21b661b48549d7a744ddb7ce705d8ac82bac05e9cd040de19d2232",
+   "bytes": 10328,
+   "buildings": 85,
    "parcels": 75
   },
   {
@@ -1511,9 +1511,9 @@
     3
    ],
    "file": "tiles/-9_3.json.gz",
-   "sha256": "a121ff6688e8b394e8901f023b18290912cac9a354530d0daa8479d8add4b696",
-   "bytes": 7636,
-   "buildings": 50,
+   "sha256": "b0d521f57e41a6d3b4b07ef6c22a44865c4d0670499f2f1fa0cc034360d99042",
+   "bytes": 7871,
+   "buildings": 54,
    "parcels": 59
   },
   {
@@ -1687,9 +1687,9 @@
     4
    ],
    "file": "tiles/-8_4.json.gz",
-   "sha256": "dcf12fff73d8590d809249d7a69ee5090838c546050f8d79a80728041b6832d8",
-   "bytes": 12004,
-   "buildings": 68,
+   "sha256": "647ee9f426a59de658ad2aa96305c2ea683f66ab9ad93a78bfaae7ae77550130",
+   "bytes": 12217,
+   "buildings": 72,
    "parcels": 92
   },
   {
@@ -1764,9 +1764,9 @@
     -5
    ],
    "file": "tiles/-7_-5.json.gz",
-   "sha256": "99a4e2538468571b23ef4b9f47fbe777202f9dadb869f3ef7882af0f398344be",
-   "bytes": 12934,
-   "buildings": 55,
+   "sha256": "a7b0f7131dc26fa55b1a46c0464836e6b43a99f625acfec3874a73d12ba28edd",
+   "bytes": 13044,
+   "buildings": 57,
    "parcels": 71
   },
   {
@@ -1775,9 +1775,9 @@
     -4
    ],
    "file": "tiles/-7_-4.json.gz",
-   "sha256": "fd6c2120d00a03efd2f29b34f59c828549ecfd5f920a54400e68e90e245f010e",
-   "bytes": 5081,
-   "buildings": 16,
+   "sha256": "13c29d6e1f40481b5d1ce60e2532c85f48ff3f8d7e2fa5af3be15346869015ea",
+   "bytes": 5231,
+   "buildings": 19,
    "parcels": 32
   },
   {
@@ -1808,9 +1808,9 @@
     -1
    ],
    "file": "tiles/-7_-1.json.gz",
-   "sha256": "4c09bb5bc37ebff6cdeeaa9e15c455583f1675626ca5f5c804edbf88db93b097",
-   "bytes": 3173,
-   "buildings": 17,
+   "sha256": "06535bbf479dbec23d11e50f50715033bd410f53384e53126812e196d2541a38",
+   "bytes": 3233,
+   "buildings": 18,
    "parcels": 20
   },
   {
@@ -1819,9 +1819,9 @@
     0
    ],
    "file": "tiles/-7_0.json.gz",
-   "sha256": "f79913b7abcb56c8c3de28c84747c2228045fe4aa6ae901d0be54722078dbb73",
-   "bytes": 5369,
-   "buildings": 31,
+   "sha256": "06e74092590319dc5b7949f6ef31875214a5072f4a70d4b0947dee4d77707044",
+   "bytes": 5527,
+   "buildings": 34,
    "parcels": 38
   },
   {
@@ -1830,9 +1830,9 @@
     1
    ],
    "file": "tiles/-7_1.json.gz",
-   "sha256": "b323a668de234f65a6191c8500c373cc3feb20cddb6bfe8360b0f8042f2d9809",
-   "bytes": 11987,
-   "buildings": 38,
+   "sha256": "a363216b7a80afdccb5fa9be256dc799d51d20e982c5be38efaa9675813f0f22",
+   "bytes": 12060,
+   "buildings": 39,
    "parcels": 53
   },
   {
@@ -1863,9 +1863,9 @@
     4
    ],
    "file": "tiles/-7_4.json.gz",
-   "sha256": "cd7c5aee3f242bdb05dd8f88d0bfe66a6c522e8a95b4218947265f39199f7c56",
-   "bytes": 9637,
-   "buildings": 62,
+   "sha256": "dfbe11f01c9d546b5f81339f84dd18636ea06dc6d3d75c4bf629fb64680fab37",
+   "bytes": 9716,
+   "buildings": 64,
    "parcels": 67
   },
   {
@@ -1874,9 +1874,9 @@
     5
    ],
    "file": "tiles/-7_5.json.gz",
-   "sha256": "d7df141fb44a44eb75ac2cbea8151cb5ee04d4824ecf49c5dbb0dc1d5ae233a9",
-   "bytes": 11133,
-   "buildings": 99,
+   "sha256": "57ee75f462471d538986eeddcebc5d22f570db4cae70e553b0eb89c9fa9ebb72",
+   "bytes": 11304,
+   "buildings": 101,
    "parcels": 97
   },
   {
@@ -2006,9 +2006,9 @@
     -4
    ],
    "file": "tiles/-6_-4.json.gz",
-   "sha256": "032751cd85479a324c6db3d7537757dbd87c3960f6383a0bffff84e3188bd9b6",
-   "bytes": 10668,
-   "buildings": 58,
+   "sha256": "3d87f79ba5bc09beaed5b6ffbd5527b305c1df1aaa7e6f57546b5b71a397fa73",
+   "bytes": 10745,
+   "buildings": 60,
    "parcels": 64
   },
   {
@@ -2083,9 +2083,9 @@
     3
    ],
    "file": "tiles/-6_3.json.gz",
-   "sha256": "47b36d20caaea72df9cc4cc303607a6a1457d84e95e9a55f432da038aab0458b",
-   "bytes": 9690,
-   "buildings": 66,
+   "sha256": "27f247d473f8f95a1995b5556a9698692738f8f08c8ae1c315e1838ff97526e4",
+   "bytes": 9727,
+   "buildings": 67,
    "parcels": 58
   },
   {
@@ -2094,9 +2094,9 @@
     4
    ],
    "file": "tiles/-6_4.json.gz",
-   "sha256": "b6cc01ea02b0370629d597b865a1526c47a0edbae956a3d52606a8c3fa1ee45f",
-   "bytes": 10228,
-   "buildings": 48,
+   "sha256": "a5f00f3957869fd732f51ddb6c0e2907453df7ade68746a955175ce05fe04a6f",
+   "bytes": 10670,
+   "buildings": 62,
    "parcels": 75
   },
   {
@@ -2105,9 +2105,9 @@
     5
    ],
    "file": "tiles/-6_5.json.gz",
-   "sha256": "0485389df5b10718d3c85a8e6e25eeb248a27744d2abfcaa6a074c34bc3d75b3",
-   "bytes": 14269,
-   "buildings": 113,
+   "sha256": "20568d89607d807eb484b4294c30fa8564257ffe5f4ea7ce7fc11ff196d40e87",
+   "bytes": 14299,
+   "buildings": 114,
    "parcels": 118
   },
   {
@@ -2171,9 +2171,9 @@
     -10
    ],
    "file": "tiles/-5_-10.json.gz",
-   "sha256": "60429fba1b448a4084ee10b7d361ea4a8c48f6252a19b062244799796ab4a8bc",
-   "bytes": 8346,
-   "buildings": 72,
+   "sha256": "c43e452be8f28692e64237546549d5a67aa3d8daa94e0b8f6adc128697ff3d6a",
+   "bytes": 8428,
+   "buildings": 74,
    "parcels": 65
   },
   {
@@ -2182,9 +2182,9 @@
     -9
    ],
    "file": "tiles/-5_-9.json.gz",
-   "sha256": "266fabc245f71255c87cf93ef6bbd73569d9bc3da8895d7f54baeee8d917202c",
-   "bytes": 11754,
-   "buildings": 55,
+   "sha256": "af54b5ab0dbdc8760a5a272080a30ce3b0dea25d9ebf574520f71518e429fc1a",
+   "bytes": 11879,
+   "buildings": 59,
    "parcels": 71
   },
   {
@@ -2193,9 +2193,9 @@
     -8
    ],
    "file": "tiles/-5_-8.json.gz",
-   "sha256": "3ef66aa2039d89e28979ca818d17b7332722034b8e1f5d564a28364538fe841e",
-   "bytes": 12699,
-   "buildings": 76,
+   "sha256": "429907b4da24734b37f8d6003d08bc4d7a1da13bc48bbf3ea8c4191bbae44887",
+   "bytes": 12740,
+   "buildings": 78,
    "parcels": 81
   },
   {
@@ -2325,9 +2325,9 @@
     4
    ],
    "file": "tiles/-5_4.json.gz",
-   "sha256": "6c4ff51d74197c1f52c4eb6dea6b62ee103f068424ac0bdcfdb6560356a8574f",
-   "bytes": 8173,
-   "buildings": 39,
+   "sha256": "3e795d9fd2a1eba9c7fcd5cffb10100d38f88e4dc0aa2e36a8d00be4bf098599",
+   "bytes": 8701,
+   "buildings": 51,
    "parcels": 62
   },
   {
@@ -2380,9 +2380,9 @@
     9
    ],
    "file": "tiles/-5_9.json.gz",
-   "sha256": "9d207dddab4f0d04eff40d0d3dc4fa05bf86c8169f11c2625691d4facf43909f",
-   "bytes": 12812,
-   "buildings": 105,
+   "sha256": "8f3e900b0b157e48dfec248c15eb9745f3dfa55627407d55479ac84b5e6e3679",
+   "bytes": 12843,
+   "buildings": 106,
    "parcels": 124
   },
   {
@@ -2413,9 +2413,9 @@
     -11
    ],
    "file": "tiles/-4_-11.json.gz",
-   "sha256": "68ab951a45f5c0ddabaad0b462450d016b07858469f64a5bb0b08c04ebad7026",
-   "bytes": 9358,
-   "buildings": 50,
+   "sha256": "a2928c85ed0d7361e181e168da04959f1180165323afe46abc02076704515978",
+   "bytes": 9421,
+   "buildings": 52,
    "parcels": 52
   },
   {
@@ -2424,9 +2424,9 @@
     -10
    ],
    "file": "tiles/-4_-10.json.gz",
-   "sha256": "43191e7f93690213900b31923902ca0e65bb4ee3efb5a92a0cfdbd691c516682",
-   "bytes": 14052,
-   "buildings": 96,
+   "sha256": "509f4566e331ca89e08bf7db3a6dabbd597572a57e2bf20e4174f4ae8c7d5bf8",
+   "bytes": 14276,
+   "buildings": 99,
    "parcels": 106
   },
   {
@@ -2578,9 +2578,9 @@
     4
    ],
    "file": "tiles/-4_4.json.gz",
-   "sha256": "88fc9144fb5ad1e85c16572ba2a55f98eac70fbf5e5ab9e03f914e1163856701",
-   "bytes": 5454,
-   "buildings": 26,
+   "sha256": "dff3eca85749b5161a0575f737725c39c91437263867abba1ea09dba00b76411",
+   "bytes": 5496,
+   "buildings": 27,
    "parcels": 45
   },
   {
@@ -2589,9 +2589,9 @@
     5
    ],
    "file": "tiles/-4_5.json.gz",
-   "sha256": "0d9fd2aa208d8bf6c7bdf57092074e3d29e6847f6f4e49cdaa3b0305eab964c4",
-   "bytes": 13686,
-   "buildings": 142,
+   "sha256": "9ce7f90f662a3a4fa3544f1a61c17e6f41fc670038720829d8ebdba24c46eacb",
+   "bytes": 13745,
+   "buildings": 145,
    "parcels": 115
   },
   {
@@ -2644,9 +2644,9 @@
     10
    ],
    "file": "tiles/-4_10.json.gz",
-   "sha256": "b4ac083f298eda2ce62772248ff171877921e525a84eab538b7ade65f636a953",
-   "bytes": 488,
-   "buildings": 2,
+   "sha256": "5f4d363196221465fc1e6959e6aa57e96a91c3ef861f99bfaa6ffd334576083f",
+   "bytes": 567,
+   "buildings": 4,
    "parcels": 5
   },
   {
@@ -2666,9 +2666,9 @@
     -11
    ],
    "file": "tiles/-3_-11.json.gz",
-   "sha256": "900e38cdd188a2c3ea38b3242d790632c89025d3a749c6f5ddb42e6941e2eb95",
-   "bytes": 4223,
-   "buildings": 34,
+   "sha256": "a8733ca317a90de865154f0c86a35e68debd3ffb9bb0530dc0154e9d8f9e49eb",
+   "bytes": 4490,
+   "buildings": 38,
    "parcels": 41
   },
   {
@@ -2754,9 +2754,9 @@
     -3
    ],
    "file": "tiles/-3_-3.json.gz",
-   "sha256": "c7fc40b77584e00fdc34456c4f99cf194eef7675ae067e18dab5d80f8ce92c45",
-   "bytes": 6319,
-   "buildings": 33,
+   "sha256": "1c1347f070d9eb6d500ed3bfafac6d53e79ba17299a9bc44b4a3c4f29bedf36d",
+   "bytes": 6456,
+   "buildings": 35,
    "parcels": 47
   },
   {
@@ -2831,9 +2831,9 @@
     4
    ],
    "file": "tiles/-3_4.json.gz",
-   "sha256": "f4eb0770a87195b7a614d0ca527d2731ee89a2352e90819db7c167bb00483c80",
-   "bytes": 9148,
-   "buildings": 64,
+   "sha256": "69f9c61dd1dd87ea24f66916e1b57dca71df43e03414dc748b0d06746a2f65ce",
+   "bytes": 9225,
+   "buildings": 67,
    "parcels": 76
   },
   {
@@ -2864,9 +2864,9 @@
     7
    ],
    "file": "tiles/-3_7.json.gz",
-   "sha256": "09044e90ff23ce1fb59104e9dcc207b495a68f1df9763f746d437059beb5fcee",
-   "bytes": 2607,
-   "buildings": 6,
+   "sha256": "a2ba66d644b1eb706ddb964f4afd362c4a1c808c42e94eb7e925ab361c18d147",
+   "bytes": 2669,
+   "buildings": 8,
    "parcels": 15
   },
   {
@@ -2886,9 +2886,9 @@
     9
    ],
    "file": "tiles/-3_9.json.gz",
-   "sha256": "5413b13be2b66e87848ac9ab402751eef435e34834966a0374321e1878ff350a",
-   "bytes": 10384,
-   "buildings": 88,
+   "sha256": "c24cd9fd1e125928f3db421b242f02c7a2a1cd844047fe5e45b7c1abc92b82c8",
+   "bytes": 10424,
+   "buildings": 89,
    "parcels": 83
   },
   {
@@ -2919,9 +2919,9 @@
     -11
    ],
    "file": "tiles/-2_-11.json.gz",
-   "sha256": "3865516d9d5568e29284b393997eb24b3b889f79eea9d72598ff5e435eba12b2",
-   "bytes": 3059,
-   "buildings": 8,
+   "sha256": "e4ee4a9ddfc08ea91c1e18a029e2fd0c891e2db6c015cd1d90445f7e9e6cb81f",
+   "bytes": 3635,
+   "buildings": 18,
    "parcels": 15
   },
   {
@@ -2930,9 +2930,9 @@
     -10
    ],
    "file": "tiles/-2_-10.json.gz",
-   "sha256": "5218136c8dc31f676309c79f046b16db0fb1bcd1e3cddf2f0b63898081a441fa",
-   "bytes": 3535,
-   "buildings": 13,
+   "sha256": "91bd80807987e6c999734a1ef78681fc48d5891d5636f2fdf749866c302201de",
+   "bytes": 3858,
+   "buildings": 19,
    "parcels": 31
   },
   {
@@ -2941,9 +2941,9 @@
     -9
    ],
    "file": "tiles/-2_-9.json.gz",
-   "sha256": "06295978d2fd6792afc0f4a8f85fb0ca103ec9d3d81874e8616ad6bbe0b8623c",
-   "bytes": 3794,
-   "buildings": 28,
+   "sha256": "7bcddbc88b59014119d2e177983b17d09bf6019fc5d12712806bdbe322481005",
+   "bytes": 3831,
+   "buildings": 29,
    "parcels": 41
   },
   {
@@ -2952,9 +2952,9 @@
     -8
    ],
    "file": "tiles/-2_-8.json.gz",
-   "sha256": "ed6d202213d4a6f948d151f8887699d885070bbba90ff60007e3d35b49003738",
-   "bytes": 10425,
-   "buildings": 72,
+   "sha256": "be9d4a7c677fc47dee0d0f5c7af1b8e653faa9b3bb677178bef9250f6f24cfd0",
+   "bytes": 10490,
+   "buildings": 73,
    "parcels": 85
   },
   {
@@ -3106,9 +3106,9 @@
     6
    ],
    "file": "tiles/-2_6.json.gz",
-   "sha256": "c37ab40343c6995e2d4008606b7a19619329a47c92c7dab6d18e448c86bbed77",
-   "bytes": 9923,
-   "buildings": 79,
+   "sha256": "3d4e950b2574a55f79b8d46b4a7caa8eeeff7977789f8c9941088cb9957d2752",
+   "bytes": 10043,
+   "buildings": 83,
    "parcels": 90
   },
   {
@@ -3216,9 +3216,9 @@
     -10
    ],
    "file": "tiles/-1_-10.json.gz",
-   "sha256": "62005c79e5542d1be73419805b36e8ba088ed07ce08af6db1fd7ebbc8b306b5f",
-   "bytes": 7074,
-   "buildings": 31,
+   "sha256": "3141d07651544369a1f1dd9f99fe601ea3638dd83bc23ca5d13e4c04d6b412e1",
+   "bytes": 7129,
+   "buildings": 33,
    "parcels": 59
   },
   {
@@ -3227,9 +3227,9 @@
     -9
    ],
    "file": "tiles/-1_-9.json.gz",
-   "sha256": "8f0979031b949f5184f2e5de128ac9b5792df4efca7861924c647a32f553fb08",
-   "bytes": 10369,
-   "buildings": 69,
+   "sha256": "97c9e4eb4d1e72983ffa7d373ada482db68453eb0203d9f85f0b797d61763634",
+   "bytes": 10435,
+   "buildings": 71,
    "parcels": 95
   },
   {
@@ -3238,9 +3238,9 @@
     -8
    ],
    "file": "tiles/-1_-8.json.gz",
-   "sha256": "ac84ca34f6a459dc886001a90b2d6574808216fffa892d8c76ca7a7e9b2acd04",
-   "bytes": 6281,
-   "buildings": 33,
+   "sha256": "38693d9208490576f3dcf534c11f017258136e62a031e870577a9be6d64f3167",
+   "bytes": 6348,
+   "buildings": 34,
    "parcels": 44
   },
   {
@@ -3249,9 +3249,9 @@
     -7
    ],
    "file": "tiles/-1_-7.json.gz",
-   "sha256": "dbbe3ef2083105c76cb545c812b82cbf07570c26a7d5bb36e27d70723958302a",
-   "bytes": 11329,
-   "buildings": 81,
+   "sha256": "7214570326289fabe4200029f1b5cc94f70f9aba0c123212e726f8e4f441342f",
+   "bytes": 11425,
+   "buildings": 84,
    "parcels": 84
   },
   {
@@ -3260,9 +3260,9 @@
     -6
    ],
    "file": "tiles/-1_-6.json.gz",
-   "sha256": "835d55c3208d5a14913d1a2722f753cf2334417402c753c57d134ecff18d0f6b",
-   "bytes": 11849,
-   "buildings": 94,
+   "sha256": "66efb392926956517829452e3a483c6ef0a64f1e6a43aee7439a8f6a71d418b9",
+   "bytes": 11925,
+   "buildings": 96,
    "parcels": 82
   },
   {
@@ -3293,9 +3293,9 @@
     -3
    ],
    "file": "tiles/-1_-3.json.gz",
-   "sha256": "e8cfb98ee9176ad7ba2708e2dfd1b4fdd78bfd789deb6a06cd45cbce1d82e26e",
-   "bytes": 8099,
-   "buildings": 44,
+   "sha256": "2aea3eda4f5e7dba3b2e07b9497ad705329dd1da16f88ee2004dd2c95cc9cf04",
+   "bytes": 8135,
+   "buildings": 45,
    "parcels": 61
   },
   {
@@ -3370,9 +3370,9 @@
     4
    ],
    "file": "tiles/-1_4.json.gz",
-   "sha256": "ae80fa4d5f0ce927a7978faa617ad18cd37415f67361c0bdc720a879d5da5f95",
-   "bytes": 9848,
-   "buildings": 83,
+   "sha256": "fc9216b0bc2c9a0c2dc53e25fd6f65040eb99789f63ec880b09e372cb9d317b4",
+   "bytes": 9883,
+   "buildings": 84,
    "parcels": 77
   },
   {
@@ -3381,9 +3381,9 @@
     5
    ],
    "file": "tiles/-1_5.json.gz",
-   "sha256": "9c27142d7a8b3d551c092a6f9aa56eb2ad80305b1f1a9fb17cd01aeb4e361d30",
-   "bytes": 9954,
-   "buildings": 95,
+   "sha256": "0f467897c817a0a2de07280a329c2d1a3afdbad039a957e48b4925e787926d54",
+   "bytes": 10013,
+   "buildings": 97,
    "parcels": 92
   },
   {
@@ -3414,9 +3414,9 @@
     8
    ],
    "file": "tiles/-1_8.json.gz",
-   "sha256": "eca8cbe86c318277bdd340a0dd8605a7b561e21b6db15cff49cf66d3812d7df7",
-   "bytes": 12591,
-   "buildings": 112,
+   "sha256": "057195642d7405e6b1d76a2725f71021c874d32db75018d9ad6ccac2d199b029",
+   "bytes": 12632,
+   "buildings": 113,
    "parcels": 92
   },
   {
@@ -3557,9 +3557,9 @@
     -8
    ],
    "file": "tiles/0_-8.json.gz",
-   "sha256": "328d8330c8a3c75ebeb287f4da9fb28d229f0d9bf7356e98ca342468e1721d04",
-   "bytes": 7292,
-   "buildings": 43,
+   "sha256": "3924d8bd6f55db5b84176ed1cdbccbfe0625238424b1a9d7ead252ee23584de2",
+   "bytes": 7350,
+   "buildings": 45,
    "parcels": 74
   },
   {
@@ -3579,9 +3579,9 @@
     -6
    ],
    "file": "tiles/0_-6.json.gz",
-   "sha256": "75f517fb538ab550598f64091b9505e2b1bfc8ee3dcb1f4bdf19b5c88f0870b6",
-   "bytes": 13239,
-   "buildings": 86,
+   "sha256": "47ea2b3322572469f1f7a0c19d73f76ff38fc764dcffb5c677b859a7b83aa3cf",
+   "bytes": 13507,
+   "buildings": 93,
    "parcels": 94
   },
   {
@@ -3678,9 +3678,9 @@
     3
    ],
    "file": "tiles/0_3.json.gz",
-   "sha256": "322733c55c4cf3824d4d79df57ab55b251f8ad359eee9296c6a11e96660b73ca",
-   "bytes": 8458,
-   "buildings": 59,
+   "sha256": "e91c92efeb1e78a7f915827377b73552c61cde9109e197bc2b1896d56a5f3c75",
+   "bytes": 9422,
+   "buildings": 67,
    "parcels": 59
   },
   {
@@ -3689,9 +3689,9 @@
     4
    ],
    "file": "tiles/0_4.json.gz",
-   "sha256": "38ecb1b6c4a19112c7b30d17e60d1b6244280ebb5abc5aa2d2e17b1b3d593b37",
-   "bytes": 11613,
-   "buildings": 91,
+   "sha256": "782aaa2ea1f08ceaade5214264a12f314fc58d1cf783f3b62944d49856ee602d",
+   "bytes": 11921,
+   "buildings": 99,
    "parcels": 94
   },
   {
@@ -3700,9 +3700,9 @@
     5
    ],
    "file": "tiles/0_5.json.gz",
-   "sha256": "cafa726d89aab7e63e22c3a4b647fe25bc2cbd06ab2b812932df7c76e10dbc30",
-   "bytes": 6637,
-   "buildings": 42,
+   "sha256": "7ba3b68b842e7548b00533ab4ad57d9feb40fb22f5bbc2a4a7e3a5d7afc58df1",
+   "bytes": 6734,
+   "buildings": 45,
    "parcels": 54
   },
   {
@@ -3733,9 +3733,9 @@
     8
    ],
    "file": "tiles/0_8.json.gz",
-   "sha256": "8f7f50cebe80da4d3a9a34c4145ab553030ec0aa770df95aa2f6e7211eef3f7c",
-   "bytes": 11464,
-   "buildings": 103,
+   "sha256": "f0bacbf986717f368a98c1fc3fba7edd6217a4caaf3c5ee45ff3e1988ad49f34",
+   "bytes": 11816,
+   "buildings": 107,
    "parcels": 95
   },
   {
@@ -3755,9 +3755,9 @@
     10
    ],
    "file": "tiles/0_10.json.gz",
-   "sha256": "68a039f28a4779a4a64a876cdfb83346df390bc53481eaadf8e3c710d18c0cb7",
-   "bytes": 1088,
-   "buildings": 2,
+   "sha256": "2dee35fcf0203ba05042321152f23d58caa10458e60c58983b859e8fc14c392f",
+   "bytes": 1229,
+   "buildings": 4,
    "parcels": 8
   },
   {
@@ -3788,9 +3788,9 @@
     -16
    ],
    "file": "tiles/1_-16.json.gz",
-   "sha256": "9076b5e38365556e45470358490230e356de185101fd3bf1487f58c91b846eed",
-   "bytes": 1918,
-   "buildings": 2,
+   "sha256": "d9edbf4a4430194e321bab090f9d42761e00ba5060b07efbedde2e9c214c37b8",
+   "bytes": 2067,
+   "buildings": 4,
    "parcels": 8
   },
   {
@@ -3865,9 +3865,9 @@
     -9
    ],
    "file": "tiles/1_-9.json.gz",
-   "sha256": "445acc59cafc1ff81db8709df41c0e4847e28619d040460ec56fcbeb9821dccd",
-   "bytes": 7845,
-   "buildings": 55,
+   "sha256": "fc7698d628b28f915c936dadda9c06bf44f8da081fb5442da1a9613540435bfa",
+   "bytes": 7957,
+   "buildings": 59,
    "parcels": 80
   },
   {
@@ -3898,9 +3898,9 @@
     -6
    ],
    "file": "tiles/1_-6.json.gz",
-   "sha256": "0ac3d1338078847c98feec378d0f15701502437b974fda8b73406189a57bb0db",
-   "bytes": 15873,
-   "buildings": 97,
+   "sha256": "1fafb8aa1dbef59a249c094bd3f6d623bede8777239f21ca90be9995077ccb78",
+   "bytes": 15898,
+   "buildings": 98,
    "parcels": 96
   },
   {
@@ -3997,9 +3997,9 @@
     3
    ],
    "file": "tiles/1_3.json.gz",
-   "sha256": "1a6326087449ddd03fdbe41272847908cb84599c17682db349cecf4b8ed16d8c",
-   "bytes": 14756,
-   "buildings": 126,
+   "sha256": "c69f3ecf3a2f2c665aec4cdc049ccad6e94251f6e6df9427fd527bd02f70d54d",
+   "bytes": 14781,
+   "buildings": 127,
    "parcels": 119
   },
   {
@@ -4008,9 +4008,9 @@
     4
    ],
    "file": "tiles/1_4.json.gz",
-   "sha256": "eb5b9ea86a78d2831fba2294c0f111b9c9f77daca90e0c3d1e5da38220d176f5",
-   "bytes": 12886,
-   "buildings": 112,
+   "sha256": "1bcb18b3a4b9eb2755ff80e732edc0cf7912064fd743c19469d30ac62942d13f",
+   "bytes": 12923,
+   "buildings": 113,
    "parcels": 113
   },
   {
@@ -4019,9 +4019,9 @@
     5
    ],
    "file": "tiles/1_5.json.gz",
-   "sha256": "862df565dc6937e4af7e18269762948ac869bfeddd34c63b3e985defa573d4c7",
-   "bytes": 9637,
-   "buildings": 77,
+   "sha256": "a53e9b8b100cf454e7c39cdba1641e3076d2bfa84d81e5ce5012aa81b2e68760",
+   "bytes": 9732,
+   "buildings": 80,
    "parcels": 84
   },
   {
@@ -4030,9 +4030,9 @@
     6
    ],
    "file": "tiles/1_6.json.gz",
-   "sha256": "ea0142d4a65d1c837c4ed8e3eb752ee159ba1eefa86e9bb3d3ae41f8cc52e3f0",
-   "bytes": 9488,
-   "buildings": 78,
+   "sha256": "82938d427f4dffa7b8033eea406d8c9710d780b5e5aa04698592e934ab437663",
+   "bytes": 9585,
+   "buildings": 80,
    "parcels": 89
   },
   {
@@ -4041,9 +4041,9 @@
     7
    ],
    "file": "tiles/1_7.json.gz",
-   "sha256": "eadfbe308b89ce6b3ad3e96da4f99e4d4fdf11db817fc72b8df70c653b53ec74",
-   "bytes": 10206,
-   "buildings": 83,
+   "sha256": "003e815badcdeb9136fb5f27827b2ee7e9df2bad4c4dcf9590f283386f3ed849",
+   "bytes": 10228,
+   "buildings": 84,
    "parcels": 99
   },
   {
@@ -4052,9 +4052,9 @@
     8
    ],
    "file": "tiles/1_8.json.gz",
-   "sha256": "c2bb415d887b0a3a4cddd6ee8a3774dee2bb349cc8a2d58ac72ff358350e639b",
-   "bytes": 13146,
-   "buildings": 91,
+   "sha256": "2729a25f28b3834d94b9466bf9215e334be28d0b459990ad6af93551d538e6c7",
+   "bytes": 13454,
+   "buildings": 95,
    "parcels": 103
   },
   {
@@ -4063,9 +4063,9 @@
     9
    ],
    "file": "tiles/1_9.json.gz",
-   "sha256": "15a93ec45eefc47ee6e04bf21a7f89380820366f34231960265ffe2d5cbd7870",
-   "bytes": 9676,
-   "buildings": 74,
+   "sha256": "35117c9e425e46eaf05fb226c9488bd950e6954b185188c1f0348149e12dd03a",
+   "bytes": 9991,
+   "buildings": 79,
    "parcels": 92
   },
   {
@@ -4107,9 +4107,9 @@
     -17
    ],
    "file": "tiles/2_-17.json.gz",
-   "sha256": "d4982486af01fe22477e0b6c52e4d071a55c43c7d256308f3f710a7f8ed0d998",
-   "bytes": 1766,
-   "buildings": 3,
+   "sha256": "dc16a9ba6551d979cbb136c62f0dcf3bdfd75f51cf2a952b46d29912dd55062d",
+   "bytes": 2267,
+   "buildings": 11,
    "parcels": 14
   },
   {
@@ -4129,9 +4129,9 @@
     -15
    ],
    "file": "tiles/2_-15.json.gz",
-   "sha256": "461d041a897b8cb3537ed77baf6631775c53793370860c3bb13344fb700b7993",
-   "bytes": 1788,
-   "buildings": 7,
+   "sha256": "8c3de879a902c1639356cf2ecda2c60f92f56981e52223cbdb9f5d88a8e26271",
+   "bytes": 2011,
+   "buildings": 11,
    "parcels": 8
   },
   {
@@ -4217,9 +4217,9 @@
     -7
    ],
    "file": "tiles/2_-7.json.gz",
-   "sha256": "c7b386b68d1c56d32206b927b219fd040572f1f2ced0cf8f6c66aa41aac48b16",
-   "bytes": 12399,
-   "buildings": 114,
+   "sha256": "46ee06725fccd861a829488f43a4d0d192a9145f2a6199c515db19b0b9612804",
+   "bytes": 12466,
+   "buildings": 117,
    "parcels": 121
   },
   {
@@ -4272,9 +4272,9 @@
     -2
    ],
    "file": "tiles/2_-2.json.gz",
-   "sha256": "913602d2125ba1f4cde1f51de766c2f3ab7b7a3ffe7f85f8403ed5579ff7cb06",
-   "bytes": 6987,
-   "buildings": 50,
+   "sha256": "1f77848b0cbb5a175d658ebec8b5416aa4abc22c66c1c6be0b1d677a6c9aa778",
+   "bytes": 7021,
+   "buildings": 51,
    "parcels": 60
   },
   {
@@ -4349,9 +4349,9 @@
     5
    ],
    "file": "tiles/2_5.json.gz",
-   "sha256": "103b366d7120ba7a425ac38409664a1eb05e6cb00140e030de53681a0c94d2ec",
-   "bytes": 7398,
-   "buildings": 52,
+   "sha256": "ad977ca0f39a726a6f86a37ff18ef82de3d7a9463ef3bcb3f6f9f18aaaea7f8e",
+   "bytes": 7464,
+   "buildings": 54,
    "parcels": 62
   },
   {
@@ -4360,9 +4360,9 @@
     6
    ],
    "file": "tiles/2_6.json.gz",
-   "sha256": "a611fb9041d133790ccc1e294b8eedd27a321edffa9c5ce1e346f139f7fb0196",
-   "bytes": 10284,
-   "buildings": 76,
+   "sha256": "f7a557988d55a99407d80ba3acb49738e4e4e9b6911ac080ae7068bb2907d741",
+   "bytes": 10494,
+   "buildings": 80,
    "parcels": 90
   },
   {
@@ -4371,9 +4371,9 @@
     7
    ],
    "file": "tiles/2_7.json.gz",
-   "sha256": "443540931556b3e37748414f93b67b9fcdaec18ab5bb05ca20bcc2dec5c5bf10",
-   "bytes": 19739,
-   "buildings": 188,
+   "sha256": "785ea696089d79cc9a6ca3ae91778cbb25edc52731529edd3cd2fd9d68765e97",
+   "bytes": 19805,
+   "buildings": 190,
    "parcels": 176
   },
   {
@@ -4382,9 +4382,9 @@
     8
    ],
    "file": "tiles/2_8.json.gz",
-   "sha256": "3c31cd598158254c3c179c9845d1b3c8a063d75eba8bcab00eb32ba18c7c049a",
-   "bytes": 16940,
-   "buildings": 147,
+   "sha256": "bad6fdeb366d26710665cecdda426da616d0fce269554e8301b93c3c64f71c91",
+   "bytes": 17214,
+   "buildings": 155,
    "parcels": 146
   },
   {
@@ -4448,9 +4448,9 @@
     -17
    ],
    "file": "tiles/3_-17.json.gz",
-   "sha256": "1ee92ce6d3ad7748b6d5d06c23fbccac6df16f032a8e9fd3c4f6e5456183a78f",
-   "bytes": 5877,
-   "buildings": 9,
+   "sha256": "aa721facb326273f812da94a6dba8323c8dd079d7bc16be5ede086f368380b3e",
+   "bytes": 5902,
+   "buildings": 10,
    "parcels": 14
   },
   {
@@ -4591,9 +4591,9 @@
     -4
    ],
    "file": "tiles/3_-4.json.gz",
-   "sha256": "b774ca643f93368ea1cda69ba23c53f85f2b6d6988c563c925b4f2a929429a4b",
-   "bytes": 9215,
-   "buildings": 55,
+   "sha256": "683cb998da40d8cb83db740f1e627e81da0ce1fd4dcf27f263b3975fdb7f882d",
+   "bytes": 9389,
+   "buildings": 59,
    "parcels": 71
   },
   {
@@ -4602,9 +4602,9 @@
     -3
    ],
    "file": "tiles/3_-3.json.gz",
-   "sha256": "7ca018478b2989ac7e75ff37869e4a4b8f0d6b1fa40303e20a49155092d7b479",
-   "bytes": 11382,
-   "buildings": 51,
+   "sha256": "dc9596f27abe64c5d76991f98f630aba2f36b6963a5ad6ca5b846bc7dca42266",
+   "bytes": 11552,
+   "buildings": 56,
    "parcels": 74
   },
   {
@@ -4613,9 +4613,9 @@
     -2
    ],
    "file": "tiles/3_-2.json.gz",
-   "sha256": "88c63b846ed371032c58b84e5b04b401fb5d9c38e8e6d14073bdd47f6965f322",
-   "bytes": 9107,
-   "buildings": 48,
+   "sha256": "849f666d6bcb3b4f1e040f6ddb7e64c681d67f0a2c5bc8510aff0b118082a475",
+   "bytes": 9181,
+   "buildings": 49,
    "parcels": 50
   },
   {
@@ -4624,9 +4624,9 @@
     -1
    ],
    "file": "tiles/3_-1.json.gz",
-   "sha256": "48b6189d3dc209661d4f25a988df919afceb6a1a1ea1a5fd8fdca2ec51678301",
-   "bytes": 14401,
-   "buildings": 85,
+   "sha256": "93929eefaf8031910962cf3c278759ee258f7115e95d9a9155f316ad5eee217d",
+   "bytes": 14588,
+   "buildings": 89,
    "parcels": 75
   },
   {
@@ -4646,9 +4646,9 @@
     1
    ],
    "file": "tiles/3_1.json.gz",
-   "sha256": "3a517e38d0e38137a1220c333104a06dbfd806231d21d9d828c5be3686bba617",
-   "bytes": 5281,
-   "buildings": 34,
+   "sha256": "cede354316c1553737aa7158391fbadf3d924b733753aa921d8205970e5f6a66",
+   "bytes": 5371,
+   "buildings": 36,
    "parcels": 33
   },
   {
@@ -4712,9 +4712,9 @@
     7
    ],
    "file": "tiles/3_7.json.gz",
-   "sha256": "303ceca7434d45e22dfa2eb1fb1b3a559534ca577535b0e6b80000209eebb76b",
-   "bytes": 9559,
-   "buildings": 77,
+   "sha256": "02a17106c7492af83ccd922c55746556dfd5bae96295d1df8de95d778dd99cff",
+   "bytes": 9815,
+   "buildings": 83,
    "parcels": 78
   },
   {
@@ -4734,9 +4734,9 @@
     9
    ],
    "file": "tiles/3_9.json.gz",
-   "sha256": "b096a5ae5e0abd0049f45669092025d0a496f7c3857758de5b0411ca9390806a",
-   "bytes": 6224,
-   "buildings": 46,
+   "sha256": "c946ed3a8a3eeb742f359dff9c71a9e8113d9433685c46735839cab3cf86315b",
+   "bytes": 6411,
+   "buildings": 49,
    "parcels": 42
   },
   {
@@ -4745,9 +4745,9 @@
     10
    ],
    "file": "tiles/3_10.json.gz",
-   "sha256": "176552b2efdca4a26134c7ce202e262b29536b1905b1880a8965742ee3ad9132",
-   "bytes": 5595,
-   "buildings": 30,
+   "sha256": "5c79c2fccfad024e062c6e128f57f4b74f8497ba164dd18a49291860068fa981",
+   "bytes": 5627,
+   "buildings": 31,
    "parcels": 37
   },
   {
@@ -4811,9 +4811,9 @@
     -16
    ],
    "file": "tiles/4_-16.json.gz",
-   "sha256": "2c6ea714470b22ad02216307ebfe5ae87f669f7b15fd13197880eac3a756ce4b",
-   "bytes": 1533,
-   "buildings": 12,
+   "sha256": "8024e10f8272fcd0b3a3755e79a8dd0c35919e46e5f4e2730f96bf2342cd93e0",
+   "bytes": 1697,
+   "buildings": 14,
    "parcels": 10
   },
   {
@@ -4822,9 +4822,9 @@
     -15
    ],
    "file": "tiles/4_-15.json.gz",
-   "sha256": "3b0fbe5e2c411dbc7233140a85514f53db102b6565bd58d3b6835215a8e8e5c4",
-   "bytes": 569,
-   "buildings": 3,
+   "sha256": "a1c00814a7f7d2ad196bb6732cf54a88229758e93e40015aea3d1cd176ed9ab8",
+   "bytes": 645,
+   "buildings": 5,
    "parcels": 3
   },
   {
@@ -4877,9 +4877,9 @@
     -10
    ],
    "file": "tiles/4_-10.json.gz",
-   "sha256": "ef1690ff78c78b9c0b4dcabbce2a0a4dd6ed517c6b80865a106b00a37553074d",
-   "bytes": 1914,
-   "buildings": 6,
+   "sha256": "3900d416bae258be9d17461552b43a8aa842c2c7d60374febbaa02069e451c0b",
+   "bytes": 2286,
+   "buildings": 11,
    "parcels": 14
   },
   {
@@ -4954,9 +4954,9 @@
     -3
    ],
    "file": "tiles/4_-3.json.gz",
-   "sha256": "1fd217ee0e7152b235b1c04aa8ebda76e78583bb4ddfdde13b9f79cf01d5329e",
-   "bytes": 11788,
-   "buildings": 55,
+   "sha256": "85905eea3d225f03251a09ac47c694a1e342e15e54bb089cc88ec0ae132e616b",
+   "bytes": 12242,
+   "buildings": 68,
    "parcels": 91
   },
   {
@@ -4965,9 +4965,9 @@
     -2
    ],
    "file": "tiles/4_-2.json.gz",
-   "sha256": "8bb203f264a20975da2bd13cf3c82bb4b7c8560420b178e75f44528ab27dbbce",
-   "bytes": 11936,
-   "buildings": 81,
+   "sha256": "023e869ac214f9f6b4b588cd61d0aea701532426ba4a0d9a84509ad2578748d7",
+   "bytes": 12100,
+   "buildings": 83,
    "parcels": 81
   },
   {
@@ -4976,9 +4976,9 @@
     -1
    ],
    "file": "tiles/4_-1.json.gz",
-   "sha256": "63e6ae3b35052e3d303d0d50e79a1356c53e0faafa96c73017247e963e8cd5ea",
-   "bytes": 14182,
-   "buildings": 98,
+   "sha256": "1dbe6b33089d2715a528350275e6f2aa40c23290ac6221e9fa1356fd6f3a7d37",
+   "bytes": 14219,
+   "buildings": 99,
    "parcels": 92
   },
   {
@@ -5009,9 +5009,9 @@
     2
    ],
    "file": "tiles/4_2.json.gz",
-   "sha256": "bef63a949a7526cf1b40c0e1b2760c2d12e1f8a6ae8f0f31893bf7aca6a20d18",
-   "bytes": 1132,
-   "buildings": 5,
+   "sha256": "46a40bb35807d67df2ce84081f6759d56d01c1c11b53ad8a2dd911cc95074aaf",
+   "bytes": 1321,
+   "buildings": 10,
    "parcels": 9
   },
   {
@@ -5020,9 +5020,9 @@
     3
    ],
    "file": "tiles/4_3.json.gz",
-   "sha256": "ce6bb6597cbf9ef73354cac4a92e15ba972004b8ce528e4340df5537a51896c0",
-   "bytes": 8123,
-   "buildings": 56,
+   "sha256": "bba506799b8a9c3ed2b8ef4958e8dea20ca100ad6260ec32bf349e1ddbd0934e",
+   "bytes": 8271,
+   "buildings": 58,
    "parcels": 55
   },
   {
@@ -5053,9 +5053,9 @@
     6
    ],
    "file": "tiles/4_6.json.gz",
-   "sha256": "e37a52bc39f7bc5de0e539a2b29c068ee53e06656926eca25b1fe238f8ef81a8",
-   "bytes": 5759,
-   "buildings": 37,
+   "sha256": "938494c809e7780cc0a73b73a38592ec17861ed6767ab6c0046236676fdbd710",
+   "bytes": 5957,
+   "buildings": 41,
    "parcels": 52
   },
   {
@@ -5075,9 +5075,9 @@
     8
    ],
    "file": "tiles/4_8.json.gz",
-   "sha256": "8a372995629b34a4ab106afdd1c3b4686948e39a83a1fe5c7c7caa5cca4d924e",
-   "bytes": 9856,
-   "buildings": 82,
+   "sha256": "5c96dd4a06ecf8a65fc83431f5a2555f2bea2d8f08baf8ccfe7860a7233ccf50",
+   "bytes": 9958,
+   "buildings": 85,
    "parcels": 88
   },
   {
@@ -5207,9 +5207,9 @@
     -11
    ],
    "file": "tiles/5_-11.json.gz",
-   "sha256": "9edb398ae60b5da99dd3e2f1667f855528c4a8015553099346397c06dabce2f1",
-   "bytes": 10452,
-   "buildings": 49,
+   "sha256": "8423c1fb84c22e9448ac04cd23e0a3e33bcb16de1cc2ee801bbc06c8bd2e0401",
+   "bytes": 10860,
+   "buildings": 52,
    "parcels": 62
   },
   {
@@ -5262,9 +5262,9 @@
     -6
    ],
    "file": "tiles/5_-6.json.gz",
-   "sha256": "2cb4ea8c5ea210463fdb294d8986dc813276fe5f38875598b95b02d88c756ac5",
-   "bytes": 9470,
-   "buildings": 62,
+   "sha256": "c5dcda5b10b2101f5d781e2c7d0db81fa2b58199ce6aad2a513fb7b722a87d25",
+   "bytes": 9537,
+   "buildings": 63,
    "parcels": 68
   },
   {
@@ -5328,9 +5328,9 @@
     0
    ],
    "file": "tiles/5_0.json.gz",
-   "sha256": "de3e980676a8ef8672b42e3425dd82e26804da81a74a7a7a5eda6a0f97db0373",
-   "bytes": 18522,
-   "buildings": 111,
+   "sha256": "31254dce26ccdc67ed2df5ac189293887e8c909e9a061d4af16a20d173cf1ad5",
+   "bytes": 18695,
+   "buildings": 118,
    "parcels": 120
   },
   {
@@ -5350,9 +5350,9 @@
     2
    ],
    "file": "tiles/5_2.json.gz",
-   "sha256": "a6f824fc5cddbddda7f59928ed699d747ad6f3d85bc303057f1e8fb94c7b239a",
-   "bytes": 6150,
-   "buildings": 33,
+   "sha256": "a525e6562252a1dad77f8a198c395950f1f361949feb754b829fe1296768ff53",
+   "bytes": 6436,
+   "buildings": 37,
    "parcels": 39
   },
   {
@@ -5372,9 +5372,9 @@
     4
    ],
    "file": "tiles/5_4.json.gz",
-   "sha256": "63dc67121ff2322701038475e49bc04057a09e13a5debe9295e1ff7be353bd30",
-   "bytes": 10520,
-   "buildings": 81,
+   "sha256": "003ebd495a69ea9e4fbacb2cfded9d6e5bf901ba385432c8430b8933aec94a17",
+   "bytes": 10612,
+   "buildings": 83,
    "parcels": 83
   },
   {
@@ -5394,9 +5394,9 @@
     6
    ],
    "file": "tiles/5_6.json.gz",
-   "sha256": "2fc3cf165a059bc61e35d90c5d4ac2113d6ac8a58cae694e6d903ea364455bbd",
-   "bytes": 8731,
-   "buildings": 70,
+   "sha256": "ba35719eb6cb32e0b8ad04e30f8990ba141015f286d57d5fafcac67c675c7584",
+   "bytes": 8981,
+   "buildings": 77,
    "parcels": 75
   },
   {
@@ -5405,9 +5405,9 @@
     7
    ],
    "file": "tiles/5_7.json.gz",
-   "sha256": "00413b8bb0d8e4e44b9fa767576ac52170352f072d777fbae7d1cb0af334c93f",
-   "bytes": 17189,
-   "buildings": 125,
+   "sha256": "058ac8e3528da0620b1a73f7ac729b0a1d032d0391e8d39549fb09bb7517b313",
+   "bytes": 17367,
+   "buildings": 132,
    "parcels": 135
   },
   {
@@ -5416,9 +5416,9 @@
     8
    ],
    "file": "tiles/5_8.json.gz",
-   "sha256": "07d6e84c3904a613f563a27206e221e408baf8c607a9f7f2140b3fefc4c9a15f",
-   "bytes": 6140,
-   "buildings": 53,
+   "sha256": "84e93dccc5cb2802f5f971eca53f2f7d2d496fee66ee4d7e39b9dbb6d9a67f19",
+   "bytes": 6179,
+   "buildings": 54,
    "parcels": 57
   },
   {
@@ -5537,9 +5537,9 @@
     -9
    ],
    "file": "tiles/6_-9.json.gz",
-   "sha256": "a252b7dfd6bc92c5bc3affc228d96fc306eb87a134c7ccb96d8de2aaebb5beda",
-   "bytes": 3773,
-   "buildings": 6,
+   "sha256": "333d3b3fb446c6aed59d847b97312f96e037c131fe8f17ab73f25603a978205b",
+   "bytes": 3935,
+   "buildings": 9,
    "parcels": 15
   },
   {
@@ -5559,9 +5559,9 @@
     -7
    ],
    "file": "tiles/6_-7.json.gz",
-   "sha256": "453dea364db01a5217fc4a35bb011e00981be5e6417f7477b2bad8ca8a96c1cd",
-   "bytes": 9759,
-   "buildings": 61,
+   "sha256": "29daf12ef236f06d3ba7d98ecbfaeccd5b16a9ed325e3aebeef74c9bd6cd016d",
+   "bytes": 9876,
+   "buildings": 64,
    "parcels": 63
   },
   {
@@ -5570,9 +5570,9 @@
     -6
    ],
    "file": "tiles/6_-6.json.gz",
-   "sha256": "5351371bad43e2c523d9a64c1abde976af76faaa1a4c3d3aba7ae012452ea992",
-   "bytes": 8317,
-   "buildings": 65,
+   "sha256": "5b716b1d5aed5dbd8da3a0c8bede8c0f1bf271a7bb450341190c05249f433508",
+   "bytes": 8371,
+   "buildings": 66,
    "parcels": 70
   },
   {
@@ -5581,9 +5581,9 @@
     -5
    ],
    "file": "tiles/6_-5.json.gz",
-   "sha256": "bda30bdd79e79ef0de03d8991172efe10b0d30efad2a5b7756b7da03fa2b4f2d",
-   "bytes": 8003,
-   "buildings": 40,
+   "sha256": "23926a670b6f0059c6d65305ad6801772b5f325a397be9a23d977e6318814a8d",
+   "bytes": 8024,
+   "buildings": 41,
    "parcels": 47
   },
   {
@@ -5691,9 +5691,9 @@
     5
    ],
    "file": "tiles/6_5.json.gz",
-   "sha256": "2c8cc800bb7aff6f7de9ba9ba2d327978f43ea0fb6773f691af264c2a047d91f",
-   "bytes": 12883,
-   "buildings": 80,
+   "sha256": "cc4f7bfad1f5870fb3ed9ec61eaeef6b01744aaf583ea1fbc9c05158318bb7b6",
+   "bytes": 12960,
+   "buildings": 82,
    "parcels": 84
   },
   {
@@ -5713,9 +5713,9 @@
     7
    ],
    "file": "tiles/6_7.json.gz",
-   "sha256": "45991e3a60356e97108140ecb3016589823bcaf165b81439424dc9edcec72072",
-   "bytes": 8832,
-   "buildings": 34,
+   "sha256": "76ed0dfd41b986206ad95ba795707785cadc8d41a0f4619bacf915733724b253",
+   "bytes": 9046,
+   "buildings": 36,
    "parcels": 57
   },
   {
@@ -5834,9 +5834,9 @@
     -8
    ],
    "file": "tiles/7_-8.json.gz",
-   "sha256": "af9ce2b45d9f3cf1117eecf9df2e37f16f5cc8c53f31c04c7accdad70d452257",
-   "bytes": 4086,
-   "buildings": 24,
+   "sha256": "b6b402bfb2f866d7e5752a7abb3c11d74073b29dbb8cb7f1942212e3f6feed04",
+   "bytes": 4122,
+   "buildings": 25,
    "parcels": 28
   },
   {
@@ -5845,9 +5845,9 @@
     -7
    ],
    "file": "tiles/7_-7.json.gz",
-   "sha256": "f9a263f2c75ddaeb52ecfd0e3fa22dfbff504d06c497da5ee96fde9aaee9c0c9",
-   "bytes": 6104,
-   "buildings": 35,
+   "sha256": "b5e1880dabc7173a12d09fe9cbb7679db2cbb782619c66aba9a31fcaf0712344",
+   "bytes": 6835,
+   "buildings": 42,
    "parcels": 48
   },
   {
@@ -5856,9 +5856,9 @@
     -6
    ],
    "file": "tiles/7_-6.json.gz",
-   "sha256": "9798493fee656cd466aa5c886b6e71093adfea0e7fe96db80b9dfcab5ae9b9a7",
-   "bytes": 5352,
-   "buildings": 33,
+   "sha256": "126b66a9f8075595d6450ccc149db8f2b176d57d9fd7a443034b6ad244f1b215",
+   "bytes": 5413,
+   "buildings": 34,
    "parcels": 34
   },
   {
@@ -5955,9 +5955,9 @@
     3
    ],
    "file": "tiles/7_3.json.gz",
-   "sha256": "82e5191dea0b43eb8a44c773d8223caf801c4c499ab8dcde869dc734de9be7be",
-   "bytes": 7040,
-   "buildings": 42,
+   "sha256": "cd825db3da90cc3500b04f1b9c0e08bfb99966d10e9cf236d761273cf1f7efc3",
+   "bytes": 7093,
+   "buildings": 43,
    "parcels": 43
   },
   {
@@ -5988,9 +5988,9 @@
     6
    ],
    "file": "tiles/7_6.json.gz",
-   "sha256": "b5cfdc1faaf58b92a9a9787f8e552d74e584b323b544ff6e5068a56b5749b86a",
-   "bytes": 12613,
-   "buildings": 88,
+   "sha256": "6f7bdf6be17554e378d623ea80d922458ec5eec16e8802dd7c15ffd2022194bd",
+   "bytes": 12898,
+   "buildings": 92,
    "parcels": 92
   },
   {
@@ -6131,9 +6131,9 @@
     -6
    ],
    "file": "tiles/8_-6.json.gz",
-   "sha256": "1e1652193f0f7688da6a3910296847537d81c93ba59dbf3236a659e984dde8fb",
-   "bytes": 2074,
-   "buildings": 11,
+   "sha256": "3daa88fe2902156934041c2bcf050a812030142e32b6d618865fd388c40ead54",
+   "bytes": 2368,
+   "buildings": 15,
    "parcels": 18
   },
   {
@@ -6142,9 +6142,9 @@
     -5
    ],
    "file": "tiles/8_-5.json.gz",
-   "sha256": "aed1448b9c601d167eba253710acacc3a57302f4be167b85f8e4f4d06394d5b9",
-   "bytes": 1268,
-   "buildings": 1,
+   "sha256": "7d86b4cdaba4aab6d6af172fc50969edef239c16273f6a4dc11053f1a1e68a0c",
+   "bytes": 1424,
+   "buildings": 3,
    "parcels": 7
   },
   {
@@ -6175,9 +6175,9 @@
     -2
    ],
    "file": "tiles/8_-2.json.gz",
-   "sha256": "e91c54b6505bd0090297d9b4f65ca7c4fb892b271e2a9ca9233a48b19ad3bc45",
-   "bytes": 10463,
-   "buildings": 39,
+   "sha256": "769fdc49c2498929fa17c7a4e97baa74ff8a7f006faec089ec222872eed52ab1",
+   "bytes": 10482,
+   "buildings": 40,
    "parcels": 37
   },
   {
@@ -6373,9 +6373,9 @@
     -7
    ],
    "file": "tiles/9_-7.json.gz",
-   "sha256": "07382792941c63218be8757fc208f15ff38fe7e2260e521fd2d8ce31649223f0",
-   "bytes": 3679,
-   "buildings": 16,
+   "sha256": "eed24a08e792985d8acd38c8f5eb160355b8d5d0194e82310eeb3ceeb7ce75b8",
+   "bytes": 3738,
+   "buildings": 18,
    "parcels": 17
   },
   {
@@ -6428,9 +6428,9 @@
     -2
    ],
    "file": "tiles/9_-2.json.gz",
-   "sha256": "e3f66779f0ecce92b198890ce4c559659095257a904b3b7db9e70f9dd644d495",
-   "bytes": 7712,
-   "buildings": 30,
+   "sha256": "3113333e0f2d3d48d91b21c8f9a4b67c5d450c2c5a633843d0a9ae4d11f36c02",
+   "bytes": 7872,
+   "buildings": 33,
    "parcels": 27
   },
   {
@@ -6450,9 +6450,9 @@
     0
    ],
    "file": "tiles/9_0.json.gz",
-   "sha256": "16aa63c725fb8ace41ed3268e6523913326a14bd4d1de86747e02576707ce75d",
-   "bytes": 8500,
-   "buildings": 45,
+   "sha256": "81652a45085f7edbcdef4508c0598875dcc41d2adc7d1f19a049f9dd890f5ba4",
+   "bytes": 8559,
+   "buildings": 47,
    "parcels": 48
   },
   {
@@ -6560,9 +6560,9 @@
     -13
    ],
    "file": "tiles/10_-13.json.gz",
-   "sha256": "2ed131da46fdf1c39f140588e89413f37819f4d5263264fecad16cefd166482c",
-   "bytes": 4687,
-   "buildings": 15,
+   "sha256": "ad5b82e17837538a6d761b9518f4cd5a2655d67b3dc98ae8e1da53fd473d59fd",
+   "bytes": 4725,
+   "buildings": 16,
    "parcels": 26
   },
   {
@@ -6604,9 +6604,9 @@
     -6
    ],
    "file": "tiles/10_-6.json.gz",
-   "sha256": "eff7ff516b4d89077ba4a63759628c3ea4912047b660bc06d9bac43a5391ccff",
-   "bytes": 2128,
-   "buildings": 7,
+   "sha256": "bd3f4bec7778a2e53c75c0030a779945143dedd83397c2679c63c1d3af28a031",
+   "bytes": 2222,
+   "buildings": 8,
    "parcels": 8
   },
   {
@@ -6648,9 +6648,9 @@
     -2
    ],
    "file": "tiles/10_-2.json.gz",
-   "sha256": "0f72e6fe4380f50ddd7da54c3fe14c48551a42c8a6518d4ba8e3478c868df6c5",
-   "bytes": 4944,
-   "buildings": 32,
+   "sha256": "c59ad7e9a5bb699c47b9da997e26c7a058fc9a8e9beed7d5564e333a9475697a",
+   "bytes": 5363,
+   "buildings": 40,
    "parcels": 31
   },
   {
@@ -6670,9 +6670,9 @@
     0
    ],
    "file": "tiles/10_0.json.gz",
-   "sha256": "d7ea696fbe4a276a6cf780ba8e07b7be19d4b38ccc8a5a382e7c0b18f92fdc4f",
-   "bytes": 4425,
-   "buildings": 20,
+   "sha256": "4e76dd81737037d9b69079896d84a1d0639538575341479f8b53b57915f4cfe1",
+   "bytes": 4534,
+   "buildings": 22,
    "parcels": 31
   },
   {
@@ -6835,9 +6835,9 @@
     1
    ],
    "file": "tiles/11_1.json.gz",
-   "sha256": "7dbe71478f3fc8802f532b1bd26ee2a2a8119c0dfdf0c5c7fd7fa498ada2db2d",
-   "bytes": 791,
-   "buildings": 3,
+   "sha256": "24b0ca6136e01cab81bef237d5c3dbcd00788abb489402b7fae17625ac3f0f04",
+   "bytes": 820,
+   "buildings": 4,
    "parcels": 9
   },
   {
@@ -6890,9 +6890,9 @@
     -2
    ],
    "file": "tiles/12_-2.json.gz",
-   "sha256": "413c98c56961272bea59bdbcdd1562c1c7ca00bbd9c6db88b0b7a0c1afbb80f9",
-   "bytes": 11158,
-   "buildings": 55,
+   "sha256": "15ac36c35f6333a7e727c1c3578b4fd8b427c5e7a53311748dc758f056a7c460",
+   "bytes": 11190,
+   "buildings": 56,
    "parcels": 54
   },
   {
@@ -6930,7 +6930,8 @@
   }
  ],
  "notes": [
-  "A structure is drawn as a box from the lowest ground under its outline to the ground at its centroid plus its height. A structure with no height is drawn as a 1.5 ft slab and labelled not mapped.",
+  "A structure is drawn as a box from the lowest ground under its outline to the elevation of its roof: the ground it was measured from plus its height. A structure with no height is drawn as a 1.5 ft slab and labelled not mapped.",
+  "Attached buildings under one MassGIS outline are cut apart at the lot lines, and a large building where its roof steps by a storey or more. The parts are numbered source_row + 100000, + 200000 and so on (newton_walk/attached.py).",
   "Parcel lines are for planning, not legal or surveyed boundaries.",
   "Transit paths are GTFS service shapes, approximate.",
   "This is an independent open-records project, not produced or endorsed by the City of Newton or MassGIS."

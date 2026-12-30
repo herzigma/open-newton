@@ -24,6 +24,17 @@ CITY_DIR = ROOT / "sources/newton/city-gis"
 LIVE_DIR = ROOT / "sources/newton/city-live"
 LIVE_SERVER = "https://gisweb.newtonma.gov/server/rest/services/"
 
+# ---------- MassDOT Road Inventory ----------
+# The width of the sidewalk on each side of every public road. Newton is town 207.
+STATE_SERVER = "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/RoadInventory/MapServer/0"
+STATE_WHERE = "City=207"
+STATE_FIELDS = "St_Name,Facility,Lt_Sidewlk,Rt_Sidewlk"
+STATE_ROADS = ROOT / "sources/newton/streets/massdot-roads.json"
+# Sidewalk shapes MassDOT traced from aerial photos by machine, in the box around Newton (EPSG 2249).
+TRACED_SERVER = "https://gis.massdot.state.ma.us/arcgis/rest/services/Multimodal/Sidewalk_Polygons_Full_State_Coverage/FeatureServer/0"
+TRACED_BOX = "721500,2932500,750500,2960000"
+TRACED = ROOT / "sources/newton/streets/massdot-sidewalks.json"
+
 
 @dataclass(frozen=True)
 class CityLayer:

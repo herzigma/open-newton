@@ -23,15 +23,15 @@ export function hash(n) {
 /** The fronts file as a lookup: get(source_row) -> assessor fields of the structure's parcel, or null. */
 export function frontsTable(json) {
   const byRow = new Map();
-  for (const [row, parcel, main, share] of json.structures) byRow.set(row, [parcel, main, share]);
+  for (const [row, parcel, main, share, stepped] of json.structures) byRow.set(row, [parcel, main, share, stepped]);
   return {
     snapshot: json.snapshot,
     get(row) {
       const s = byRow.get(row);
       if (!s) return null;
-      const [loc, use, style, stories, year, units, front, useDesc, address] = json.parcels[s[0]];
+      const [loc, use, style, stories, year, units, front, useDesc, address, floors] = json.parcels[s[0]];
       return {loc, use, address: address || "", style: json.styles[style], stories, year, units, front: json.fronts[front],
-        useDesc: json.uses[useDesc], main: !!s[1], share: s[2]};
+        useDesc: json.uses[useDesc], main: !!s[1], share: s[2], floors: s[3] ? 0 : floors || 0, stepped: !!s[3]};
     },
   };
 }
@@ -46,7 +46,7 @@ export function shapeTable(roofs, walls) {
     out.set(row, {pitched: !!pitched, rise: rise / 10, tower: tower ? {x: tower[0] / 10, y: tower[1] / 10, w: tower[2] / 10, top: tower[3] / 10} : null,
       edge: edge.map(r => Array.from({length: r.length / 2}, (_, k) => [r[2 * k] / 10, r[2 * k + 1] / 10]))});
   for (const [row, material, form, osm] of walls.rows) out.set(row, {...out.get(row), material, form, osm});
-  for (const [row, material, cite] of roofs.landmarks || []) out.set(row, {...out.get(row), material, cite});
+  for (const [row, material, cite, cls, stories] of roofs.landmarks || []) out.set(row, {...out.get(row), material, cite, cls, stories: +stories || 0});
   return out;
 }
 
@@ -153,7 +153,7 @@ const HOUSE_WALLS = [[/Tudor/, 87, 11, 0], [/Colonial/, 18, 5, 1], [/Cape/, 20, 
  * door colours, window shape and roof tint. All illustration; the assessor style and year only steer it.
  */
 export function lookOf(row, cls, info, measured = null) {
-  const seed = hash(row);
+  const seed = hash(info?.stepped ? row % STEP : row); // the levels of one building look alike
   const year = info?.year || 0;
   const style = periodStyle(info?.style);
   let finish;
@@ -164,11 +164,11 @@ export function lookOf(row, cls, info, measured = null) {
   } else if (cls === "threedecker" || cls === "outbuilding" || cls === "other")
     finish = cls === "outbuilding" ? (r < 70 ? "boards" : "stucco") :
       r < 66 ? "boards" : r < 84 ? "shingle" : year && year < 1950 && r < 93 ? "brick" : "stucco";
-  else if (cls === "apartment") finish = r < 55 ? "brick" : r < 80 ? "tan" : "stucco";
-  // Every Newton shop whose wall OpenStreetMap's mappers recorded is brick (8 of 8, December 2026).
-  else if (cls === "shop") finish = r < 85 ? "brick" : r < 95 ? "tan" : "stucco";
-  else if (cls === "civic") finish = r < 78 ? "brick" : r < 92 ? "tan" : "stucco";
-  else if (cls === "office" || cls === "civic") finish = r < 45 ? "brick" : r < 70 ? "tan" : "stucco";
+  // OpenStreetMap's mappers recorded brick on every Newton shop (13) and school, hall or church (8) they gave a wall,
+  // on 8 of 10 apartment blocks and 3 of 4 offices (December 2026). Stone is drawn only where a source says stone.
+  else if (cls === "shop" || cls === "civic") finish = "brick";
+  else if (cls === "apartment") finish = r < 80 ? "brick" : "stucco";
+  else if (cls === "office") finish = r < 75 || !(year >= 1950) ? "brick" : "stucco";
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
   // OpenStreetMap's wall material, where a mapper recorded one, comes before any guess.
   const known = {wood: r < 80 ? "boards" : "shingle", brick: "brick", stone: "tan", plaster: "stucco", stucco: "stucco", concrete: "stucco",
@@ -232,16 +232,18 @@ export function roofOf(cls, info, box, seed, shape = null) {
  *   ground (x, y) -> z
  *   index  the street index (streetIndex), when known: a masonry block's ground storey is set to the
  *          street it fronts
+ *   joined (x, y) -> true inside the building next door under the same MassGIS outline (joinedTo): a wall on it
+ *          is a party wall, with no shopfront or door, and windows only over that building's roof (joined.top)
  * Returns {row, cls, look, roof, base, floor, eave, top, levels, storey, rings, walls, drawnFrom, ...}.
  * walls: [{x0, y0, x1, y1, len, nx, ny, z0, z1, body}] where z0/z1 are the tops at each end (a gable end
  * rises to its peak), and body is true for a wall that carries storeys of windows.
  */
-export function plan(b, box, info, ground, index = null, shape = null) {
+export function plan(b, box, info, ground, index = null, shape = null, joined = null) {
   const shapes = outlines(b);
   if (!shapes.length) return null;
   const main = shapes[0];
   const area = shapes.reduce((a, s) => a + s.area, 0);
-  const cls = classOf(info, area);
+  const cls = shape?.cls || classOf(info, area);
   let top = box.top, drawnFrom = 0, shed = false;
   if (box.height === null) {
     // Height not recorded: only the largest structure on its parcel, with assessor storeys, is raised.
@@ -268,10 +270,16 @@ export function plan(b, box, info, ground, index = null, shape = null) {
   // Where the street index is known, "its street" is the street its front wall faces: on a lot that falls
   // away behind the street a floor set from the
   // lowest corner buried the shop doors and display windows under the sidewalk.
-  const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground);
+  const street = look.kind === "wood" ? null : frontGround(main.pts, index, ground, Math.min, joined);
   const sill = look.kind === "wood" ? hiGround
     : street !== null ? Math.min(hiGround, Math.max(loGround, street)) : Math.min(hiGround, loGround + 2.5);
-  const floor = Math.max(box.base + 0.3, sill + low);
+  let floor = Math.max(box.base + 0.3, sill + low);
+  // Shopfronts stand on their own stretch of sidewalk (frontSegments), so the storeys over a shop row start
+  // from the high end of its street wall, leaving the shop there a full ground storey.
+  if (COMMERCIAL.has(cls) && street !== null) {
+    const high = frontGround(main.pts, index, ground, Math.max, joined);
+    floor = Math.max(floor, Math.min(high, hiGround) + low - 2);
+  }
   let roof = roofOf(cls, info, obb, look.seed, shape);
   if (shed) {
     const eave = floor + 8.5;
@@ -296,8 +304,23 @@ export function plan(b, box, info, ground, index = null, shape = null) {
   // Storeys: the assessor count when it fits the wall, else the height over 10.5 ft.
   const wallH = eave - floor - (roof.form === "flat" ? 1.6 : 0.4);
   let levels = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0;
-  // A bank, church, school or shop can have one very tall storey, so the count is doubted there only past 30 ft.
-  const tallest = cls === "house" || cls === "threedecker" || cls === "outbuilding" ? 14.5 : 30;
+  // A shop's or office's storeys field is often a bare 1. Its floor area says how many floors there really are, as
+  // far as the wall has room for them; with no such help a wall over 21 ft is two storeys, or more. Under a roof
+  // that rises 9 ft or more, the top floor of three is in the roof, behind dormers.
+  const space = COMMERCIAL.has(cls) && info?.main ? info.floors : 0, attic = rise >= 9 && space >= 2.5;
+  if (COMMERCIAL.has(cls) && levels <= 1) {
+    const room = Math.max(1, Math.floor((wallH - 11) / 9) + 1), area1 = attic ? space - 0.8 : space;
+    levels = area1 > 0 && area1 < 1.35 && wallH < 34 ? 1 : area1 >= 1.35 && wallH > 19 ? Math.min(room, Math.max(2, Math.round(area1)))
+      : wallH > 21 ? Math.min(room, Math.round((wallH - 14) / 12) + 1) : 1;
+  }
+  // Recorded as two storeys or more, but with one storey's floor area in a low wall: one tall shop storey.
+  if (COMMERCIAL.has(cls) && levels > 1 && space > 0 && space < 1.35 && wallH < 19) levels = 1;
+  // A published count of storeys, for the part of the building tall enough to hold them.
+  if (shape?.stories && wallH / shape.stories >= 8) levels = shape.stories;
+  // A hall or school recorded with storeys of 22 ft or more has more of them than the record says (not a church).
+  if (cls === "civic" && levels > 1 && wallH / levels > 22 && !/Religious/.test(info?.style || "")) levels = Math.round(wallH / 15);
+  // A bank, church, school or shop can have one very tall storey, so the count is doubted there only past 34 ft.
+  const tallest = cls === "house" || cls === "threedecker" || cls === "outbuilding" ? 14.5 : 34;
   if (!levels || wallH / levels < 7.6 || wallH / levels > tallest) {
     levels = Math.max(1, Math.round(wallH / (cls === "industrial" ? 14 : STOREY_FT)));
     if (wallH / levels > 14.5) levels = Math.ceil(wallH / 13);
@@ -343,13 +366,50 @@ export function plan(b, box, info, ground, index = null, shape = null) {
       walls.push({x0, y0, x1, y1, len, nx: (y1 - y0) / len, ny: -(x1 - x0) / len, z0: tops[i], z1: tops[j],
         body: !shed && len >= 5.5 && wallH >= 6.5, g: Math.min(ground(x0, y0), ground(x1, y1)), ring: rings.length - 1});
     }
+    if (joined) for (const w of walls) if (w.ring === rings.length - 1 && onParty(w, joined)) {
+      // A wall on the building next door is blank up to that building's roof. Whole storeys above it have windows.
+      const p0 = {ground: groundH, storey}, over = joined.top ? joined.top(w) : Infinity;
+      let from = 1;
+      while (from < levels && floor + levelZ(p0, from) < over - 1) from++;
+      w.party = true;
+      w.body = w.body && from < levels;
+      w.from = from;
+    }
     if (!shed) facets(walls.filter(w => w.ring === rings.length - 1), wallH);
   }
-  return {row: b[0], cls, look, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
-    ground: groundH, wallH, rings, walls, drawnFrom, shed, area, info, shape,
+  return {row: b[0], cls, look, at: ground, roof: {...roof, rise, box: obb}, base: box.base, floor, eave, top, levels, storey,
+    ground: groundH, wallH, attic, rings, walls, drawnFrom, shed, area, info, shape,
     tower: shape?.tower && box.height !== null ? {...shape.tower, z: box.base + shape.tower.top, spire: /Religious/.test(info?.style || "")} : null,
     trade: COMMERCIAL.has(cls) || cls === "industrial" ? tradeOf(info?.style) : null};
 }
+
+/** The parts of one MassGIS outline (attached buildings, or the levels of one building) are numbered source_row + STEP, + 2 STEP (newton_walk/attached.py). */
+export const STEP = 100000;
+
+/**
+ * For a part of an outline: (x, y) -> true inside one of its other parts. Null for a whole outline. With `topOf`
+ * (b -> the elevation of its roof), joined.top(wall) is the highest roof that stands against that wall.
+ */
+export function joinedTo(b, all, topOf = null) {
+  if (b[0] < STEP) return null;
+  const rings = all.filter(o => o !== b && o[0] > STEP && o[0] % STEP === b[0] % STEP)
+    .flatMap(o => outlines(o).map(s => ({pts: s.pts, top: topOf ? topOf(o) : 0})));
+  const inside = ({pts: r}, x, y) => {
+    let odd = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+      if ((r[i][1] > y) !== (r[j][1] > y) && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) odd = !odd;
+    return odd;
+  };
+  const joined = (x, y) => rings.some(r => inside(r, x, y));
+  if (topOf) joined.top = w => {
+    let top = -Infinity;
+    for (const t of [0.1, 0.3, 0.5, 0.7, 0.9])
+      for (const r of rings) if (r.top > top && inside(r, w.x0 + (w.x1 - w.x0) * t + w.nx * 2, w.y0 + (w.y1 - w.y0) * t + w.ny * 2)) top = r.top;
+    return top;
+  };
+  return joined;
+}
+const onParty = (w, joined) => joined((w.x0 + w.x1) / 2 + w.nx * 2, (w.y0 + w.y1) / 2 + w.ny * 2);
 
 /** Classes whose street walls carry shopfronts on a tall ground storey. */
 export const COMMERCIAL = new Set(["shop", "office"]);
@@ -399,7 +459,7 @@ export function streetWalls(p, index) {
   if (!index) return [];
   const out = [];
   p.walls.forEach((w, k) => {
-    if (!w.body || w.facet || w.len < 9) return;
+    if (!w.body || w.party || w.facet || w.len < 9) return;
     if (k === p.front) return void out.push(k);
     const f = facing(index, w);
     if (f && f.d < 60) {
@@ -461,10 +521,10 @@ export function facing(index, w, max = 75) {
 
 /**
  * The ground at the foot of the wall of an outline `pts` that a front door would go on (frontWall's
- * choice, made on the bare outline before a plan exists): the lower of its two ends. Null when no wall
- * looks at a street within 70 ft, or without a street index.
+ * choice, made on the bare outline before a plan exists): the lower of its two ends, or the higher with
+ * `pick` Math.max. Null when no wall looks at a street within 70 ft, or without a street index.
  */
-export function frontGround(pts, index, ground) {
+export function frontGround(pts, index, ground, pick = Math.min, joined = null) {
   if (!index || !pts || pts.length < 3) return null;
   let best = null, score = -Infinity;
   for (let i = 0; i < pts.length; i++) {
@@ -472,10 +532,11 @@ export function frontGround(pts, index, ground) {
     const len = Math.hypot(x1 - x0, y1 - y0);
     if (len < 7.5) continue;
     const w = {x0, y0, x1, y1, len, nx: (y1 - y0) / len, ny: -(x1 - x0) / len};
+    if (joined && onParty(w, joined)) continue;
     const f = facing(index, w);
     if (!f || f.d > 70) continue;
     const sc = Math.min(len, 40) * 0.6 - f.d * 0.5 + (f.name ? 6 : 0) + f.major * 4 + f.square * 8;
-    if (sc > score) [score, best] = [sc, Math.min(ground(x0, y0), ground(x1, y1))];
+    if (sc > score) [score, best] = [sc, pick(ground(x0, y0), ground(x1, y1))];
   }
   return best;
 }
@@ -485,7 +546,7 @@ export function frontWall(p, index) {
   if (!index) return -1;
   let best = -1, score = -Infinity;
   p.walls.forEach((w, k) => {
-    if (!w.body || w.len < 7.5) return;
+    if (!w.body || w.party || w.len < 7.5) return;
     const f = facing(index, w);
     if (!f || f.d > 70) return;
     const s = Math.min(w.len, 40) * 0.6 - f.d * 0.5 + (f.name ? 6 : 0) + f.major * 4 + f.square * 8;
@@ -516,12 +577,16 @@ export function bays(w) {
 
 const SEG_ACCENT = ["#23392f", "#5b1f22", "#1f2f45", "#2c2b29", "#4a3a26", "#33473d", "#6b4a1f", "#3b2a3a", "#1d4746"];
 const SEG_TRIM = ["#e9e1cf", "#d8cfbf", "#c9c0b0", "#efe9dc"];
+export const DOOR_BAY = 4.8, WALK_FT = 0.4; // ft: an entry bay's width; the drawn sidewalk above the ground
 
 /**
  * A long street wall of a shop or office record drawn as a row of storefronts, 25 to 40 ft each: its own
  * shop colour, trim, cornice profile and parapet step, with a pier between. Newton's outlines are one
  * building each, so the wall itself keeps one finish and colour from end to end. Returns
- * [{u0, u1, finish, wall, accent, trim, cornice, parapet, awning, seed}]; illustration throughout.
+ * [{u0, u1, finish, wall, accent, trim, cornice, parapet, awning, seed, base, entry, left}]; illustration
+ * throughout. `base` is the level the shop stands on: the sidewalk at its door. The door is in an entry bay
+ * (`entry`) at the `left` or right end where there is room, on a slope at the uphill end, so that the door
+ * meets the sidewalk and the stone under the windows takes up the fall.
  */
 export function frontSegments(p, w, wi) {
   const L = p.look;
@@ -536,6 +601,11 @@ export function frontSegments(p, w, wi) {
   for (let i = 0; i < m; i++) {
     const h = hash(seed0 * 17 + i * 101);
     const finish = L.finish, flat = p.roof.form === "flat";
+    const walk = u => p.at(w.x0 + (w.x1 - w.x0) * u / w.len + w.nx * 3, w.y0 + (w.y1 - w.y0) * u / w.len + w.ny * 3) + WALK_FT;
+    const entry = cuts[i + 1] - cuts[i] - 1.4 - DOOR_BAY >= 7.4, in0 = 0.7 + DOOR_BAY / 2;
+    const z0 = walk(cuts[i] + in0), z1 = walk(cuts[i + 1] - in0);
+    const left = Math.abs(z0 - z1) > 0.3 ? z0 > z1 : (h >>> 13) % 2 === 0;
+    const door = entry ? (left ? z0 : z1) : walk((cuts[i] + cuts[i + 1]) / 2);
     out.push({
       u0: cuts[i], u1: cuts[i + 1], finish, seed: h,
       wall: L.wall,
@@ -547,6 +617,7 @@ export function frontSegments(p, w, wi) {
       crown: flat && cuts[i + 1] - cuts[i] >= 18 ? [0, 1, 2, 0, 1][(h >>> 26) % 5] : 0,
       awning: (h >>> 21) % 5 < 2,
       shape: L.shape,
+      entry, left, base: Math.max(p.base, Math.min(door, p.floor + p.ground - 8)),
     });
   }
   return out;

@@ -3,12 +3,13 @@
     python -m newton_walk.fronts           # write data/newton/walk/fronts/fronts.json.gz
     python -m newton_walk.fronts --check   # rebuild in memory and compare byte for byte
 
-Standard library only. Reads four committed tables:
+Standard library only. Reads five committed tables:
   data/newton/footprints.csv               MassGIS structures, one row each (source_row)
   data/newton/building-parcel-overlaps.csv the parcel each structure overlaps most (rank 1)
   data/newton/parcels.csv                  MassGIS Level 3 parcels with the assessor style, storeys,
                                             year built, units and use code joined per parcel
   data/newton/assessor.csv                 the same fields per unit, for parcels with several records
+  data/newton/lidar-parts.csv              the outlines drawn in parts, and the lot of each part
 
 For each structure the file gives its primary parcel (the rank 1 overlap), whether it is the largest
 structure on that parcel, and the share of its footprint inside it. For each parcel that holds a
@@ -16,6 +17,8 @@ structure it gives the LOC_ID, use code, assessor style, storeys, year built, un
 class the Walk draws it with. Nothing here is a record of a facade: the Walk draws wall finishes,
 windows, doors, shopfronts and roof forms as illustration, chosen from these fields (FRONTS below).
 A parcel describes a lot, not a wing, so only the largest structure on a lot takes its storeys.
+An outline over several lots is several attached buildings, each with its own lot (newton_walk/attached.py).
+`floors` is not a record: it is the lot's finished floor area over the ground its buildings cover.
 No owner, sale or personal field is read or written.
 """
 import argparse
@@ -29,9 +32,12 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from newton_walk import attached  # noqa: E402
+
 OUT = ROOT / "data/newton/walk/fronts/fronts.json.gz"
 SOURCES = ("data/newton/footprints.csv", "data/newton/building-parcel-overlaps.csv", "data/newton/parcels.csv",
-           "data/newton/assessor.csv")
+           "data/newton/assessor.csv", "data/newton/lidar-parts.csv")
 SCHEMA = 1
 
 # How the Walk draws a parcel's main structure. Illustration chosen from the assessor use code and style.
@@ -143,6 +149,22 @@ def assemble():
         if p not in largest or a > largest[p][0]:
             largest[p] = (a, r["source_row"])
 
+    # Floors by area: finished floor area over the ground the lot's buildings cover. The storeys field of a shop or
+    # office is often a bare 1 (93-105 Union Street: 1 storey, 3.2 floors of space), so the Walk checks it with this.
+    covered = defaultdict(float)
+    for r in read_csv(SOURCES[1]):
+        covered[r["parcel_source_row"]] += float(r["intersection_sqft"])
+
+    def floors(lot, p):
+        space = sum(num(u["res_area"]) for u in units[p["loc_id"]]) if units[p["loc_id"]] else num(p["res_area"])
+        return round(space / covered[lot], 1) if covered[lot] > 100 else 0
+
+    # An attached building is the largest structure on its own lot, whichever lot its outline overlaps most.
+    cut = attached.parts()
+    whole = {str(lot): str(row) for row, held in attached.lots().items() for lot in held}
+    for r in read_csv(SOURCES[1]):
+        if whole.get(r["parcel_source_row"]) == r["source_row"]:
+            largest[r["parcel_source_row"]] = (float(r["intersection_sqft"]), r["source_row"])
     styles, uses, index = [], [], {}
     parcel_rows, structures = [], []
 
@@ -151,10 +173,14 @@ def assemble():
             table.append(value)
         return table.index(value)
 
+    joined = []
     for r in sorted(overlaps, key=lambda r: int(r["source_row"])):
+        if parcels[r["parcel_source_row"]]["loc_id"] != r["loc_id"]:
+            raise SystemExit(f"FAIL overlap row {r['source_row']} names {r['loc_id']}, parcels.csv has another lot")
+        held = cut.get(int(r["source_row"]))
+        joined += [r] if not held else [dict(p, footprint_share_pct=100, whole=r["source_row"]) for p in held]
+    for r in joined:
         p = parcels[r["parcel_source_row"]]
-        if p["loc_id"] != r["loc_id"]:
-            raise SystemExit(f"FAIL overlap row {r['source_row']} names {r['loc_id']}, parcels.csv has {p['loc_id']}")
         if r["parcel_source_row"] not in index:
             index[r["parcel_source_row"]] = len(parcel_rows)
             year = num(p["year_built"], int)
@@ -162,10 +188,10 @@ def assemble():
                                 year if 1600 < year < 2100 else 0, num(p["units"], int),
                                 FRONTS.index(front_class(p["use_code"], p["style"], num(p["units"], int), num(p["stories"]),
                                                          largest[r["parcel_source_row"]][0])), idx(uses, p["use_desc"]),
-                                " ".join(p["site_addr"].split())])
-        main = largest[r["parcel_source_row"]][1] == r["source_row"]
+                                " ".join(p["site_addr"].split()), floors(r["parcel_source_row"], p)])
+        main = largest[r["parcel_source_row"]][1] == r.get("whole", r["source_row"])
         structures.append([int(r["source_row"]), index[r["parcel_source_row"]], int(main),
-                           round(float(r["footprint_share_pct"]))])
+                           round(float(r["footprint_share_pct"])), int(r.get("stepped", 0))])
 
     def ref(rel):
         data = (ROOT / rel).read_bytes()
@@ -178,9 +204,9 @@ def assemble():
               "record of a facade. Only the largest structure on a parcel (main = 1) takes the parcel's storeys.",
         sources=[ref(s) for s in SOURCES],
         fronts=list(FRONTS), styles=styles, uses=uses,
-        parcel_fields=["loc_id", "use_code", "style", "stories", "year_built", "units", "front", "use", "site_addr"],
+        parcel_fields=["loc_id", "use_code", "style", "stories", "year_built", "units", "front", "use", "site_addr", "floors"],
         parcels=parcel_rows,
-        structure_fields=["source_row", "parcel", "main", "footprint_share_pct"],
+        structure_fields=["source_row", "parcel", "main", "footprint_share_pct", "stepped: one level of a building of several"],
         structures=structures,
     )
     raw = json.dumps(doc, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()

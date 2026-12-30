@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UNITS = "ft above ground"
-BASIS = "USGS 3DEP LiDAR, roof above the ground beside the building, steeples and cupolas left out"
+BASIS = "USGS 3DEP LiDAR, roof above the ground beside the building, steeples, cupolas and rooftop equipment left out"
 
 
 def join(city, town, footprints, fgeoms):

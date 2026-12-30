@@ -2,7 +2,7 @@
 
     python build.py            # from downloaded sources
     python build.py --fetch    # download the sources first (about 2 GB, mostly LiDAR)
-    python build.py --lidar    # also measure heights, roofs and trees again (about six minutes)
+    python build.py --lidar    # also measure heights, roofs and trees again (about twelve minutes)
 
 MassGIS archives download themselves when missing, and every source is checked against its pinned digest.
 """

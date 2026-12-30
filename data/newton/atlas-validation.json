@@ -5,10 +5,10 @@
     "parcels": 24136,
     "structures": 29043
   },
-  "data_bytes": 17943487,
+  "data_bytes": 17943485,
   "extra_addresses": 7910,
   "page": "newton/atlas.html",
-  "page_bytes": 9000923,
-  "page_sha256": "5812f463fbcafd12d286c8734a731b78b180ee6d6ad40c0d07e79c78736fe103",
+  "page_bytes": 9000627,
+  "page_sha256": "18e34480e806d019671b32c832c993ae50de03d99d642bddaf601341430a5317",
   "snapshot": "newton-2026-12-28"
 }

@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
-import {frontsTable, plan, shapeTable} from "../newton/walk/src/fronts.mjs";
+import {COMMERCIAL, frontSegments, frontsTable, frontWall, joinedTo, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
 import {heightTable, terrain} from "../newton/walk/src/geo.mjs";
+import {settle} from "../newton/walk/src/green-plan.mjs";
 import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
 import {shellMeshes} from "../newton/walk/src/shell.mjs";
 import {driveGraph, lotPlan, parkingLines, recordedPoles, stallPlan} from "../newton/walk/src/life-streets.mjs";
@@ -160,6 +161,63 @@ test("a shopfront under a pitched roof stops at the eave", async t => {
     }
   }
   assert.ok(seen > 0, "no pitched shop in the tile");
+});
+
+test("shop doors meet the sidewalk, and shops have the floors their height and floor area say", () => {
+  const fronts = frontsTable(load("walk/fronts/fronts.json.gz")), heights = heightTable(load("walk/heights.json.gz"));
+  const shapes = shapeTable(load("walk/fronts/roofs.json.gz"), load("walk/fronts/walls.json.gz"));
+  const index = streetIndex(streets.filter(f => f.tags.highway !== "service").flatMap(f => f.g.map(l => [f.tags.name || "", l, 0])));
+  const floors = {}, off = [];
+  for (const [i, j] of [[3, -3], [4, -3], [-5, 4], [0, 4], [0, -6], [-7, -4], [5, 7], [1, 8], [-11, 3], [6, 7]]) {
+    const all = load(`walk/tiles/${i}_${j}.json.gz`).b;
+    for (const b of all) {
+      const joined = joinedTo(b, all), p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, index, shapes.get(b[0]), joined);
+      if (!p || !COMMERCIAL.has(p.cls)) continue;
+      floors[p.info?.address] = Math.max(p.levels, floors[p.info?.address] || 0);
+      p.front = frontWall(p, index);
+      for (const k of streetWalls(p, index)) {
+        const w = p.walls[k];
+        assert.ok(!joined?.((w.x0 + w.x1) / 2 + w.nx * 2, (w.y0 + w.y1) / 2 + w.ny * 2), `row ${p.row} has a shopfront on a party wall`);
+        for (const s of frontSegments(p, w, k)) {
+          const u = s.entry ? (s.left ? s.u0 + 3.1 : s.u1 - 3.1) : (s.u0 + s.u1) / 2, t = u / w.len;
+          off.push(Math.abs(s.base - 0.4 - ground(w.x0 + (w.x1 - w.x0) * t + w.nx * 3, w.y0 + (w.y1 - w.y0) * t + w.ny * 3)));
+        }
+      }
+    }
+  }
+  assert.ok(off.length > 100 && off.filter(d => d > 0.5).length < off.length * 0.03, `${off.filter(d => d > 0.5).length} of ${off.length} doors off the sidewalk`);
+  assert.equal(floors["65-73 UNION ST"], 2);
+  assert.equal(floors["49-63 UNION ST"], 1);
+  assert.equal(floors["2-12 WINDSOR RD"], 2); // its tall chimneys once made it three
+  assert.equal(floors["261-275 CENTRE ST"], 1); // recorded as two
+  assert.equal(floors["978 WATERTOWN ST"], 3); // the Railroad Hotel, from its National Register form
+  assert.ok(floors["93-105 UNION ST"] >= 2, `${floors["93-105 UNION ST"]} floors at 93-105 Union Street`);
+});
+
+test("streets have the sidewalks the records give them, by the curb or a strip of grass behind it", () => {
+  const doc = load("walk/ground/sidewalks.json.gz");
+  // Aberdeen Street, where OpenStreetMap maps none: both sides, within a few feet of the curb and never on the road.
+  const sides = doc.state.filter(([id]) => id.startsWith("way/9124160:"));
+  assert.deepEqual(sides.map(s => s[0]).sort(), ["way/9124160:left", "way/9124160:right"]);
+  for (const [id, width, polys] of doc.state) {
+    assert.ok(width >= 3 && width <= 10, `${id} is ${width} ft wide`);
+    for (const p of polys) assert.equal(p.length, 1, `${id} has a hole, which would pave its whole block`);
+  }
+  const [line] = load("walk/ground/centrelines.json.gz").ways["way/9124160"], half = widths["way/9124160"][0] / 2;
+  for (const [id, width, polys] of sides) for (const [r] of polys) for (let k = 0; k < r.length; k += 2) {
+    const d = away(r[k] / 10, r[k + 1] / 10, line) - half;
+    assert.ok(d > -4 && d < 3 + width + 4, `${id} lies ${d.toFixed(1)} ft from the curb`);
+  }
+  assert.ok(doc.fronts.length > 500, "no paving in front of the shops");
+});
+
+test("a street tree keeps clear of the road and the walk", () => {
+  const walk = (x, y) => Math.abs(x) < 3, tree = {x: 1, y: 0, lidarOnly: true}, stuck = {x: 0, y: 0, lidarOnly: true}, city = {x: 1, y: 0};
+  settle(tree, walk);
+  assert.ok(!walk(tree.x, tree.y) && Math.hypot(tree.x - 1, tree.y) < 6 && tree.crown[0] === 1);
+  settle(stuck, () => true);
+  settle(city, walk);
+  assert.ok(stuck.x === 0 && city.x === 1, "only a lidar crown with clear ground near it moves");
 });
 
 test("the City's painted spaces hold parked cars, on the street and in the lots", () => {

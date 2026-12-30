@@ -123,9 +123,12 @@ export function parcelsAt(tile, x10, y10) {
   return tile.p.filter(p => p[3].some(poly => inRings(x10, y10, poly)));
 }
 
-/** source_row -> {ft} from data/newton/walk/heights.json.gz. Rows with no height are not in the file. */
+/**
+ * source_row -> {ft, base} from data/newton/walk/heights.json.gz: the roof above the ground it was measured from,
+ * and that ground's elevation. Rows with no height are not in the file.
+ */
 export function heightTable(json) {
-  return new Map(json.rows.map(([row, tenths]) => [row, {ft: tenths / 10}]));
+  return new Map(json.rows.map(([row, tenths, base]) => [row, {ft: tenths / 10, base: base / 10}]));
 }
 
 /** Bucket features into walk tiles by bounding box. Each feature is {g: rings or lines in tenths, ...}. */

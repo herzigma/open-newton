@@ -71,10 +71,25 @@ class Data(unittest.TestCase):
         parcel = d["parcels"][next(s for s in d["structures"] if s[0] == row)[1]]
         self.assertEqual(d["fronts"][parcel[6]], "civic")
         self.assertEqual(parcel[8], "1000 COMMONWEALTH AVE")
-        height = dict(load("walk/heights.json.gz")["rows"])[row] / 10
+        height = next(r[1] for r in load("walk/heights.json.gz")["rows"] if r[0] == row) / 10
         self.assertTrue(45 < height < 70, height)
         tower = next(r for r in load("walk/fronts/roofs.json.gz")["rows"] if r[0] == row)[3]
         self.assertTrue(100 < tower[3] / 10 < 125, tower)
+
+    def test_attached_buildings_have_their_own_heights(self):
+        """65-73 Union Street (two storeys) and 49-63 (one) share an outline with 93-105, and once took its 58 ft."""
+        d, heights = load("walk/fronts/fronts.json.gz"), {r[0]: r[1] / 10 for r in load("walk/heights.json.gz")["rows"]}
+        at = {d["parcels"][lot][8]: heights.get(row) for row, lot, main, *_ in d["structures"] if main}
+        self.assertTrue(14 < at["49-63 UNION ST"] < 20, at["49-63 UNION ST"])
+        self.assertTrue(26 < at["65-73 UNION ST"] < 34, at["65-73 UNION ST"])
+        self.assertGreater(at["93-105 UNION ST"], 45)
+
+    def test_a_flat_roof_is_not_its_air_conditioner(self):
+        """780 Beacon Street, a one-storey bank, has its roof at 15 ft and equipment up to 19."""
+        lots = {r["loc_id"]: r["site_addr"] for r in table("parcels.csv")}
+        row = next(r["source_row"] for r in table("building-parcel-overlaps.csv") if r["rank"] == "1" and lots[r["loc_id"]] == "780 BEACON ST")
+        r = next(r for r in table("lidar-heights.csv") if r["source_row"] == row)
+        self.assertTrue(14 < float(r["height_ft"]) < 16 and float(r["top_ft"]) > 18, r)
 
     def test_openstreetmap_derivatives_carry_the_odbl(self):
         for path in ("walk/ground/sidewalks.json.gz", "walk/ground/centrelines.json.gz", "walk/fronts/walls.json.gz"):

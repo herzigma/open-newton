@@ -104,7 +104,10 @@ export function createData(ctx) {
         bucket(d.cells.flatMap(c => c[2]).map(g => ({g, kind: "area"})), items, "city:pavement");
       }));
       tasks.push(getJSON("data/newton/walk/ground/sidewalks.json.gz").then(d => {
-        raw["osm:sidewalk-areas"] = d.walks.flatMap(([id, surface, polys]) => polys.map(g => ({id, kind: "area", tags: {surface}, g})));
+        const areas = (rows, tags) => rows.flatMap(([id, note, polys]) => polys.map(g => ({id, kind: "area", tags: tags(note), g})));
+        // OpenStreetMap's sidewalks, then the ones the state's road records give a width for.
+        raw["osm:sidewalk-areas"] = [...areas(d.walks, surface => ({surface})), ...areas(d.state, width => ({width}))];
+        raw["shop-fronts"] = d.fronts;
         bucket(raw["osm:sidewalk-areas"], items, "osm:sidewalk-areas");
       }));
     }

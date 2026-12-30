@@ -103,7 +103,8 @@ def svg():
 
 def main():
     walk = load("walk/manifest.json")
-    counts = dict(buildings=walk["counts"]["buildings"], parcels=walk["counts"]["parcels"], heights=walk["heights"]["count"],
+    # MassGIS outlines, not the parts the Walk draws some of them in.
+    counts = dict(buildings=walk["massgis"]["footprints"]["count"], parcels=walk["counts"]["parcels"], heights=walk["heights"]["count"],
                   trees=load("walk/green/canopy.json.gz")["counts"]["crowns"], poles=len(load("city/poles.json.gz")["features"]),
                   stops=len(load("layers/bus-routes.json")["stops"]), routes=len(load("layers/bus-routes.json")["routes"]))
     s = PAGE.read_text(encoding="utf-8")

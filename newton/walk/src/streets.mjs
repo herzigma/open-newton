@@ -31,7 +31,8 @@
 //   pathKinds per footpath: as walkKinds, plus 5 for dirt, gravel and other unpaved surfaces (from the
 //             OpenStreetMap surface tag; untagged paths are drawn as asphalt, illustration).
 //   gravel    City driveways typed UNPAVED (record), drawn as gravel.
-//   plazas    OpenStreetMap parks and pitches tagged with a paved surface, drawn as paving.
+//   plazas    OpenStreetMap parks and pitches tagged with a paved surface, and the ground between the curb and a
+//             shop's lot (newton_walk/walks.py), drawn as paving.
 //   wells     a 4 ft square tree pit at each City tree that stands in a City sidewalk (the pit is
 //             illustration; the tree is a record).
 //   markings  City paint lines (record). Widths are illustration: crosswalk bars 2 ft and their edges 1 ft, stop bars 1 ft,
@@ -966,7 +967,7 @@ export function streetSection(layers, trees = []) {
     parking: [],
     footpaths,
     pathKinds,
-    plazas: areas(["osm:parks"], f => paved(f) && !court(f)),
+    plazas: [...areas(["osm:parks"], f => paved(f) && !court(f)), ...get("shop-fronts")],
     courts: areas(["osm:parks"], court),
     sand: areas(["osm:sand"]),
     lawns: [...areas(["osm:parks"], f => !paved(f) && !court(f)), ...areas(["city:parks-rec", "city:open-space", "city:cemeteries", "city:recreation"])],

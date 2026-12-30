@@ -1,4 +1,5 @@
-"""Download the OpenStreetMap extract and the live City layers, and register what was downloaded.
+"""Download the OpenStreetMap extract, the live City layers and the state's sidewalk records, and register what was
+downloaded.
 
     python -m newton_streets.fetch          # fetch what is missing
     python -m newton_streets.fetch --new    # fetch a new edition of everything
@@ -72,6 +73,31 @@ def live(key, new, old):
     return dict(url=sources.LIVE_SERVER + layer, sha256=digest, retrieved=now(), count=n)
 
 
+def state(new, old, path, server, page_size, **ask):
+    """A layer of the MassDOT map server, in Newton's grid."""
+    base = server + "/query"
+    if new or not path.is_file():
+        feats = []
+        while True:
+            q = dict(ask, outSR=2249, f="json", geometryPrecision=2, orderByFields="OBJECTID", resultOffset=len(feats), resultRecordCount=page_size)
+            page = json.loads(get(base, urllib.parse.urlencode(q).encode()))
+            if "error" in page:
+                raise SystemExit(f"MassDOT: {page['error']}")
+            feats += page["features"]
+            if not page["features"]:
+                break
+        count = json.loads(get(base, urllib.parse.urlencode(dict(ask, returnCountOnly="true", f="json")).encode()))["count"]
+        if count != len(feats):
+            raise SystemExit(f"MassDOT: {len(feats)} features read, the server counts {count}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(dict(features=feats), sort_keys=True), encoding="utf-8")
+    digest = common.sha256_file(path)
+    if old and old["sha256"] == digest:
+        return old
+    n = len(json.loads(path.read_text(encoding="utf-8"))["features"])
+    return dict(url=server, asked={k: v for k, v in ask.items() if k in ("where", "outFields", "geometry")}, sha256=digest, retrieved=now(), count=n)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--new", action="store_true")
@@ -88,7 +114,11 @@ def main():
         raise SystemExit(f"sources/newton/city-gis is at {head}, the profile pins {sources.CITY_COMMIT}")
     reg = dict(osm=osm(new, old.get("osm")),
                city=dict(repo=sources.CITY_REPO, commit=sources.CITY_COMMIT, commit_date=sources.CITY_COMMIT_DATE),
-               live={k: live(k, new, old.get("live", {}).get(k)) for k in sources.LIVE})
+               live={k: live(k, new, old.get("live", {}).get(k)) for k in sources.LIVE},
+               state_roads=state(new, old.get("state_roads"), sources.STATE_ROADS, sources.STATE_SERVER, 1000,
+                                 where=sources.STATE_WHERE, outFields=sources.STATE_FIELDS),
+               state_sidewalks=state(new, old.get("state_sidewalks"), sources.TRACED, sources.TRACED_SERVER, 500, where="1=1",
+                                     outFields="OBJECTID", geometry=sources.TRACED_BOX, geometryType="esriGeometryEnvelope", inSR=2249))
     common.write_json(sources.REGISTER, reg)
     print(json.dumps(reg, indent=1))
 

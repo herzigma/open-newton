@@ -20,7 +20,7 @@
 //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
 import {gzJSON, inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes} from "./meshes.mjs";
-import {shapeTable, classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, COMMERCIAL} from "./fronts.mjs";
+import {shapeTable, classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, joinedTo, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -203,7 +203,7 @@ export function createBuildings(ctx) {
       rest = [];
       for (const b of t.data.b) {
         const box = boxOf(b, data.heights, ground);
-        const p = plan(b, box, fronts.get(b[0]), ground, index, shapes.get(b[0]));
+        const p = plan(b, box, fronts.get(b[0]), ground, index, shapes.get(b[0]), joinedTo(b, t.data.b, o => boxOf(o, data.heights, ground).top));
         if (!p) {
           rest.push(b);
           continue;
@@ -226,7 +226,9 @@ export function createBuildings(ctx) {
             use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
           shape: p.shape,
           illustration: `${p.shape?.pitched === undefined ? `Roof form (${p.roof.form}), wall` : "Roof cover, wall"} finish, paint, windows, doors` +
-            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration."};
+            (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration." +
+            (COMMERCIAL.has(p.cls) && info?.main && p.levels !== Math.floor(info.stories) ? ` Drawn with ${p.levels} ` +
+            `${p.levels === 1 ? "story" : "stories"}, from its height and the lot's recorded floor area.` : "")};
         // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
         if (p.trade && p.shopWalls.length) {
           p.tradeSeg = tradeSegment(p);

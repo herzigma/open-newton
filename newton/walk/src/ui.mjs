@@ -1,3 +1,4 @@
+import {STEP} from "./fronts.mjs";
 // UI: the control surface, after the Cambridge walk (walk.html, viewer/walk.js). Floating cards over a
 // full-bleed scene: a search box that shows the current street and finds streets, places and
 // addresses; a Places menu; the Illustrated and Geometry toggle; a Display menu (City switch, pace,
@@ -580,7 +581,7 @@ export function createUI(ctx) {
       `a pale low marker with a dark outline in Geometry. Its height is unknown.</span></li>`];
     if (st.name === "illustrated")
       rows.push(`<li><b>Street section *</b><span>Near you: asphalt and curbs on the City's mapped street pavement, sidewalks where OpenStreetMap maps ` +
-        `one, drawn 5 ft wide unless it gives a width. Surfaces, paint and curb height are illustration.</span></li>`);
+        `one or the state's road records give one a width. Surfaces, paint, curb height and the exact place of a recorded sidewalk are illustration.</span></li>`);
     for (const [k, v] of seen) rows.push(`<li><b>${SOURCES[k]}</b><span>${v.join("")}</span></li>`);
     rows.push(`<li><b>Map</b><span>The round map shows MassGIS parcels and structures, OpenStreetMap street centerlines and the town line. ` +
       `It is drawn from records only.</span></li>`);
@@ -722,7 +723,7 @@ export function createUI(ctx) {
       <details class="fold"><summary>Record details</summary><dl>
       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
       <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
-      <dt>Snapshot and row</dt><dd>${esc(m.snapshot)}, row ${rec.row}</dd>
+      <dt>Snapshot and row</dt><dd>${esc(m.snapshot)}, row ${rec.row % STEP}${rec.row > STEP ? ", one part of an outline drawn in several, cut at a lot line or where the roof steps" : ""}</dd>
       ${loc ? `<dt>Parcel LOC_ID</dt><dd>${esc(loc)}</dd>` : ""}
       <dt>Outline</dt><dd>${esc(rec.type)}, traced from ${esc(rec.imagery || "imagery not stated")} (${esc(rec.imageryDate || "no year")})</dd>
       ${assessor}${illustrated}</dl>
