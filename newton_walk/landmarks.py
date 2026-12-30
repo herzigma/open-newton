@@ -12,11 +12,12 @@ platform canopies, read from the same returns, and its walls and chimneys, place
 heights above sea level.
 
 landmarks  row: the structure's source_row. at, turn, ground: the frame its parts are given in, turned `turn` radians from east;
-           heights are above `ground`. faces: the roof, as rings of [u, v, height]. runs: the upright walls, [u0, v0, u1, v1, outer,
-           slope of the roof over it x 10, then feet along, foot and top for each reading]. towers: [u, v, width, height of
-           the shaft, top, form]. front: which run faces the street. Of a station also: rims, the runs of the roof's own edge;
-           canopies [u0, v0, u1, v1, height of the ridge, height of the edges, feet to its left, feet to its right]; chimneys
-           [u, v, width, top].
+           heights are above `ground`. faces: the roof, as rings of [u, v, height]. runs: the upright walls, [u0, v0, u1, v1, kind,
+           slope of the roof over it x 10, then feet along, foot and top for each reading]; kind 1 is an outer wall, 0 a step
+           between two roofs, 2 the open edge of a porch, 3 the wall behind a porch. towers: [u, v, width, height of
+           the shaft, top, form]. front: which run faces the street. chimneys: [u, v, width, top]. porches: rings of [u, v]. Of a
+           station also: rims, the runs of the roof's own edge; canopies [u0, v0, u1, v1, height of the ridge, height of the
+           edges, feet to its left, feet to its right].
 """
 import argparse
 import csv
@@ -30,7 +31,7 @@ TABLE, FILE = ROOT / "data/newton/landmark-buildings.csv", OUT / "fronts/landmar
 STATIONS = ROOT / "data/newton/landmark-stations.csv"
 HEIGHTS, PARTS = ROOT / "data/newton/lidar-heights.csv", ROOT / "data/newton/lidar-parts.csv"
 STEP = 100000               # the parts of an outline are numbered source_row + STEP, + 2 STEP; a landmark is drawn whole
-LOOKS = {"gothic", "romanesque", "tudor", "classical", "plain", "modern", "station"}
+LOOKS = {"gothic", "romanesque", "tudor", "classical", "plain", "modern", "station", "house"}
 TOWERS = {"", "none", "battlements", "flat", "pyramid", "stone spire", "slate spire", "belfry", "white belfry", "dome", "needle"}
 
 
@@ -65,7 +66,7 @@ def front(parts, frame, streets):
     best, pick, k = -1, None, 0
     for _, _, runs in parts:
         for r in runs:
-            if r["outer"]:
+            if r["outer"] and r.get("kind") != 2 or r.get("kind") == 3:
                 m = np.array([cx, cy]) + (r["a"] + r["b"])[0] / 2 * e + (r["a"] + r["b"])[1] / 2 * n
                 d = r["b"] - r["a"]
                 long = np.hypot(*d)
@@ -106,7 +107,7 @@ def build():
     t = lambda v: round(float(v) * 10)  # noqa: E731
 
     def flat(q):
-        out = [t(v) for v in (*q["a"], *q["b"])] + [int(q["outer"]), round(q["slope"] * 10)]
+        out = [t(v) for v in (*q["a"], *q["b"])] + [q.get("kind", int(q["outer"])), round(q["slope"] * 10)]
         for s, low, high in q["rows"]:
             out += [t(s), 0 if low is None else t(low), t(high)]
         return out
@@ -115,7 +116,7 @@ def build():
         k = by_struct[r["struct_id"]]
         known = [[float(r[c]) for c in ("tower_e", "tower_n", "tower_w", "tower_shaft", "tower_top")]] if r["tower_e"] else [] if r["towers"] == "0" or r["tower"] in ("", "none") else None
         station = stations.get(k)
-        m = lidar.measure(points[k], foot[k], known, shapely.Polygon(points_of(station["walls"])) if station else None)
+        m = lidar.measure(points[k], foot[k], known, shapely.Polygon(points_of(station["walls"])) if station else None, r["kind"] == "house")
         faces, runs = [], []
         for _, got, up in m["parts"]:
             for ring, p in got:
@@ -135,6 +136,10 @@ def build():
             item |= dict(rims=[flat(q) for q in m["rims"]],
                          canopies=[[*here(*q[:2]), *here(*q[2:4]), t(q[4] - m["ground"]), t(q[5] - m["ground"]), t(q[6]), t(q[7])] for q in points_of(station["canopies"])],
                          chimneys=[[*here(*q[:2]), t(q[2]), t(q[3] - m["ground"])] for q in points_of(station["chimneys"])])
+        elif r["kind"] != "worship" and m["chimneys"]:
+            item["chimneys"] = [[t(c) for c in q] for q in m["chimneys"]]
+        if m["porches"]:
+            item["porches"] = [[t(c) for xy in shapely.get_coordinates(shapely.geometry.polygon.orient(g, 1).exterior)[:-1] for c in xy] for g in m["porches"]]
         out.append({**item, **{c: r[c] for c in ("color", "trim", "roof", "style", "built", "portico", "star") if r.get(c)}})
         print(f"{r['name'][:44]:44} {len(faces):3} faces {len(runs):4} walls {len(towers)} towers")
     common.write_gz(FILE, dict(schema=SCHEMA, what=__doc__.split("\n\n", 3)[3].strip(), unit="0.1 ft, but for turn, in radians, and top, in feet",

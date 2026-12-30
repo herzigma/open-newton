@@ -219,7 +219,7 @@ def faces(u, v, z, domain, stray=None):
         around = [np.roll(label, s, (0, 1)) for s in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))]
         for cand in [label, *around]:
             ok = cand >= 0
-            miss = np.where(empty, 0, np.minimum(np.abs(np.take_along_axis(height, np.maximum(cand, 0)[None], 0)[0] - grid), 4))
+            miss = np.minimum(np.abs(np.take_along_axis(height, np.maximum(cand, 0)[None], 0)[0] - grid), 4) * np.where(empty, 0.5, 1)
             lone = sum((o != cand) & (o >= 0) for o in around[:4]) * 0.55 + sum((o != cand) & (o >= 0) for o in around[4:]) * 0.25
             c_ = np.where(ok & inside, miss + lone, np.inf)
             take = c_ < cost - 1e-9
@@ -420,11 +420,57 @@ def runs(faces, domain):
     return out
 
 
-def measure(points, outline, known=None, walls=None):
+def chimneys(u, v, h, cls, got):
+    """Small clusters of returns that stand over the roof under them, clear of any tree: [(u, v, width, top)]."""
+    import shapely
+    over = np.full(len(u), np.nan)
+    for ring, p in got:
+        on = shapely.contains_xy(ring, u, v)
+        over[on] = h[on] - np.clip(p[0] * u[on] + p[1] * v[on] + p[2], p[3], p[4])
+    up = np.nonzero((over > 2) & (over < 14) & np.isin(cls, (1, 6)))[0]
+    used, out = set(), []
+    for i in up[np.argsort(-h[up], kind="stable")]:
+        if i in used:
+            continue
+        far = np.hypot(u - u[i], v - v[i])
+        mine = [j for j in up if j not in used and far[j] < 4]
+        used.update(mine)
+        tree = (far < 7) & np.isin(cls, (3, 4, 5)) & (h > h[i] - 6)
+        if len(mine) > 1 and not tree.any() and ((far < 7) & (h > h[i] - 1.5)).sum() <= len(mine) + 1:
+            a, b = u[mine], v[mine]
+            out.append((float((a.min() + a.max()) / 2), float((b.min() + b.max()) / 2), float(np.clip(max(np.ptp(a), np.ptp(b)) + 0.6, 2, 4.2)), float(h[mine].max())))
+    return out
+
+
+def porches(got, ups, domain):
+    """The roofs of a house so low and narrow that they are likely to stand over a porch, as rings of [u, v]. Marks the runs
+    under them: kind 2 is a porch's open edge, 3 is the wall of the house behind it, which goes on down to the ground."""
+    import shapely
+    low = []
+    for g, p in got:
+        x, y = shapely.get_coordinates(g).T
+        if max(level(p, a, b) for a, b in zip(x, y)) < 15:
+            low.append(g)
+    out = []
+    for g in shapely.get_parts(shapely.union_all(low).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre")) if low else []:
+        if g.geom_type == "Polygon" and g.area > 40 and g.buffer(-5.9, join_style="mitre").area < 0.12 * g.area and g.intersection(domain.exterior.buffer(0.5)).length > 10:
+            out.append(shapely.simplify(g, 0.4))
+    for r in ups:
+        d = r["b"] - r["a"]
+        side = np.array([d[1], -d[0]]) / np.hypot(*d) * 0.7
+        m = (r["a"] + r["b"]) / 2
+        if r["outer"] and any(g.contains(shapely.Point(m - side)) for g in out):
+            r["kind"] = 2
+        elif not r["outer"] and any(g.contains(shapely.Point(m + side)) for g in out):
+            r["kind"] = 3
+    return out
+
+
+def measure(points, outline, known=None, walls=None, house=False):
     """Everything about one building: its frame, faces, upright runs and towers. points: east, north, height, class. known:
     [(east, north, width, shaft, top)] of a steeple read from the returns by eye, where a tree beside it blurs the search.
     walls: where the outer walls stand when that is well inside the edge of the roof, as at a railroad station. The outline
-    is then the roof's own edge, read from these returns, and `rims` has the runs of that edge."""
+    is then the roof's own edge, read from these returns, and `rims` has the runs of that edge. house: look for porches."""
     import shapely
     ground = float(np.median(points[points[:, 3] == 2][:, 2]))
     h, cls = points[:, 2] - ground, points[:, 3]
@@ -446,7 +492,7 @@ def measure(points, outline, known=None, walls=None):
     else:
         found = [dict(zip("uv", R @ (np.array([e, n]) - move - centre)), w=w, shaft=shaft, top=high, over=1.0) for e, n, w, shaft, high in known]
     ok = roof & shapely.contains_xy(domain.buffer(2), u, v)
-    out, rims = [], []
+    out, rims, stacks, open_ = [], [], [], []
     for part in shapely.get_parts(domain):
         mine = ok & shapely.contains_xy(part.buffer(2), u, v)
         for t in found:
@@ -463,8 +509,12 @@ def measure(points, outline, known=None, walls=None):
             under = [(q, p) for g, p in got for q in shapely.get_parts(g.intersection(core)) if q.geom_type == "Polygon" and q.area > 1]
             rims += [r for r in up if r["outer"]]
             up = [r for r in runs(under, core) if r["outer"]] + [r for r in up if not r["outer"]]
+        near = shapely.contains_xy(part.buffer(8), u, v)
+        stacks += chimneys(u[near], v[near], h[near], cls[near], got)
+        if house:
+            open_ += porches(got, up, part)
         out.append((part, got, up))
-    return dict(ground=ground, turn=turn, centre=centre, top=top, towers=found, parts=out, rims=rims)
+    return dict(ground=ground, turn=turn, centre=centre, top=top, towers=found, parts=out, rims=rims, chimneys=stacks, porches=open_)
 
 
 def _read(args):
