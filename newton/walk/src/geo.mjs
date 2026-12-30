@@ -56,7 +56,7 @@ export function gradesTable(json) {
         under.get(id).push(deck);
       }
   }
-  return {cells, decks, under, cell: json.cell_ft, over: new Map(json.over.map(([row, z]) => [row, z / 10])), above: json.over, walls: json.walls, tracks: json.tracks};
+  return {cells, decks, under, cell: json.cell_ft, over: new Map(json.over.map(([row, z]) => [row, z / 10])), above: json.over, walls: json.walls, abutments: json.abutments || [], tracks: json.tracks};
 }
 
 /**
@@ -184,7 +184,11 @@ export function terrain(json, grades = null) {
         for (let k = near + side * d; k !== near; k -= side) z = follow(...walk[k], z);
         return follow(x, y, z);
       }
-    return follow(x, y, bridge ? Infinity : -Infinity);
+    // All of it is over or under a bridge. Where the ground steps along it like a wall, it runs on top: the last few feet
+    // of the street past the part that is mapped as the bridge.
+    walk.push([pts[pts.length - 2], pts[pts.length - 1]]);
+    const steps = walk.slice(Math.max(0, near - 10), near + 11).map(p => stand(...p)).some((z, k, g) => k && Math.abs(z - g[k - 1]) > 2.5);
+    return follow(x, y, bridge || steps ? Infinity : -Infinity);
   }
   /** The street bridge a point is on, or within `reach` ft of the edge of; null away from one. */
   function deckBeside(x, y, reach = 8, any = false) {
@@ -203,7 +207,7 @@ export function terrain(json, grades = null) {
     return up - z > 4 ? up : z;
   }
   return {height, surface, ledge, divisions, deckAt, deckBeside, follow, enter, street, decks: grades ? grades.decks : [], over: grades ? grades.over : new Map(),
-    walls: grades ? grades.walls : [], above: grades ? grades.above : [], step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
+    walls: grades ? grades.walls : [], abutments: grades ? grades.abutments : [], above: grades ? grades.above : [], step: g.step, west: g.west, north: g.north, bounds, min: json.min_ft, max: json.max_ft};
 }
 
 export const tileOf = (x, y) => [Math.floor(x / TILE_FT), Math.floor(y / TILE_FT)];

@@ -11,7 +11,7 @@
 // curve. Phone size keeps the sky and skips shadows when the look asks for it. Geometry mode is flat,
 // shadowless light with the style's plain background and no post.
 //
-// Interface: createLight(ctx) -> {mode(), frame(), render(), stats(), look(), sky(), shade(m, kind), glass(m)}
+// Interface: createLight(ctx) -> {mode(), frame(), render(), compile(run), stats(), look(), sky(), shade(m, kind), glass(m)}
 //   sky()            the dome's uniforms (towardSun, high, low, halo): one sun for glass and rooms
 //   shade(m, kind)   viewer/architecture.js shadeArchitecture: wall, facade or ground shading on the shared sun
 //   glass(m)         viewer/window-sky.js reflectSky with the shared sky
@@ -266,6 +266,8 @@ export function createLight(ctx) {
       renderer.info.reset();
       contact.draw(scene, camera, post);
     },
+    /** Run a compile so that its programs fit the target render() draws into. */
+    compile: run => contact.compile(run, camera, post),
     stats: () => ({look, shadows, post, film: canvas.classList.contains("film"), refreshes}),
     look: () => look,
     sky: () => lighting.windowSky,

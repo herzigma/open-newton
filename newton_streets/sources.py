@@ -15,6 +15,9 @@ OSM_SOURCE_ID = "osm-newton-overpass"
 OSM_RAW = ROOT / "sources/newton/streets/newton-osm-raw.json"
 OSM_QUERY = "newton_streets/newton.overpassql"
 OSM_BOUNDARY_RELATION = 1942017         # Newton, admin_level 8
+# The streets in the box around Newton: what lies past the city line, for the far ends of its bridges.
+BEYOND_RAW = ROOT / "sources/newton/streets/beyond-osm-raw.json"
+BEYOND_QUERY = "newton_streets/beyond.overpassql"
 
 # ---------- City of Newton GIS ----------
 CITY_REPO = "https://github.com/NewtonMAGIS/GISData"
@@ -34,6 +37,16 @@ STATE_ROADS = ROOT / "sources/newton/streets/massdot-roads.json"
 TRACED_SERVER = "https://gis.massdot.state.ma.us/arcgis/rest/services/Multimodal/Sidewalk_Polygons_Full_State_Coverage/FeatureServer/0"
 TRACED_BOX = "721500,2932500,750500,2960000"
 TRACED = ROOT / "sources/newton/streets/massdot-sidewalks.json"
+
+# ---------- bridge inventories ----------
+# What each bridge is built of, from MassDOT's inspection records, and its spans, from the National Bridge Inventory
+# (Federal Highway Administration). The federal structure number holds the state's bridge number.
+BRIDGE_SERVER = "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/Bridges/FeatureServer/0"
+BRIDGE_BOX = "717000,2927000,750500,2961000"
+BRIDGE_FIELDS = "bridgeIdentificationNumber,structureCategory,structureType,structureMaterial,facilityCarried,featureIntersected,yearBuilt,yearReconstructed,underClearanceM"
+BRIDGES = ROOT / "sources/newton/bridges/massdot-bridges.json"
+NBI_URL = "https://www.fhwa.dot.gov/bridge/nbi/2025/delimited/MA25.txt"
+NBI = ROOT / "sources/newton/bridges/MA25.txt"
 
 
 @dataclass(frozen=True)

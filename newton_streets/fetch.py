@@ -29,10 +29,9 @@ def get(url, data=None):
         return f.read()
 
 
-def osm(new, old):
-    path = sources.OSM_RAW
+def osm(new, old, path=sources.OSM_RAW, asked=sources.OSM_QUERY):
     if new or not path.is_file():
-        query = (ROOT / sources.OSM_QUERY).read_text(encoding="utf-8")
+        query = (ROOT / asked).read_text(encoding="utf-8")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(get(OVERPASS, urllib.parse.urlencode({"data": query}).encode()))
     digest = common.sha256_file(path)
@@ -84,7 +83,7 @@ def state(new, old, path, server, page_size, **ask):
             if "error" in page:
                 raise SystemExit(f"MassDOT: {page['error']}")
             feats += page["features"]
-            if not page["features"]:
+            if not page.get("exceededTransferLimit") and len(page["features"]) < page_size:
                 break
         count = json.loads(get(base, urllib.parse.urlencode(dict(ask, returnCountOnly="true", f="json")).encode()))["count"]
         if count != len(feats):
@@ -96,6 +95,15 @@ def state(new, old, path, server, page_size, **ask):
         return old
     n = len(json.loads(path.read_text(encoding="utf-8"))["features"])
     return dict(url=server, asked={k: v for k, v in ask.items() if k in ("where", "outFields", "geometry")}, sha256=digest, retrieved=now(), count=n)
+
+
+def nbi(new, old):
+    """The National Bridge Inventory's file for Massachusetts."""
+    if new or not sources.NBI.is_file():
+        sources.NBI.parent.mkdir(parents=True, exist_ok=True)
+        sources.NBI.write_bytes(get(sources.NBI_URL))
+    digest = common.sha256_file(sources.NBI)
+    return old if old and old["sha256"] == digest else dict(url=sources.NBI_URL, sha256=digest, retrieved=now())
 
 
 def main():
@@ -113,12 +121,16 @@ def main():
     if head != sources.CITY_COMMIT:
         raise SystemExit(f"sources/newton/city-gis is at {head}, the profile pins {sources.CITY_COMMIT}")
     reg = dict(osm=osm(new, old.get("osm")),
+               beyond=osm(new, old.get("beyond"), sources.BEYOND_RAW, sources.BEYOND_QUERY),
                city=dict(repo=sources.CITY_REPO, commit=sources.CITY_COMMIT, commit_date=sources.CITY_COMMIT_DATE),
                live={k: live(k, new, old.get("live", {}).get(k)) for k in sources.LIVE},
                state_roads=state(new, old.get("state_roads"), sources.STATE_ROADS, sources.STATE_SERVER, 1000,
                                  where=sources.STATE_WHERE, outFields=sources.STATE_FIELDS),
                state_sidewalks=state(new, old.get("state_sidewalks"), sources.TRACED, sources.TRACED_SERVER, 500, where="1=1",
-                                     outFields="OBJECTID", geometry=sources.TRACED_BOX, geometryType="esriGeometryEnvelope", inSR=2249))
+                                     outFields="OBJECTID", geometry=sources.TRACED_BOX, geometryType="esriGeometryEnvelope", inSR=2249),
+               state_bridges=state(new, old.get("state_bridges"), sources.BRIDGES, sources.BRIDGE_SERVER, 500, where="1=1",
+                                   outFields=sources.BRIDGE_FIELDS, geometry=sources.BRIDGE_BOX, geometryType="esriGeometryEnvelope", inSR=2249),
+               federal_bridges=nbi(new, old.get("federal_bridges")))
     common.write_json(sources.REGISTER, reg)
     print(json.dumps(reg, indent=1))
 

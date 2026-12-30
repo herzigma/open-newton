@@ -119,16 +119,34 @@ export function streetContact(renderer, { stencil = false, film = false, highDen
     target = null;
     uniforms.frame.value = uniforms.depth.value = null;
   }
-  function draw(scene, cam, on = true) {
+  // The frame's target, sized to the canvas, or null where the pass is off and the scene draws straight to it.
+  function ready(cam, on) {
     const { x: w, y: h } = renderer.getDrawingBufferSize(size);
     if (!on || !w || !h || w * h > 8500000 || !cam.isPerspectiveCamera) {
       if (target) release();
-      renderer.render(scene, cam);
-      return;
+      return null;
     }
     const samples = contactSamples(w, h, renderer.getPixelRatio(), highDensityLimit);
     if (target && (target.width !== w || target.height !== h || target.samples !== samples)) release();
     if (!target) allocate(w, h, samples);
+    return target;
+  }
+  // Compile what `draw` will need. A program is built for the target it draws into, so one compiled for the canvas
+  // is of no use to this pass and would be built again, while the page waits, on the first frame.
+  function compile(run, cam, on = true) {
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(ready(cam, on));
+    try {
+      return run();
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+  }
+  function draw(scene, cam, on = true) {
+    if (!ready(cam, on)) {
+      renderer.render(scene, cam);
+      return;
+    }
     const p = cam.projectionMatrix.elements;
     uniforms.scale.value.set(2 / p[0], 2 / p[5]);
     uniforms.planes.value.set(cam.near, 1 - cam.near / cam.far);
@@ -143,6 +161,7 @@ export function streetContact(renderer, { stencil = false, film = false, highDen
   }
   return {
     draw,
+    compile,
     dispose() {
       release();
       quad?.geometry.dispose();

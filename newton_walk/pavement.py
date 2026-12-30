@@ -1,6 +1,6 @@
 """Build data/newton/walk/ground/: the street surface and sidewalks the Walk draws.
 
-    python -m newton_walk.pavement            # write both files (needs the build libraries and sources)
+    python -m newton_walk.pavement            # write the files (needs the build libraries and sources)
     python -m newton_walk.pavement --check    # check the committed files; standard library only
 
 pavement.json.gz   The City of Newton's street pavement polygons, cut into 500 ft cells. This is the City's
@@ -11,6 +11,8 @@ sidewalks.json.gz  walks: OpenStreetMap sidewalk lines as strips, with the part 
                    records, placed where MassDOT traced one from aerial photos, else by estimate. fronts: the ground
                    between the curb and a shop's lot, paved in the Walk, which is illustration. This file is
                    derived from OpenStreetMap, so it is offered under the ODbL.
+beyond.json.gz     cells: the streets past the city line, as OpenStreetMap maps them, widened (newton_walk.beyond) and cut
+                   into the same 500 ft cells. The widths are illustration. lines: their middles, for lane paint.
 """
 import argparse
 import gzip
@@ -22,9 +24,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from newton_streets import CITY_CREDIT, CITY_NOTICE, CITY_OUT, OSM_NOTICE, OSM_OUT, common, sources  # noqa: E402
-from newton_walk import OUT, SCHEMA  # noqa: E402
+from newton_walk import OUT, SCHEMA, beyond  # noqa: E402
 
-PAVEMENT, SIDEWALKS = OUT / "ground/pavement.json.gz", OUT / "ground/sidewalks.json.gz"
+PAVEMENT, SIDEWALKS, BEYOND = (OUT / f"ground/{name}.json.gz" for name in ("pavement", "sidewalks", "beyond"))
 GRADES = OUT / "ground/grades.json.gz"
 SOURCE = "Streets/StreetsPavement.geojson"
 CELL = 5000          # tenths of a foot
@@ -70,10 +72,49 @@ def unholed(geom):
     return out
 
 
+def banks(near):
+    """The fine ground that climbs more than one foot in two, in tenths, where it touches a shape."""
+    import numpy as np
+    import shapely
+    out, d = [], common.read_gz(GRADES)
+    shapely.prepare(near)
+    for i, j, v in d["cells"]:
+        square = shapely.box(*(q * d["cell_ft"] * 10 for q in (i, j, i + 1, j + 1)))
+        if not near.intersects(square):
+            continue
+        n = round(len(v) ** 0.5)
+        z = np.reshape(v, (n, n)).copy()
+        z[:, 0] = np.cumsum(z[:, 0])
+        z, s = np.cumsum(z, axis=1), d["cell_ft"] * 10 / (n - 1)
+        corners = np.stack([z[:-1, :-1], z[:-1, 1:], z[1:, :-1], z[1:, 1:]])
+        b, a = np.nonzero(np.ptp(corners, axis=0) > 0.5 * s)
+        x, y = i * d["cell_ft"] * 10 + a * s, j * d["cell_ft"] * 10 + b * s
+        out += list(shapely.box(x, y, x + s, y + s))
+    return shapely.union_all(out).buffer(40).buffer(-30)
+
+
+def cut(surface, least=200):
+    """[[east, north, polygons], ...]: a surface in 500 ft cells."""
+    from shapely.geometry import box
+    import shapely
+    x0, y0, x1, y1 = (int(v // CELL) for v in surface.bounds)
+    # In strips first: the City's surface is one polygon with thousands of holes.
+    cells = []
+    for i in range(x0, x1 + 1):
+        strip = shapely.intersection(surface, box(i * CELL, y0 * CELL, (i + 1) * CELL, (y1 + 1) * CELL))
+        if strip.is_empty:
+            continue
+        for j in range(y0, y1 + 1):
+            polys = polygons(shapely.intersection(strip, box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)), least)
+            if polys:
+                cells.append([i, j, polys])
+    return cells
+
+
 def build():
     import numpy as np
     import shapely
-    from shapely.geometry import box, shape
+    from shapely.geometry import shape
     from newton_walk import walks as unmapped
     path = sources.CITY_DIR / SOURCE
     proj = common.Projector()
@@ -94,6 +135,8 @@ def build():
     below = [shapely.LineString(np.reshape(g, (-1, 2))).buffer(widths.get(f["id"], [30])[0] * 5 + 60, cap_style="flat")
              for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"] if f["kind"] == "line" and not f["tags"].get("bridge")
              for g in centres.get(f["id"], f["g"]) if len(g) >= 4]
+    outer = beyond.ways()
+    below += [shapely.LineString(xy * 10).buffer(beyond.width(t) * 5 + 60, cap_style="flat") for _, t, xy, *_ in outer if t.get("bridge", "no") == "no"]
     below_tree, carried = shapely.STRtree(below), []
     for d, (kind, ring, _) in zip(found, decks):
         if d.get("hidden"):
@@ -101,18 +144,21 @@ def build():
         elif kind in ("road", "fast"):
             under = below_tree.geometries[below_tree.query(ring, predicate="intersects")]
             carried.append(ring.difference(shapely.union_all(under)) if len(under) else ring)
-    surface = shapely.make_valid(surface.difference(shapely.union_all(carried)))
-    x0, y0, x1, y1 = (int(v // CELL) for v in surface.bounds)
-    # Cut in strips first: the City's surface is one polygon with thousands of holes.
-    cells = []
-    for i in range(x0, x1 + 1):
-        strip = shapely.intersection(surface, box(i * CELL, y0 * CELL, (i + 1) * CELL, (y1 + 1) * CELL))
-        if strip.is_empty:
-            continue
-        for j in range(y0, y1 + 1):
-            polys = polygons(shapely.intersection(strip, box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)), 200)
-            if polys:
-                cells.append([i, j, polys])
+    carried = shapely.union_all(carried)
+    surface = shapely.make_valid(surface.difference(carried))
+    # Past the city line: the streets of both extracts, in feet and then in tenths.
+    streets = [(f["id"], f["tags"], np.reshape(centres.get(f["id"], [g])[0] if len(f["g"]) == 1 else g, (-1, 2)) / 10)
+               for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"] if f["kind"] == "line" and f["tags"].get("highway") != "service"
+               for g in f["g"] if len(g) >= 4]
+    laid = shapely.transform(beyond.strips(streets + outer), lambda q: q * 10).simplify(3)
+    # Side by side at two levels, the drawn widths of a highway and its ramp lap over the bank between them: none is laid there.
+    past = cut(shapely.make_valid(laid.difference(shapely.union_all([carried, surface, banks(laid)]))))
+    common.write_gz(BEYOND, common.header(
+        schema=SCHEMA, what=__doc__.split("beyond.json.gz     ")[1].strip().replace("\n                  ", ""), notice=OSM_NOTICE,
+        license="ODbL 1.0", credit="OpenStreetMap contributors", cell=CELL, count=len(past), cells=past,
+        lines=[[way, {**{k: t[k] for k in ("highway", "lanes", "oneway", "bridge") if k in t}, "pavement_ft": beyond.width(t)}, [round(v * 10) for v in xy.ravel()]]
+               for way, t, xy, *_ in outer]))
+    cells = cut(surface)
     common.write_gz(PAVEMENT, common.header(
         schema=SCHEMA, what=__doc__.split("pavement.json.gz   ")[1].split("sidewalks.json.gz")[0].replace("\n                  ", ""),
         credit=CITY_CREDIT, notice=CITY_NOTICE, url=f"{sources.CITY_REPO}/blob/{sources.CITY_COMMIT}/{SOURCE}",
@@ -172,10 +218,10 @@ def build():
 
 
 def check():
-    p, w = common.read_gz(PAVEMENT), common.read_gz(SIDEWALKS)
-    if p["notice"] != CITY_NOTICE or w["notice"] != OSM_NOTICE:
+    p, w, b = common.read_gz(PAVEMENT), common.read_gz(SIDEWALKS), common.read_gz(BEYOND)
+    if p["notice"] != CITY_NOTICE or w["notice"] != OSM_NOTICE or b["notice"] != OSM_NOTICE:
         raise SystemExit("FAIL a ground file lacks its notice")
-    if p["count"] != len(p["cells"]) or w["count"] != len(w["walks"]):
+    if p["count"] != len(p["cells"]) or w["count"] != len(w["walks"]) or b["count"] != len(b["cells"]):
         raise SystemExit("FAIL a ground file's count differs from its rows")
     known = {f["id"] for f in common.read_gz(OSM_OUT / "sidewalks.json.gz")["features"]}
     if not {r[0] for r in w["walks"]} <= known:
@@ -184,7 +230,7 @@ def check():
     if not {r[0].split(":")[0] for r in w["state"]} <= streets:
         raise SystemExit("FAIL sidewalks.json.gz names a way that is not in data/newton/osm/streets.json.gz")
     print(f"{len(w['walks']):,} mapped sidewalks, {len(w['state']):,} from the state's widths, {len(w['fronts']):,} shop fronts; miles {w['state_miles']}")
-    for path in (PAVEMENT, SIDEWALKS):
+    for path in (PAVEMENT, SIDEWALKS, BEYOND):
         print(f"{path.relative_to(ROOT).as_posix()}: {path.stat().st_size:,} bytes, sha256 "
               f"{hashlib.sha256(path.read_bytes()).hexdigest()[:12]}")
 

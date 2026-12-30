@@ -49,7 +49,7 @@
 import {roadWidth} from "./style.mjs";
 
 export const ILLUSTRATION = {
-  roads: "streets are the City's mapped pavement; parking aisles and drives are widened OpenStreetMap lines",
+  roads: "streets are the City's mapped pavement; parking aisles, drives and the streets past the city line are widened OpenStreetMap lines",
   finish: "asphalt grain and cracks, concrete slab joints, granite curbs and worn paint; curb ramp panels at mapped crossings",
   crossings: "full-width ladder and continental crosswalks on OpenStreetMap marked crossings (the paint pattern is illustration)",
   stopBars: "stop bars only on approaches to OpenStreetMap traffic signals (illustration)",
@@ -985,7 +985,7 @@ export function streetSection(layers, trees = []) {
   lazy(out, "markingPaint", () => painted().paint);
   lazy(out, "overMarks", () => painted().over); // which markings are on a bridge's deck
   lazy(out, "paintPads", () => painted().pads);
-  lazy(out, "lanes", () => lanePaint(get("osm:streets"), get("city:asphalt-paint"), get("osm:crossings"), get("decks")));
+  lazy(out, "lanes", () => lanePaint([...get("osm:streets"), ...get("osm:beyond")], get("city:asphalt-paint"), get("osm:crossings"), get("decks")));
   lazy(out, "stopBars", () => painted().stopBars); // [ground r4] count of illustrated stop bars
   // [integration r4] The painted full-width crossings ({x, y, ux, uy, half, wide} in tenths of a foot, `ux, uy`
   // along the crossing), so street furniture can keep its posts out of them.

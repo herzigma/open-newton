@@ -183,7 +183,7 @@ let last = performance.now(), compiling = false; // [gauntlet feel r3] compiling
 // the cover) counts as done: three's own check throws on it from a timer and never resolves, which left
 // `compiling` set and raised a page error.
 function compileSafe() {
-  const mats = renderer.compile(scene, camera);
+  const mats = modules.light.compile(() => renderer.compile(scene, camera));
   return new Promise(resolve => {
     const check = () => {
       for (const m of mats) {

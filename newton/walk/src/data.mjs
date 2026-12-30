@@ -49,6 +49,13 @@ export function viewerTerrain(t, normal, level = t.surface) {
   };
 }
 
+/** Two lists of [east, north, polygons] cells as one, each cell once. */
+export function joinCells(a, b) {
+  const by = new Map(a.map(c => [c[0] + "," + c[1], c]));
+  for (const [i, j, polys] of b) by.set(i + "," + j, [i, j, [...(by.get(i + "," + j)?.[2] || []), ...polys]]);
+  return [...by.values()];
+}
+
 export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
@@ -69,7 +76,7 @@ export function createData(ctx) {
   data.loadLayers = async city => {
     const m = data.manifest;
     const items = new Map(), raw = {};
-    let boundary = null, stations = [], heights = null, widths = {}, centres = {};
+    let boundary = null, stations = [], heights = null, widths = {}, centres = {}, beyond = [];
     const trees = [];   // Newton publishes no tree inventory; every tree comes from the LiDAR crowns (green.mjs)
     const tasks = m.osm.layers.map(async ref => {
       const d = await getJSON(ref.path);
@@ -108,6 +115,13 @@ export function createData(ctx) {
         raw["city:pavement"] = d;
         bucket(d.cells.flatMap(c => c[2]).map(g => ({g, kind: "area"})), items, "city:pavement");
       }));
+      // The streets past the city line (newton_walk/beyond.py): strips in the same cells, and their middles.
+      tasks.push(getJSON("data/newton/walk/ground/beyond.json.gz").then(d => {
+        beyond = d.cells;
+        raw["osm:beyond"] = d.lines.map(([id, tags, g]) => ({id, kind: "line", tags, g: [g]}));
+        bucket(d.cells.flatMap(c => c[2]).map(g => ({g, kind: "area"})), items, "osm:beyond");
+        bucket(raw["osm:beyond"], items, "osm:beyond-line");
+      }));
       tasks.push(getJSON("data/newton/walk/ground/sidewalks.json.gz").then(d => {
         const areas = (rows, tags) => rows.flatMap(([id, note, polys]) => polys.map(g => ({id, kind: "area", tags: tags(note), g})));
         // OpenStreetMap's sidewalks, then the ones the state's road records give a width for.
@@ -118,6 +132,7 @@ export function createData(ctx) {
       }));
     }
     await Promise.all(tasks);
+    if (raw["city:pavement"]) raw["city:pavement"] = {...raw["city:pavement"], cells: joinCells(raw["city:pavement"].cells, beyond)};
     // The City's pavement edges give each street its real width and middle; the ids join the two sources here
     // only. The Geometry view keeps the OpenStreetMap lines, which were put in `items` above.
     for (const f of raw["osm:streets"]) if (widths[f.id]) f.tags = {...f.tags, pavement_ft: widths[f.id][0]};

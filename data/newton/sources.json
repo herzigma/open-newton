@@ -5,6 +5,12 @@
   "retrieved": "2026-12-28T18:23:53Z",
   "elements": 57790
  },
+ "beyond": {
+  "sha256": "2f90a30aa000da81316c4a1a11f6d5bd6ba3de0b3a7d6b0e1f8191da36596d17",
+  "timestamp": "2026-12-30T15:39:33Z",
+  "retrieved": "2026-12-30T15:41:27Z",
+  "elements": 7116
+ },
  "city": {
   "repo": "https://github.com/NewtonMAGIS/GISData",
   "commit": "67e95367756d3b3808d0f91529f27f9aa57f42de",
@@ -62,5 +68,21 @@
   "sha256": "73a37fbb7938c7a775ceb0c9aadf9c8146db3efa20852cf5f42623824f8e6d65",
   "retrieved": "2026-12-30T01:31:43Z",
   "count": 3468
+ },
+ "state_bridges": {
+  "url": "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/Bridges/FeatureServer/0",
+  "asked": {
+   "where": "1=1",
+   "outFields": "bridgeIdentificationNumber,structureCategory,structureType,structureMaterial,facilityCarried,featureIntersected,yearBuilt,yearReconstructed,underClearanceM",
+   "geometry": "717000,2927000,750500,2961000"
+  },
+  "sha256": "fb384476d891fbd7ac903d7f5d373c9d1d6c221abbdd1edcd3f47e3ab60c506f",
+  "retrieved": "2026-12-30T15:41:28Z",
+  "count": 144
+ },
+ "federal_bridges": {
+  "url": "https://www.fhwa.dot.gov/bridge/nbi/2025/delimited/MA25.txt",
+  "sha256": "17922cf9fd35fb103808afd588d667c002189bd1e089e41c32027f874738b7b5",
+  "retrieved": "2026-12-30T15:41:28Z"
  }
 }

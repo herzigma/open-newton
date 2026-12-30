@@ -652,7 +652,7 @@ export function createGreen(ctx) {
       // The first block compiles the bark, leaf and pit shaders off the frame where the browser can.
       if (!block && ctx.renderer.compileAsync) {
         compiling = true;
-        ctx.renderer.compileAsync(value.group, ctx.camera, ctx.scene).then(swap, swap);
+        ctx.get("light").compile(() => ctx.renderer.compileAsync(value.group, ctx.camera, ctx.scene)).then(swap, swap);
       } else swap();
       return;
     }

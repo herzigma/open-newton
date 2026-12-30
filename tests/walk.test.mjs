@@ -4,8 +4,9 @@ import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
 import {COMMERCIAL, frontSegments, frontsTable, frontWall, joinedTo, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
-import {bridgeMeshes} from "../newton/walk/src/bridges.mjs";
-import {gradesTable, heightTable, terrain} from "../newton/walk/src/geo.mjs";
+import {bridgeMeshes, design, openings} from "../newton/walk/src/bridges.mjs";
+import {joinCells} from "../newton/walk/src/data.mjs";
+import {gradesTable, heightTable, inRings, terrain} from "../newton/walk/src/geo.mjs";
 import {settle} from "../newton/walk/src/green-plan.mjs";
 import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
 import {shellMeshes} from "../newton/walk/src/shell.mjs";
@@ -303,7 +304,7 @@ test("a car drives onto a bridge and under it without a jump", () => {
         let was = -Infinity, worst = 0;
         const go = (edge, s) => {
           along(edge, s, q);
-          const z = land.follow(q.x, q.y, was);
+          const z = was > -1e9 ? land.follow(q.x, q.y, was) : land.enter(edge.pts, q.x, q.y, false); // as life.mjs starts one
           if (was > -1e9) worst = Math.max(worst, Math.abs(z - was));
           was = z;
         };
@@ -340,4 +341,49 @@ test("every bridge can be drawn", async t => {
     triangles += p.length / 9;
   });
   assert.ok(triangles > 10000, `${triangles} triangles`);
+});
+
+test("a bridge is drawn as the inventories say it is built", () => {
+  const decks = land.decks, of = id => decks.find(d => d.record?.id === id);
+  const known = decks.filter(d => d.record);
+  assert.ok(known.length > 60, `${known.length} of ${decks.length} decks have a record`);
+  assert.equal(new Set(known.map(d => d.record.id)).size, known.length, "one record on two decks");
+  assert.equal(design(of("4R6")).form, "beams");        // Centre Street over the Pike: steel beams
+  assert.equal(design(of("4U2")).form, "box");          // Walnut Street over the D Line: concrete boxes
+  assert.equal(design(of("2CP")).form, "arch");         // Wales Street over the Charles
+  assert.equal(design(of("2ED")).form, "frame");        // Route 9 over Centre Street
+  assert.equal(design(of("4TU")).over, "truss");        // Hammond Street over the D Line
+  assert.equal(design({kind: "road"}).form, "beams");
+  for (const d of known) assert.ok(d.record.depth === undefined || (d.record.depth >= 1.5 && d.record.depth <= 9), `${d.record.id} is ${d.record.depth} ft deep`);
+  const three = openings(-90, 90, t => (Math.abs(t) < 80 ? 20 : 0), 3, 46);
+  assert.deepEqual(three.map(([a, b]) => Math.round(b - a)), [46, 46, 46]);
+  assert.ok(Math.abs(three[0][0] + three[2][1]) < 2, "the arches stand off the middle");
+  assert.deepEqual(openings(-20, 20, () => 1), []);
+});
+
+test("streets go on past the city line, and a highway's curb keeps to its level by a bridge", () => {
+  const past = load("walk/ground/beyond.json.gz"), all = joinCells(load("walk/ground/pavement.json.gz").cells, past.cells);
+  assert.equal(new Set(all.map(c => c[0] + "," + c[1])).size, all.length, "a cell is there twice");
+  const at = new Map(all.map(([i, j, polys]) => [i + "," + j, polys]));
+  const paved = (x, y) => (at.get(Math.floor(x / 500) + "," + Math.floor(y / 500)) || []).some(p => inRings(x * 10, y * 10, p));
+  // A few feet past each end of a street or highway bridge there is street, or another deck.
+  let ends = 0, bare = [];
+  for (const d of land.decks) {
+    if ((d.kind !== "road" && d.kind !== "fast") || d.hidden) continue;
+    const [ux, uy] = d.along, c = [(d.box[0] + d.box[2]) / 2, (d.box[1] + d.box[3]) / 2], r = Math.hypot(d.box[2] - d.box[0], d.box[3] - d.box[1]) / 2;
+    for (const side of [1, -1]) {
+      let t = r + 10;
+      while (t > 0 && !inRings((c[0] + ux * side * t) * 10, (c[1] + uy * side * t) * 10, [d.ring])) t -= 2;
+      ends++;
+      const near = [-16, -8, 0, 8, 16].some(o => {
+        const x = c[0] + ux * side * (t + 14) - uy * o, y = c[1] + uy * side * (t + 14) + ux * o;
+        return paved(x, y) || land.deckAt(x, y);
+      });
+      if (!near) bare.push(`${c.map(Math.round)}`);
+    }
+  }
+  assert.ok(ends > 100 && bare.length < 0.06 * ends, `${bare.length} of ${ends} bridge ends stop in grass: ${bare.join(" ")}`);
+  // The south curb of the Pike either side of the Centre Street bridge.
+  for (const [x, y] of [[5400, 6802], [5440, 6812], [5468, 6818], [5540, 6836], [5570, 6844], [5600, 6851]])
+    assert.ok(land.surface(x, y) < 36, `the Pike's curb stands at ${land.surface(x, y).toFixed(1)} ft at ${x}, ${y}`);
 });

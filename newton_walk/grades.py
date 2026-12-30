@@ -14,6 +14,8 @@ decks   bridge decks measured from the LiDAR (newton_lidar.decks), as a second s
         heights on the same posts, and the part that is carriageway.
 tracks  the MBTA line shapes with a height at every point.
 over    buildings that stand over the Pike or a track: [row, the ground they stand on, outline].
+abutments  walls under the bridges along the road below: [x, y, foot, top, ...]. Where the bank stands is measured; that a wall
+        holds it there is illustration.
 walls   retaining walls beside the highways and tracks: [x, y, foot, top, ...] every 10 ft, the high ground on the left.
         Their place and height are read from the raster. That a slope is a wall and not a bank is judged from its steepness.
 
@@ -25,7 +27,7 @@ import json
 import math
 
 from newton_streets import CITY_CREDIT, CITY_OUT, OSM_NOTICE, OSM_OUT, ROOT, common
-from newton_walk import OUT, SCHEMA
+from newton_walk import OUT, SCHEMA, beyond, bridges
 
 GRADES, DECKS = OUT / "ground/grades.json.gz", ROOT / "data/newton/lidar-decks.json.gz"
 RASTER, TERRAIN = ROOT / "sources/newton/terrain/dem.f32", ROOT / "data/newton/layers/terrain.json"
@@ -149,8 +151,9 @@ def find_walls(ground, lines, others, blocked):
     return walls
 
 
-def city_pavement():
-    """The City's street pavement, one shape, in local feet. Under a bridge it is both roads at once."""
+def paved(ways):
+    """The street pavement, one shape, in local feet: the City's, and past the city line the strips of newton_walk.beyond.
+    Under a bridge it is both roads at once."""
     import numpy as np
     import shapely
 
@@ -162,7 +165,14 @@ def city_pavement():
         return np.column_stack([x - proj.origin[0], y - proj.origin[1]])
 
     doc = json.loads((sources.CITY_DIR / "Streets/StreetsPavement.geojson").read_text(encoding="utf-8-sig"))
-    return shapely.union_all(shapely.make_valid(shapely.transform([shapely.geometry.shape(f["geometry"]) for f in doc["features"]], local)))
+    own = shapely.make_valid(shapely.transform([shapely.geometry.shape(f["geometry"]) for f in doc["features"]], local))
+    return shapely.union_all([*own, beyond.strips([w for w in ways if w[1].get("highway") in FAST | STREET])])
+
+
+def street_widths():
+    """{way: [ft of pavement, ...]}: between the City's pavement edges, or past the city line as it is drawn there."""
+    known = json.loads((CITY_OUT / "road-widths.json").read_text(encoding="utf-8"))["ways"]
+    return {**{way: [beyond.width(t)] for way, t, *_ in beyond.ways()}, **known}
 
 
 class Ground:
@@ -232,7 +242,7 @@ class Line:
     def __init__(self, xy, half, kind, name=""):
         import numpy as np
         import shapely
-        self.half, self.kind, self.name = half, kind, name
+        self.half, self.kind, self.name, self.edge = half, kind, name, None
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]
         self.length = d[-1]
         self.s = np.linspace(0, d[-1], max(2, round(d[-1] / STEP) + 1))
@@ -259,6 +269,38 @@ class Line:
         import shapely
         return np.interp(shapely.line_locate_point(self.geom, points), self.s, self.z)
 
+    def widen(self, tree, clear):
+        """Read how far the pavement (a search tree of its pieces) runs to each side. `clear` marks the readings that no
+        bridge passes over: beneath one, the pavement of both roads is mapped as one, and the readings beside it count."""
+        import numpy as np
+        import shapely
+        o = np.arange(0, 74, 2.0)
+        self.edge = []
+        for side in (1, -1):
+            x, y = self.x[:, None] + self.nx[:, None] * side * o, self.y[:, None] + self.ny[:, None] * side * o
+            on = np.zeros(x.size, bool)
+            on[tree.query(shapely.points(x.ravel(), y.ravel()), predicate="intersects")[0]] = True
+            on = on.reshape(x.shape)
+            far = np.where(on.all(1), o[-1], o[np.argmin(on, axis=1)])
+            good = clear & (far > 4)
+            if good.any():              # under a bridge, the narrower of the readings on its two sides
+                k = np.nonzero(good)[0]
+                n = np.searchsorted(k, np.arange(len(self.s)))
+                far = np.minimum(far[k[np.clip(n, 0, len(k) - 1)]], far[k[np.clip(n - (~good), 0, len(k) - 1)]])
+            else:
+                far = np.full(len(self.s), self.half)
+            self.edge.append(np.clip(running(far, 2), self.half, self.half + 22))
+        return self
+
+    def room(self, points):
+        """How far this road's own pavement runs from its middle, on the side each point is on."""
+        import numpy as np
+        import shapely
+        s = shapely.line_locate_point(self.geom, points)
+        k = np.clip(np.round(s / self.s[-1] * (len(self.s) - 1)).astype(int), 0, len(self.s) - 1)
+        left = (shapely.get_x(points) - self.x[k]) * self.nx[k] + (shapely.get_y(points) - self.y[k]) * self.ny[k] > 0
+        return np.where(left, np.interp(s, self.s, self.edge[0]), np.interp(s, self.s, self.edge[1]))
+
 
 # ---------- the build ----------
 def osm_lines():
@@ -277,7 +319,7 @@ def osm_lines():
         xy = np.reshape(flat, (-1, 2)) / 10
         if len(xy) > 1:
             out.append((way, t, xy, e["nodes"][0], e["nodes"][-1]))
-    return out
+    return out + beyond.ways()
 
 
 def deck_height(deck, x, y):
@@ -389,19 +431,18 @@ def landed(ring, heading, at, ground, lines, wet):
     return ring
 
 
-def read_decks(ways, town, ground):
-    """The measured decks in or beside Newton, each with what it carries: road, rail or path."""
+def read_decks(ways, area, ground, widths, city):
+    """The measured decks in the Walk, each with what it carries: road, rail or path."""
     import numpy as np
     import shapely
-    widths = json.loads((CITY_OUT / "road-widths.json").read_text(encoding="utf-8"))["ways"]
     lines = [shapely.LineString(xy) for _, _, xy, _, _ in ways]
-    tree, out, city, wet = shapely.STRtree(lines), [], city_pavement(), shapely.STRtree(pieces(waters()))
+    tree, out, wet = shapely.STRtree(lines), [], shapely.STRtree(pieces(waters()))
     for d in common.read_gz(DECKS)["decks"]:
         ring = shapely.Polygon(np.reshape(d["ring"], (-1, 2)) / 10)
-        if ring.distance(town) > 400:
+        if not ring.intersects(area):
             continue
         at = {(i, j): z / 10 for i, j, z in d["posts"]}
-        roads, kinds, heading, walked, carries = [], set(), (0, (1.0, 0.0)), False, []
+        roads, kinds, heading, walked, carries, names = [], set(), (0, (1.0, 0.0)), False, [], set()
         for k in tree.query(ring, predicate="intersects"):
             way, t, *_ = ways[k]
             part = lines[k].intersection(ring)
@@ -409,6 +450,9 @@ def read_decks(ways, town, ground):
             if not t.get("bridge") or on < 0.3 * min(lines[k].length, 60):
                 continue
             walked |= t.get("footway") == "sidewalk"
+            # As the bridge inventories write them: "WASHNGTON ST" and "I 90".
+            names |= {" " + t["name"].split()[0].upper()[:4]} if t.get("name") else set()
+            names |= {f" {''.join(c for c in r if c.isdigit())} " for r in t.get("ref", "").split(";") if any(c.isdigit() for c in r)}
             if t.get("highway") in FAST | STREET or t.get("railway") in ("rail", "light_rail"):
                 carries.append(k)
             xy = shapely.get_coordinates(part)
@@ -465,7 +509,7 @@ def read_decks(ways, town, ground):
         # A highway deck is carriageway from rail to rail; a street's keeps a sidewalk where there is room for one.
         if kind == "fast" or (roads and top.area > 0.86 * ring.area):
             top = ring
-        out.append(dict(ring=ring, kind=kind, road=top, heading=heading[1], at=at, hidden=hidden))
+        out.append(dict(ring=ring, kind=kind, road=top, heading=heading[1], at=at, hidden=hidden, names=names))
     return out
 
 
@@ -493,12 +537,13 @@ def hidden_decks(ground, tracks, decks, blocked, city, town):
             at = {(a, b): float(fit @ [1, a * POST, b * POST]) for a in range(int(x0), int(x1) + 1) for b in range(int(y0), int(y1) + 1)
                   if ring.distance(shapely.Point(a * POST, b * POST)) <= 36}
             m = run[len(run) // 2]
-            out.append(dict(ring=ring, kind="road", road=ring.intersection(city), heading=(line.nx[m], line.ny[m]), at=at, hidden=True))
+            out.append(dict(ring=ring, kind="road", road=ring.intersection(city), heading=(line.nx[m], line.ny[m]), at=at, hidden=True, names=set()))
     return out
 
 
-def piers(deck, low, ground):
-    """Where columns can stand under a deck: lines across it, clear of every road and track below. [x, y, half]."""
+def piers(deck, low, ground, below):
+    """Where columns can stand under a deck: lines across it, clear of every road and track below, `low`. [x, y, half], and
+    for a row that runs askew with what passes beneath (`below`, lines), its direction."""
     import numpy as np
     import shapely
     (ux, uy), ring = deck["heading"], deck["ring"]
@@ -518,6 +563,42 @@ def piers(deck, low, ground):
         mid = across.interpolate(0.5, normalized=True)
         gap = float(deck_height(deck, [mid.x], [mid.y])[0] - ground.at(mid.x, mid.y))
         free.append((d, mid.x, mid.y, across.length / 2, gap > 9 and not low.intersects(across)))
+    spans = (deck.get("record") or {}).get("spans")
+    if spans:
+        # As many as the inventory counts: the middle spans of the longest length, or all alike, each pier at the nearest
+        # place clear of what runs below, square to the bridge or in line with the road or track beside it.
+        long, whole = deck["record"]["longest"], np.ptp(s) if deck["record"]["length"] > np.ptp(s) else deck["record"]["length"]
+        end = max(0.3 * long, (whole - long * (spans - 2)) / 2) if spans > 2 else whole / spans
+        at = (s.min() + s.max() - whole) / 2 + end + np.arange(spans - 1) * (long if spans > 2 else 0)
+        ways = [np.array([-uy, ux])]
+        for g in below:
+            xy = shapely.get_coordinates(g.intersection(ring))
+            v = xy[-1] - xy[0] if len(xy) > 1 else np.zeros(2)
+            if np.hypot(*v) > 20 and abs(v @ np.array([ux, uy])) < 0.8 * np.hypot(*v):
+                v = v / np.hypot(*v)
+                if all(abs(v @ w) < 0.995 for w in ways):
+                    ways.append(v)
+        out, last = [], -1e9
+        for d in at:
+            best = None
+            for off in sorted(np.arange(-0.35 * long, 0.35 * long, 2.0), key=abs):
+                x, y = c.x + ux * (d + off - s0), c.y + uy * (d + off - s0)
+                if d + off - last < 0.3 * long or best:
+                    continue
+                for v in ways:
+                    across = shapely.LineString([(x - v[0] * 300, y - v[1] * 300), (x + v[0] * 300, y + v[1] * 300)]).intersection(ring)
+                    if across.is_empty:
+                        continue
+                    across = max(shapely.get_parts(across), key=lambda g: g.length)
+                    mid = across.interpolate(0.5, normalized=True)
+                    if low.intersects(across) or not float(deck_height(deck, [mid.x], [mid.y])[0] - ground.at(mid.x, mid.y)) > 9:
+                        continue
+                    best = (d + off, [round(q * 10) for q in (mid.x, mid.y, across.length / 2)] + ([] if v is ways[0] else [round(float(q), 3) for q in v]))
+                    break
+            if best:
+                last = best[0]
+                out.append(best[1])
+        return out
     out, run = [], []
     for f in free + [(None,) * 4 + (False,)]:
         if f[4]:
@@ -528,6 +609,32 @@ def piers(deck, low, ground):
                 out += [run[int((k + 0.5) * len(run) / n)][1:4] for k in range(n)]
             run = []
     return [[round(v * 10) for v in p] for p in out]
+
+
+def built(deck, lines):
+    """What the inventories say of a deck, for drawing it, with the depth of its beams: the least height of the deck over
+    the roads and tracks below, less the clear height on record."""
+    import numpy as np
+    import shapely
+    r = deck["record"]
+    if not r:
+        return {}
+    out = {k: r[k] for k in ("id", "type", "of", "built", "rebuilt", "spans", "longest", "clear") if r.get(k)}
+    if r["clear"]:
+        gaps = [np.nanmin(np.append(deck_height(deck, ln.x[on], ln.y[on]) - ln.z[on], np.inf))
+                for ln in lines if (on := shapely.intersects_xy(deck["ring"], ln.x, ln.y)).any()]
+        gaps = [g for g in gaps if 11 < g < 60]
+        if gaps:
+            out["depth"] = round(float(np.clip(min(gaps) - r["clear"], 1.5, 9)), 1)
+    # How far an opening leans to follow the road or track that runs through it: feet along the bridge for each foot across.
+    ux, uy = deck["heading"]
+    low = max(lines, key=lambda ln: ln.geom.intersection(deck["ring"]).length if ln.kind != "street" or ln.edge else 0)
+    xy = shapely.get_coordinates(low.geom.intersection(deck["ring"]))
+    if len(xy) > 1 and np.hypot(*(xy[-1] - xy[0])) > 15:
+        c, s = (xy[-1] - xy[0]) @ np.array([ux, uy]), (xy[-1] - xy[0]) @ np.array([-uy, ux])
+        if abs(s) > 0.5 * abs(c):
+            out["lean"] = round(float(c / s), 2)
+    return {"record": out}
 
 
 def tenths(geom, least=30):
@@ -544,11 +651,10 @@ def build():
     import numpy as np
     import shapely
     ground, ways = Ground(), osm_lines()
-    town = shapely.union_all([shapely.Polygon(np.reshape(g, (-1, 2)) / 10) for f in common.read_gz(OSM_OUT / "boundary.json.gz")["features"]
-                              for g in f["g"] if len(g) >= 8]).buffer(0)
-    decks = read_decks(ways, town, ground)
+    town, city, widths = beyond.city(), paved(ways), street_widths()
+    area = beyond.area()
+    decks = read_decks(ways, area, ground, widths, city)
     deck_tree = shapely.STRtree([d["ring"] for d in decks])
-    widths = json.loads((CITY_OUT / "road-widths.json").read_text(encoding="utf-8"))["ways"]
     # Footprints, to read past the buildings that stand over the Pike.
     rows, feet, had = [], [], set()
     for path in sorted((OUT / "tiles").glob("*.gz")):
@@ -619,8 +725,9 @@ def build():
                     d["kind"], d["road"] = "rail", shapely.Polygon()
         line.read(ground, bridge | inside(line, feet_tree, feet))
         tracks.append(line)
-    more = hidden_decks(ground, tracks, decks, lambda ln: inside(ln, feet_tree, feet), city_pavement(), town)
+    more = hidden_decks(ground, tracks, decks, lambda ln: inside(ln, feet_tree, feet), city, town)
     decks += more
+    bridges.match(decks, bridges.records())
     print(f"{len(lines)} roads, {len(tracks)} track shapes, {len(decks)} decks, {len(more)} of them found over a track")
 
     # ---- which squares get fine ground ----
@@ -629,7 +736,7 @@ def build():
     # And along the water, whose banks the coarse grid smooths away: the river, and the shore of each pond.
     wet = waters()
     reach += [shapely.boundary(g).buffer(NEAR_WATER) for g in wet if g.area > 20000]
-    zone = shapely.union_all([shapely.union_all(reach).intersection(town.buffer(600)),
+    zone = shapely.union_all([shapely.union_all(reach).intersection(area),
                               shapely.union_all([ln.geom.buffer(NEAR_LINE) for ln in tracks]).intersection(town.buffer(2500))])
     shapely.prepare(zone)
     x0, y0, x1, y1 = (math.floor(v / CELL) for v in zone.bounds)
@@ -654,6 +761,18 @@ def build():
         if len(rim):
             ends.append((d, shapely.multipoints(rim)))
 
+    # How far the highways' pavement really runs to each side. A street that passes under a bridge keeps its sidewalks too.
+    paving, below = shapely.STRtree(pieces([city])), []
+    for ln in lines:
+        if ln.kind == "fast":
+            below.append(ln.widen(paving, ~inside(ln, deck_tree, None, ln.half + 24)))
+        elif ln.kind == "street" and any(np.nanmax(np.append(deck_height(decks[k], ln.x[on], ln.y[on]) - ln.z[on], -1)) > 10
+                                         for k in deck_tree.query(ln.geom, predicate="intersects")
+                                         if (on := shapely.intersects_xy(decks[k]["ring"], ln.x, ln.y)).any()):
+            ln.edge = [np.full(len(ln.s), ln.half + 8.0)] * 2
+            below.append(ln)
+    below_tree, inner_tree = shapely.STRtree([ln.geom for ln in below]), shapely.STRtree([d["ring"].buffer(-9) for d in decks])
+
     under = shapely.STRtree([d["ring"].buffer(6) for d in decks])
     fronts = find_walls(ground, [ln for ln in lines if ln.kind == "fast"] + [tracks[k] for k in {ln.name: k for k, ln in enumerate(tracks)}.values()],
                         every, lambda x, y: len(under.query(shapely.Point(x, y), predicate="intersects"))
@@ -677,7 +796,7 @@ def build():
         steep = np.clip((g - 0.55) / 0.3, 0, 1)
         z = z * (1 - steep) + np.where(up - z < z - down, up, down) * steep
         # On a road or a track, its own height.
-        held = np.full(len(x), np.inf)
+        held, street = np.full(len(x), np.inf), np.zeros(len(x), bool)
         post, which = tree.query(pts, predicate="dwithin", distance=60.0)
         dist = shapely.distance(pts[post], tree.geometries[which])
         keep = dist <= half[which]
@@ -690,7 +809,27 @@ def build():
             better = share < held[i]
             i, share = i[better], share[better]
             if len(i):
-                z[i], held[i] = ln.height(pts[i]), share
+                z[i], held[i], street[i] = ln.height(pts[i]), share, ln.kind == "street"
+        # By a bridge the raster leaves the bank lying over the edge of the road below. That road keeps its level as far
+        # as its pavement runs, and to the next post, so that the curb does not climb the bank. Nor does the street that ends at
+        # the bridge reach out over it, where the deck covers it.
+        beside, covered = np.zeros(len(x), bool), np.zeros(len(x), bool)
+        beside[deck_tree.query(pts, predicate="dwithin", distance=45.0)[0]] = True
+        covered[inner_tree.query(pts, predicate="intersects")[0]] = True
+        post, which = below_tree.query(pts, predicate="dwithin", distance=74.0)
+        for k in np.unique(which):
+            i = post[which == k]
+            i = i[beside[i] & (street[i] & covered[i] | ~(held[i] <= 1))]
+            level = below[k].height(pts[i])
+            low = (shapely.distance(pts[i], below[k].geom) < below[k].room(pts[i]) + 9) & (z[i] > level + np.where(street[i], 6, 2))
+            z[i[low]], held[i[low]] = level[low], 1
+        # Between two carriageways the median lies level with them; under a deck the raster has only a guess there.
+        for i in np.nonzero(covered & ~(held <= 1))[0]:
+            sides = []
+            for k in below_tree.query(pts[i], predicate="dwithin", distance=70.0):
+                q = below[k].geom.interpolate(below[k].geom.project(pts[i]))
+                sides.append((q.x - x[i], q.y - y[i], float(below[k].height(pts[i:i + 1])[0])))
+            z[i] = min([z[i], *((a[2] + b[2]) / 2 for a in sides for b in sides if a[0] * b[0] + a[1] * b[1] < 0 and abs(a[2] - b[2]) < 4)])
         # Beside a wall, the ground at its foot or at its top. The step falls just behind the face.
         post, which = front_tree.query(pts, predicate="dwithin", distance=17.0)
         near = shapely.distance(pts[post], front_tree.geometries[which])
@@ -724,8 +863,9 @@ def build():
             if not len(near):
                 continue
             for i, h in zip(near, deck_height(d, x[near], y[near])):
-                if h == h and i not in wetted and abs(z[i] - h) < 40 and not any(every[k].geom.distance(pts[i]) < bare[k] and every[k].height(pts[i:i + 1])[0] < h - 6
-                                      for k in tree.query(pts[i], predicate="dwithin", distance=40.0)):
+                if h == h and i not in wetted and abs(z[i] - h) < 40 and not any(every[k].geom.distance(pts[i]) < (every[k].room(pts[i:i + 1])[0] + 7 if every[k].edge else bare[k])
+                                      and every[k].height(pts[i:i + 1])[0] < h - 6
+                                      for k in tree.query(pts[i], predicate="dwithin", distance=74.0)):
                     z[i] = h - 0.12
         # Nothing of the ground stands up through a deck.
         for d in decks:
@@ -733,6 +873,10 @@ def build():
             if len(on):
                 h = deck_height(d, x[on], y[on])
                 z[on] = np.where(z[on] > h - 0.12, h - 0.12, z[on])
+                rim = np.setdiff1d(np.nonzero(shapely.dwithin(pts, d["ring"], 6.5))[0], on)
+                rim = rim[~(held[rim] <= 1)]            # nor right beside one, where the bank of the next bridge may
+                h = deck_height(d, x[rim], y[rim])
+                z[rim] = np.where(z[rim] > h + 0.8, h - 0.12, z[rim])
         # Out to the rim the fine ground eases into the coarse grid, and meets it exactly there.
         ease = np.clip(shapely.distance(pts, region.boundary) / FADE, 0, 1)
         ease = ease * ease * (3 - 2 * ease)
@@ -768,6 +912,32 @@ def build():
                 sides = [(int(x) - 1, math.floor(y)), (int(x), math.floor(y))] if di == 0 else [(math.floor(x), int(y) - 1), (math.floor(x), int(y))]
                 if not all(c in walled for c in sides):
                     close[(i, j)] = round((close[(i - di, j - dj)] + close[(i + di, j + dj)]) / 2)
+    # ---- abutments: a wall along the edge of the road below, where the bank under a bridge steps up behind it ----
+    abutments = []
+    for ln in below:
+        for side, edge in zip((1, -1), ln.edge):
+            put = lambda o: (ln.x + ln.nx * side * (edge + o), ln.y + ln.ny * side * (edge + o))  # noqa: E731
+            x, y = put(1.5)
+            top, near = np.full(len(x), np.nan), np.full(len(x), np.inf)
+            for k in deck_tree.query(ln.geom, predicate="dwithin", distance=60.0):
+                d, pts = decks[k], shapely.points(x, y)
+                if d["kind"] == "path" or (d["record"] or {}).get("type", "").startswith(("Arch", "Frame")):
+                    continue
+                gap = shapely.distance(pts, d["ring"])
+                h = deck_height(d, x, y)
+                on = (gap < 14) & (gap < near) & (h - ln.z > 9)
+                top[on], near[on] = h[on] - 0.3, gap[on]
+            on = np.isfinite(top)
+            if not on.any():
+                continue
+            i = np.nonzero(on)[0]
+            bank = np.max([fine(*(v[i] for v in put(o))) for o in (16, 21)], axis=0)
+            # A wing wall comes down past the deck.
+            top[i] = np.where(near[i] == 0, np.where(bank > ln.z[i] + 4, top[i], -np.inf), np.minimum(bank, ln.z[i] + (top[i] - ln.z[i]) * (1 - near[i] / 20)))
+            i = i[top[i] > ln.z[i] + 3]
+            for run in np.split(i, np.nonzero(np.diff(i) > 1)[0] + 1):
+                if len(run) > 1 and (near[run] == 0).any():
+                    abutments.append([round(v * 10) for v in np.column_stack([x[run], y[run], ln.z[run] - 1, top[run]]).ravel()])
     # ---- buildings over a low line ----
     over = []
     for k, foot in enumerate(feet):
@@ -786,6 +956,9 @@ def build():
             continue
         near = beds.query(d["ring"], predicate="intersects")
         low = shapely.union_all(beds.geometries[near]) if len(near) else shapely.Polygon()
+        below = [every[k] for k in near if every[k].geom.intersection(d["ring"]).length > 20]
+        if d["record"]:         # piers are on record: they may stand right beside the pavement, on a median, say
+            low = shapely.union_all([ln.geom.buffer(ln.half + 1 - 3 * (ln.kind == "rail"), cap_style="flat") for ln in below])
         # Opened by half a foot, so that no sliver joins the sidewalk of one side to the other's.
         walk = d["ring"].difference(d["road"]).buffer(-0.6, join_style="mitre").buffer(0.6, join_style="mitre") if d["kind"] == "road" else shapely.Polygon()
         walk = shapely.union_all([g for g in shapely.get_parts(walk) if g.area > 40])
@@ -797,9 +970,9 @@ def build():
             west = 1 if d["heading"][0] < 0 else -1
             stone = dict(arches=[[round(float(r[k]) * 10 * (west if k == "centre_ft" else 1)) for k in ("centre_ft", "span_ft", "radius_ft", "crown_ft")]
                                  for r in csv.DictReader(ARCHES.read_text(encoding="utf-8").splitlines())])
-        lit.append(dict(**stone, kind=d["kind"], ring=tenths(d["ring"])[0][0], road=tenths(d["road"]), walk=tenths(walk),
+        lit.append(dict(**stone, **built(d, every), kind=d["kind"], ring=tenths(d["ring"])[0][0], road=tenths(d["road"]), walk=tenths(walk),
                         curbs=[[round(v * 10) for v in shapely.get_coordinates(c).ravel()] for c in shapely.get_parts(curbs) if c.length > 6]
-                        if curbs is not None else [], along=[round(v, 3) for v in d["heading"]], piers=piers(d, low, ground),
+                        if curbs is not None else [], along=[round(v, 3) for v in d["heading"]], piers=piers(d, low, ground, [ln.geom for ln in below]),
                         posts=[[i, j, round(z * 10)] for (i, j), z in sorted(d["at"].items())]))
     out = []
     for i, j in cells:
@@ -818,7 +991,7 @@ def build():
               "a wall), west to east and south to north, each the difference from the post before it (a row's first from the row before)",
         cells=out, over=over,
         walls=[[round(v * 10) for v in np.column_stack([w.x, w.y, w.low, w.high]).ravel()] for w in fronts],
-        decks=lit,
+        abutments=abutments, decks=lit,
         tracks=[dict(shape=n, route=ln.name, line=[round(v * 10) for v in np.column_stack([ln.x, ln.y]).ravel()],
                      z=[round(v * 10) for v in ln.z], deck=[int(v) for v in ln.deck]) for n, ln in enumerate(tracks)]))
     check()
@@ -833,7 +1006,7 @@ def check():
     if any(not len(t["z"]) == len(t["deck"]) == len(t["line"]) // 2 for t in d["tracks"]):
         raise SystemExit("FAIL a track in grades.json.gz has a point without a height")
     print(f"{GRADES.relative_to(ROOT).as_posix()}: {len(d['cells']):,} fine squares, {len(d['decks'])} decks, {len(d['tracks'])} tracks, "
-          f"{len(d['over'])} buildings over a road or track, {len(d['walls'])} walls, {GRADES.stat().st_size:,} bytes")
+          f"{len(d['over'])} buildings over a road or track, {len(d['walls'])} walls, {len(d['abutments'])} abutments, {GRADES.stat().st_size:,} bytes")
 
 
 def main(argv=None):
