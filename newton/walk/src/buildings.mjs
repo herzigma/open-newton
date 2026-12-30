@@ -24,7 +24,9 @@ import {shapeTable, classOf, frontsTable, lookOf, plan, streetIndex, frontWall, 
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
-import {art} from "../../../viewer/architecture.js";
+import {landmarkMaterials} from "./landmark-kit.mjs";
+import {landmarkMeshes, landmarkOf} from "./landmarks.mjs";
+import {art, shadeArchitecture} from "../../../viewer/architecture.js";
 
 const FRONTS = "../../data/newton/walk/fronts/fronts.json.gz";
 // Business names recorded in OpenStreetMap (newton_walk/signs.py), lettered on the nearest sign board.
@@ -56,7 +58,7 @@ export function createBuildings(ctx) {
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
   };
   for (const m of Object.values(materials)) m.userData.shared = true;
-  let walls = null;
+  let walls = null, stonework = null;
   const byTile = new Map(), plansByTile = new Map();
   let fronts = null, index = null;
   let signs = [], shapes = new Map();
@@ -237,6 +239,9 @@ export function createBuildings(ctx) {
             `"${p.trade.style}" as illustration` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
             `name its board reads "${p.trade.word}", the trade from that Style, not a business name.` : ".");
         }
+        p.mark = landmarkOf(info?.loc, info?.main);
+        if (p.mark) p.record.illustration = `Its parts are placed and sized from the laser survey. What they are comes from its ${p.mark.source}. ` +
+          "Window panes, moldings and colors are illustration.";
         planned.push(p);
       }
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board.
@@ -251,11 +256,14 @@ export function createBuildings(ctx) {
               "point; typeface and colors are illustration.";
           }
       }
-      if (planned.length) {
-        const shell = shellMeshes(THREE, planned, walls, t.key);
-        group.add(shell);
+      // A landmark is put together from its own parts (landmarks.mjs); the rest by the general rules.
+      const usual = planned.filter(p => !p.mark);
+      if (usual.length) group.add(shellMeshes(THREE, usual, walls, t.key));
+      for (const p of planned) if (p.mark) {
+        stonework ??= landmarkMaterials(THREE, walls, shadeArchitecture, Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()));
+        group.add(landmarkMeshes(THREE, p.mark, stonework, p.record));
       }
-      plansByTile.set(t.key, planned);
+      plansByTile.set(t.key, usual);
       relief.dirty = true;
     }
     let recs = planned.map(p => p.record);
