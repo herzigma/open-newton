@@ -249,19 +249,22 @@ export function landmarkMaterials(THREE, mats, shade, anisotropy = 8) {
   picture.polygonOffset = true;
   picture.polygonOffsetFactor = picture.polygonOffsetUnits = -2;
   return {brick: mats.plain("brick"), boards: mats.plain("boards"), shingle: mats.plain("shingle"), stucco: mats.plain("stucco"),
-    ashlar: make(stonework(THREE, "ashlar", anisotropy)), rubble: make(stonework(THREE, "rubble", anisotropy)), plain: mats.trim, slate: mats.roof, flat: mats.flat, picture};
+    tan: mats.plain("tan"), ashlar: make(stonework(THREE, "ashlar", anisotropy)), rubble: make(stonework(THREE, "rubble", anisotropy)), plain: mats.trim, slate: mats.roof, flat: mats.flat, picture};
 }
 
-const TILE = {brick: [8.1, 10.5], boards: [8.1, 10.5], shingle: [8.1, 10.5], stucco: [8, 8], ashlar: [8, 8], rubble: [8, 8], plain: [8, 8], slate: [10, 8], flat: [12, 12]};
+const TILE = {brick: [8.1, 10.5], tan: [8.1, 10.5], boards: [8.1, 10.5], shingle: [8.1, 10.5], stucco: [8, 8], ashlar: [8, 8], rubble: [8, 8], plain: [8, 8], slate: [10, 8], flat: [12, 12]};
 
 /**
  * Collects a landmark's faces. origin [x, y] and turn (radians, counter-clockwise from east) place its frame; `level` is
- * the elevation of z = 0, and `foot` is where the ground lies. `finish()` returns the meshes.
+ * the elevation of z = 0, and `foot` is about where the ground lies; `land(x, y)` is the ground itself, where it is known.
+ * `finish()` returns the meshes.
  */
-export function kit(THREE, {origin, turn, level, foot = 0}) {
+export function kit(THREE, {origin, turn, level, foot = 0}, land = null) {
   const cu = Math.cos(turn), su = Math.sin(turn), buckets = new Map(), c = new THREE.Color();
   const world = ([u, v, z]) => [origin[0] + u * cu - v * su, origin[1] + u * su + v * cu, z + level];
-  const CLEAR = -99;
+  const CLEAR = -999;
+  /** The ground at a point of the building's own frame. */
+  const ground = (u, v) => (land ? land(origin[0] + u * cu - v * su, origin[1] + u * su + v * cu) - level : foot);
   let base = CLEAR; // z of the foot of the wall being drawn, for the shade there; CLEAR for whatever does not stand on the ground
   function put(mat, pts, uvs, color) {
     if (!buckets.has(mat)) buckets.set(mat, {pos: [], uv: [], col: [], wb: []});
@@ -269,7 +272,7 @@ export function kit(THREE, {origin, turn, level, foot = 0}) {
     c.set(color);
     pts.forEach((p, k) => {
       const [x, y, z] = world(p);
-      b.pos.push(x, z, -y); b.uv.push(uvs[k][0], uvs[k][1]); b.col.push(c.r, c.g, c.b); b.wb.push(base + level);
+      b.pos.push(x, z, -y); b.uv.push(uvs[k][0], uvs[k][1]); b.col.push(c.r, c.g, c.b); b.wb.push(base === CLEAR ? base : (land ? land(x, y) : base + level) - 1.5);
     });
   }
   /** A flat face through 3D points, counter-clockwise from outside; uv from the distance along its level line and up its slope. */
@@ -292,6 +295,24 @@ export function kit(THREE, {origin, turn, level, foot = 0}) {
     base = z0 < foot ? foot : CLEAR;
     face(mat, color, [[...a, z0], [...b, z0], [...b, z1b], [...a, z1]].filter((p, k, q) => k === 0 || Math.hypot(p[0] - q[k - 1][0], p[1] - q[k - 1][1], p[2] - q[k - 1][2]) > 0.01));
     base = CLEAR;
+  }
+  /** An upright face over the line a to b with an uneven foot and top: rows of [feet along, foot, top]. */
+  function upright(mat, color, a, b, rows) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, P = (s, z) => [a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l, z], pts = [];
+    const add = p => { const q = pts.at(-1); if (!q || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.02) pts.push(p); };
+    base = rows[0][1] < foot ? foot : CLEAR;
+    for (const [s, z] of rows) add(P(s, z));
+    for (const [s, , z] of [...rows].reverse()) add(P(s, z));
+    if (pts.length > 2) face(mat, color, pts);
+    base = CLEAR;
+  }
+  /** A board or coping along the sloping top of a wall, from s0 at height h0 to s1 at h1, `deep` out and `thick` high. */
+  function rake(mat, color, a, b, s0, h0, s1, h1, deep, thick) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [e[1], -e[0]], P = (s, o, z) => [a[0] + e[0] * s + n[0] * o, a[1] + e[1] * s + n[1] * o, z];
+    const A = [P(s0, deep, h0 - thick), P(s1, deep, h1 - thick), P(s1, deep, h1 + 0.15), P(s0, deep, h0 + 0.15)], B = [P(s0, -0.3, h0 - thick), P(s1, -0.3, h1 - thick), P(s1, -0.3, h1 + 0.15), P(s0, -0.3, h0 + 0.15)];
+    face(mat, color, A);
+    face(mat, color, [A[3], A[2], B[2], B[3]]);
+    face(mat, color, [B[0], B[1], A[1], A[0]]);
   }
   /** Walls round a ring of [u, v], counter-clockwise. */
   const walls = (mat, color, ring, z0, z1) => ring.forEach((p, k) => wall(mat, color, p, ring[(k + 1) % ring.length], z0, z1));
@@ -403,5 +424,5 @@ export function kit(THREE, {origin, turn, level, foot = 0}) {
     }
     return out;
   }
-  return {put, face, wall, walls, rect, box, along, picture, row, prism, dome, column, balustrade, quoins, gable, hip, pediment, finish};
+  return {ground, put, face, wall, upright, rake, walls, rect, box, along, picture, row, prism, dome, column, balustrade, quoins, gable, hip, pediment, finish};
 }

@@ -5,7 +5,7 @@ import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
 import {COMMERCIAL, frontSegments, frontsTable, frontWall, joinedTo, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
 import {bridgeMeshes, design, openings} from "../newton/walk/src/bridges.mjs";
-import {landmarkMeshes, landmarkOf} from "../newton/walk/src/landmarks.mjs";
+import {landmarkMeshes, landmarkOf, setLandmarks} from "../newton/walk/src/landmarks.mjs";
 import {joinCells} from "../newton/walk/src/data.mjs";
 import {gradesTable, heightTable, inRings, terrain} from "../newton/walk/src/geo.mjs";
 import {settle} from "../newton/walk/src/green-plan.mjs";
@@ -392,7 +392,7 @@ test("streets go on past the city line, and a highway's curb keeps to its level 
 test("a landmark stands on its own outline, at its measured height", async t => {
   const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
   if (!THREE) return t.skip("needs npm ci --prefix viewer");
-  const mark = landmarkOf("F_735080_2948099"), group = landmarkMeshes(THREE, mark, {}, {}), box = new THREE.Box3(); // City Hall
+  const mark = landmarkOf(0, "F_735080_2948099"), group = landmarkMeshes(THREE, mark, {}, {}), box = new THREE.Box3(); // City Hall
   let triangles = 0;
   group.traverse(m => {
     if (!m.geometry) return;
@@ -405,4 +405,26 @@ test("a landmark stands on its own outline, at its measured height", async t => 
   // The outline runs from 248 ft west to 22 ft east and from 16 ft south to 225 ft north; the front steps reach 21 ft further.
   assert.ok(box.min.x > -275 && box.max.x < 26 && -box.max.z > -20 && -box.min.z < 228, `it runs past its lot: ${box.min.toArray()} ${box.max.toArray()}`);
   assert.ok(box.max.y > 235 && box.max.y < 252, `its finial is at ${box.max.y} ft`); // the highest return is 241 ft
+});
+
+test("every measured landmark can be drawn inside its own outline", async t => {
+  const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
+  if (!THREE) return t.skip("needs npm ci --prefix viewer");
+  const marks = [...setLandmarks(load("walk/fronts/landmarks.json.gz")).values()];
+  assert.ok(marks.length > 60, `${marks.length} landmarks`);
+  for (const m of marks) {
+    const box = new THREE.Box3();
+    let triangles = 0;
+    landmarkMeshes(THREE, m, {}, {}).traverse(q => {
+      if (!q.geometry) return;
+      const p = q.geometry.attributes.position.array;
+      assert.ok(p.every(Number.isFinite), `${m.name}: a corner without a place`);
+      triangles += p.length / 9;
+      box.union(new THREE.Box3().setFromBufferAttribute(q.geometry.attributes.position));
+    });
+    assert.ok(triangles > 40 && triangles < 40000, `${m.name}: ${triangles} triangles`);
+    const high = Math.max(...m.faces.flatMap(f => f.filter((_, i) => i % 3 === 2)), ...m.towers.map(w => w[4])) / 10;
+    assert.ok(high < 215 && box.max.y - m.level < high + 16, `${m.name} is ${high} ft high and drawn ${(box.max.y - m.level).toFixed(0)}`);
+    assert.ok(m.front !== null, `${m.name} has no front`);
+  }
 });

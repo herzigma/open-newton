@@ -25,7 +25,7 @@ import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {landmarkMaterials} from "./landmark-kit.mjs";
-import {landmarkMeshes, landmarkOf} from "./landmarks.mjs";
+import {landmarkMeshes, landmarkOf, setLandmarks} from "./landmarks.mjs";
 import {art, shadeArchitecture} from "../../../viewer/architecture.js";
 
 const FRONTS = "../../data/newton/walk/fronts/fronts.json.gz";
@@ -34,6 +34,8 @@ const FRONTS = "../../data/newton/walk/fronts/fronts.json.gz";
 const ROOFS = "../../data/newton/walk/fronts/roofs.json.gz";
 const WALLS = "../../data/newton/walk/fronts/walls.json.gz";
 const SIGNS = "../../data/newton/walk/fronts/signs.json.gz";
+// Churches, synagogues and other landmarks, measured face by face (newton_walk/landmarks.py).
+const LANDMARKS = "../../data/newton/walk/fronts/landmarks.json.gz";
 
 export function createBuildings(ctx) {
   const {THREE, data} = ctx;
@@ -73,6 +75,8 @@ export function createBuildings(ctx) {
       .catch(err => console.warn("Newton roof shapes not loaded; roofs are drawn from the assessor style.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Newton sign names not loaded; sign boards stay plain.", err)),
+    fetch(LANDMARKS).then(gunzip).then(setLandmarks)
+      .catch(err => console.warn("Newton landmarks not loaded; they are drawn by the general rules.", err)),
   ]);
 
   // ---------- relief near the walker ----------
@@ -239,9 +243,14 @@ export function createBuildings(ctx) {
             `"${p.trade.style}" as illustration` + (p.tradeSeg ? `; where OpenStreetMap records no business ` +
             `name its board reads "${p.trade.word}", the trade from that Style, not a business name.` : ".");
         }
-        p.mark = landmarkOf(info?.loc, info?.main);
-        if (p.mark) p.record.illustration = `Its parts are placed and sized from the laser survey. What they are comes from its ${p.mark.source}. ` +
-          "Window panes, moldings and colors are illustration.";
+        p.mark = landmarkOf(b[0], info?.loc, info?.main);
+        if (p.mark) {
+          const m = p.mark, wall = m.wall && m.wall[0].toUpperCase() + m.wall.slice(1);
+          p.record.illustration = (!m.runs ? `Its parts are placed and sized from the laser survey. What they are comes from its ${m.source}. `
+            : "Its roof, walls and towers are shaped from the laser survey. " + (wall ? `${wall} walls: ${m.source}. ` : "No source found names its walls, so they are drawn in brick. ") +
+              (m.style ? `Style on record: ${m.style}${m.built ? ", " + m.built : ""} (Massachusetts Historical Commission). ` : "")) +
+            "Windows, doors, moldings and colors are illustration.";
+        }
         planned.push(p);
       }
       // Names recorded in OpenStreetMap whose point lies in this tile go on the nearest sign board.
@@ -259,9 +268,9 @@ export function createBuildings(ctx) {
       // A landmark is put together from its own parts (landmarks.mjs); the rest by the general rules.
       const usual = planned.filter(p => !p.mark);
       if (usual.length) group.add(shellMeshes(THREE, usual, walls, t.key));
-      for (const p of planned) if (p.mark) {
+      for (const [k, p] of planned.entries()) if (p.mark && planned.findIndex(o => o.mark === p.mark) === k) {
         stonework ??= landmarkMaterials(THREE, walls, shadeArchitecture, Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()));
-        group.add(landmarkMeshes(THREE, p.mark, stonework, p.record));
+        group.add(landmarkMeshes(THREE, p.mark, stonework, p.record, ground));
       }
       plansByTile.set(t.key, usual);
       relief.dirty = true;

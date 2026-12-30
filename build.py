@@ -58,6 +58,8 @@ def main():
     run("-m", "layers.stopcheck", FEED, L + "boundary.geojson", L + "service-shapes.json", L + "bus-routes.json", "--write", L + "stop-check.json")
     run("-m", "layers.transit_page")
     run("-m", "newton_walk.build")
+    if a.lidar:
+        run("-m", "newton_walk.landmarks")
     run("newton/map/build.py")
     run("newton/old-maps/build.py")
     run("newton/home/build.py")

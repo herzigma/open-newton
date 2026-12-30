@@ -18,6 +18,8 @@ Snapshot `newton-2026-12-28`. Every file here is built by the commands in the [m
 | `walk/ground/beyond.json.gz` | Streets just past the city line, so bridges and roads don't end in grass (widths are estimates) | OpenStreetMap contributors, extract of December 30, 2026 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `layers/` | Ground elevation, rail lines, bus routes, stations | USGS 3DEP and the MBTA schedule feed | Public domain; [MBTA developer license](https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf) |
 | `landmarks.csv` | Wall material for a few landmarks, and the number of stories for one (each with a published source), plus which ones get drawn as public buildings instead of shops | National Register nomination forms | Public record |
+| `landmark-buildings.csv` | 66 churches, synagogues, libraries, and other landmarks, with style, date, architect, wall material, and the measured place and size of each steeple | Wall materials from the source named in each row. Styles, dates, and architects from the [MHC Historic Inventory](https://www.mass.gov/info-details/massgis-data-mhc-historic-inventory) (Massachusetts Historical Commission, through MassGIS) | Public record |
+| `walk/fronts/landmarks.json.gz` | Roof, walls, and steeple of each of those landmarks, one flat face at a time | Measured by `newton_lidar.landmarks` from the same LiDAR, on MassGIS outlines | Public domain; outlines are public record |
 | `echo-bridge.csv` | Size of each Echo Bridge arch, from an 1870s engineer's report | [National Register form](https://npgallery.nps.gov/GetAsset/353ae508-cc51-4caa-a5fb-bfc52f5e142a) that copies the report | Public record |
 | `walk/` | The Walk's tiles and small files made from the tables above | As above | As above |
 
@@ -35,6 +37,7 @@ Owner names and addresses, assessed values, sale prices and dates, and the names
 - The laser survey was flown before leaf-out, so it under-counts small and thin trees. It doesn't record species, either.
 - About half the sidewalks come from state records instead of someone mapping them. They can sit a few feet off, and for about 5% of all sidewalks we're estimating where they go.
 - Bridge decks, roads, tracks, and banks sit at measured heights. State and federal records say what 74 of the 106 bridges are built of, and how many spans 63 of them have. The railings, the abutments, and the exact shapes of beams and arches are drawn to look right.
+- No source we found names the walls of 9 of the 66 landmarks, so those are drawn in brick. On every landmark, windows, doors, and trim are drawn to suit its recorded style. A steep roof slope that faced away from the plane sometimes sent nothing back, and we filled those in to match the opposite slope.
 - Any bridge built after the 2021 flight isn't there, including the new path beside the Needham Street bridge.
 - The ground is built from points 6 to 12 ft apart near the Pike, the tracks, and the water, and 125 ft apart everywhere else, so small walls and steps get smoothed away.
 - Newton keeps a street tree inventory, and the City released a 2022 copy through a [public records request](https://www.muckrock.com/foi/newton-18/press-inquiry-tree-inventory-153192/). It would add species, but that site doesn't let a script download it.
