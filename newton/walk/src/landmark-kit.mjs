@@ -331,6 +331,13 @@ export function kit(THREE, {origin, turn, level, foot = 0}, land = null) {
     face(mat, color, r.map(p => [...p, z1]));
     face(mat, color, [...r].reverse().map(p => [...p, z0]));
   }
+  /** A square timber from point p to point q, w thick. */
+  function beam(mat, color, p, q, w) {
+    const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], h = Math.hypot(d[0], d[1]), l = Math.hypot(h, d[2]) || 1;
+    const e = h > 0.01 ? [-d[1] / h, d[0] / h, 0] : [1, 0, 0], f = [(d[1] * e[2] - d[2] * e[1]) / l, (d[2] * e[0] - d[0] * e[2]) / l, (d[0] * e[1] - d[1] * e[0]) / l];
+    const P = (o, i, j) => o.map((c, k) => c + (e[k] * i + f[k] * j) * w / 2), ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    ring.forEach(([i, j], k) => { const [m, n] = ring[(k + 1) % 4]; face(mat, color, [P(p, i, j), P(p, m, n), P(q, m, n), P(q, i, j)]); });
+  }
   /** A picture from the sheet on the wall line a to b: its middle s ft along, its foot at z, w wide and h high. */
   function picture(name, a, b, s, z, w, h, out = 0.12, color = "#ffffff") {
     const cell = CELLS[name], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [e[1], -e[0]];
@@ -424,5 +431,5 @@ export function kit(THREE, {origin, turn, level, foot = 0}, land = null) {
     }
     return out;
   }
-  return {ground, put, face, wall, upright, rake, walls, rect, box, along, picture, row, prism, dome, column, balustrade, quoins, gable, hip, pediment, finish};
+  return {ground, put, face, wall, upright, rake, walls, rect, box, along, beam, picture, row, prism, dome, column, balustrade, quoins, gable, hip, pediment, finish};
 }

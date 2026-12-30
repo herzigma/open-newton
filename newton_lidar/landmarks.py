@@ -420,15 +420,17 @@ def runs(faces, domain):
     return out
 
 
-def measure(points, outline, known=None):
+def measure(points, outline, known=None, walls=None):
     """Everything about one building: its frame, faces, upright runs and towers. points: east, north, height, class. known:
-    [(east, north, width, shaft, top)] of a steeple read from the returns by eye, where a tree beside it blurs the search."""
+    [(east, north, width, shaft, top)] of a steeple read from the returns by eye, where a tree beside it blurs the search.
+    walls: where the outer walls stand when that is well inside the edge of the roof, as at a railroad station. The outline
+    is then the roof's own edge, read from these returns, and `rims` has the runs of that edge."""
     import shapely
     ground = float(np.median(points[points[:, 3] == 2][:, 2]))
     h, cls = points[:, 2] - ground, points[:, 3]
-    roof = (cls == 6) & (h > 5)
+    roof = (cls == 6) & (h > (2 if walls is not None else 5))
     six = points[roof]
-    move = fit_shift(outline, six[:, 0], six[:, 1])
+    move = (0.0, 0.0) if walls is not None else fit_shift(outline, six[:, 0], six[:, 1])
     turn = main_turn(outline)
     centre = np.array(shapely.get_coordinates(outline.centroid)[0])
     R = np.array([[math.cos(turn), math.sin(turn)], [-math.sin(turn), math.cos(turn)]])
@@ -444,7 +446,7 @@ def measure(points, outline, known=None):
     else:
         found = [dict(zip("uv", R @ (np.array([e, n]) - move - centre)), w=w, shaft=shaft, top=high, over=1.0) for e, n, w, shaft, high in known]
     ok = roof & shapely.contains_xy(domain.buffer(2), u, v)
-    out = []
+    out, rims = [], []
     for part in shapely.get_parts(domain):
         mine = ok & shapely.contains_xy(part.buffer(2), u, v)
         for t in found:
@@ -455,8 +457,14 @@ def measure(points, outline, known=None):
         odd = np.isin(cls, (1, 5)) & (h > 12)
         label, planes, u0, v0 = faces(u[mine], v[mine], h[mine], part, (u[odd], v[odd], h[odd]))
         got = polygons(label, planes, u0, v0, part)
-        out.append((part, got, runs(got, part)))
-    return dict(ground=ground, turn=turn, centre=centre, top=top, towers=found, parts=out)
+        up = runs(got, part)
+        if walls is not None:
+            core = shapely.transform(walls, lambda q: (q - centre) @ R.T).intersection(part)
+            under = [(q, p) for g, p in got for q in shapely.get_parts(g.intersection(core)) if q.geom_type == "Polygon" and q.area > 1]
+            rims += [r for r in up if r["outer"]]
+            up = [r for r in runs(under, core) if r["outer"]] + [r for r in up if not r["outer"]]
+        out.append((part, got, up))
+    return dict(ground=ground, turn=turn, centre=centre, top=top, towers=found, parts=out, rims=rims)
 
 
 def _read(args):

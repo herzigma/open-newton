@@ -260,6 +260,7 @@ const LOOKS = {
   classical: {win: "arched", great: "palladian", door: "door", hall: "sash", slim: 0.46},
   plain: {win: "sash", great: "palladian", door: "door", hall: "sash", slim: 0.5},
   modern: {win: "strip", great: "glasswall", door: "door", hall: "strip", slim: 0.5},
+  station: {win: "sash", great: "sash", door: "door", hall: "sash", slim: 0.5, tint: "#c39a80"},
 };
 const FOOT = -22; // ft a wall goes on down below the level it was measured from
 
@@ -276,11 +277,13 @@ function measured(mark) {
     }
     mark.runs.forEach((r, i) => upright(r, i === mark.front));
     for (const t of mark.towers) tower(t.slice(0, 5).map(v => v / 10), t[5]);
+    if (mark.rims) station();
 
     function upright(run, front) {
       const [ax, ay, bx, by, outer, slope] = run, a = [ax / 10, ay / 10], b = [bx / 10, by / 10], L = Math.hypot(b[0] - a[0], b[1] - a[1]), rows = [];
       for (let i = 6; i < run.length; i += 3) rows.push([run[i] / 10, outer ? FOOT : run[i + 1] / 10, run[i + 2] / 10]);
-      k.upright(skin, wallTone, a, b, rows);
+      const cheek = !outer && mark.rims; // the side of a dormer
+      k.upright(cheek ? "shingle" : skin, cheek ? "#8d7d6e" : wallTone, a, b, rows);
       const at = (s, j) => {
         let i = 1;
         while (i < rows.length - 1 && rows[i][0] < s) i++;
@@ -294,16 +297,20 @@ function measured(mark) {
       // The edge of the roof: a gutter or a coping along a level top, a board or coping up a gable.
       for (let i = 0; i + 1 < rows.length; i++) {
         const [s0, , h0] = rows[i], [s1, , h1] = rows[i + 1];
-        if (s1 - s0 < 0.8) continue;
-        k.rake("plain", trimTone, a, b, s0, h0, s1, h1, wood ? 0.9 : 0.55, wood ? 0.9 : 0.7);
+        if (s1 - s0 < 0.8 || (outer && mark.rims) || (cheek && Math.max(h0 - rows[i][1], h1 - rows[i + 1][1]) < 1.6)) continue;
+        k.rake("plain", cheek ? "#8f806e" : trimTone, a, b, s0, h0, s1, h1, wood ? 0.9 : 0.55, wood ? 0.9 : 0.7);
       }
       // A picture, if it fits under the roof and over whatever stands before the wall.
       const put = (name, s, z, w, h, least = 0.6) => {
         const room = Math.min(top(s - w / 2), top(s), top(s + w / 2)) - 1.3 - z, tall = Math.min(h, room);
         if (s - w / 2 < 0.8 || s + w / 2 > L - 0.8 || tall < least * h || z < Math.max(low(s - w / 2), low(s + w / 2)) + (outer ? 0 : 1)) return false;
-        k.picture(name, a, b, s, z, w, tall);
+        k.picture(name, a, b, s, z, w, tall, undefined, look.tint);
         return true;
       };
+      if (outer && mark.rims && L > 6) { // brownstone at the corners, and in courses under and over the windows
+        for (const end of [1, -1]) k.quoins(trimTone, a, b, g, eave - 1, end);
+        for (const z of [g + 2, g + 10.2]) if (z < eave - 1.4) k.along("plain", trimTone, a, b, 0, L, -0.1, 0.14, z, z + 0.7);
+      }
       if (outer && !wood && L > 6) k.along(skin, wallTone, a, b, 0, L, 0, 0.35, FOOT, g + 1.6);
       const mid = L / 2, gable = L > 15 && highest - eave > 4 && Math.abs(peak() - mid) < 0.25 * L, steep = slope >= 3.5 && mark.kind === "worship" && look !== LOOKS.modern && look !== LOOKS.plain;
       if (!outer) return inner();
@@ -377,6 +384,11 @@ function measured(mark) {
       /** A wall that rises over a lower roof: a clerestory, the end of a higher roof, or the side of a broad tower. */
       function inner() {
         const foot = Math.max(low(1), low(mid), low(L - 1)), rises = Math.min(top(1), top(mid), top(L - 1)) - foot;
+        if (cheek) { // a row of small windows under the roof of a dormer that looks along the building's short side
+          const up = Math.max(rises, gable ? highest - foot - 3 : 0), n = gable ? 3 : Math.floor((L - 1.5) / 4.2);
+          if (L > 7 && up > 2.8 && L > Math.min(16, 6 + up)) for (let i = 0; i < n; i++) put("sash", (gable ? peak() : mid) + (i - (n - 1) / 2) * 4.2, foot + 1, 3, Math.min(4.6, up - 1.4), 0.3);
+          return;
+        }
         if (L < 6 || (rises < 6.5 && !gable)) return;
         if (gable && steep && highest - foot > 16) { // a gable over a porch or an aisle has the great window
           const w = Math.min(0.36 * L, 15), h = Math.min(w * (look.rose ? 1.25 : 1.5), highest - foot - 8);
@@ -392,11 +404,114 @@ function measured(mark) {
       }
     }
 
+    /**
+     * What makes a Boston and Albany station: a roof that reaches far out over its walls, on timber brackets, or on posts
+     * where it reaches farthest; canopies along the platform; stone chimneys.
+     */
+    function station() {
+      const timber = "#a48a69", board = "#c3ad8b", lines = mark.rims.map(line), stands = mark.runs.filter(r => r[4]).map(line);
+      for (const ring of mark.faces) { // the boarding under the eaves
+        const pts = [];
+        for (let i = 0; i < ring.length; i += 3) pts.unshift([ring[i] / 10, ring[i + 1] / 10, ring[i + 2] / 10 - 0.6]);
+        k.face("plain", timber, pts);
+      }
+      for (const {a, b, rows} of lines) for (let i = 0; i + 1 < rows.length; i++) if (rows[i + 1][0] - rows[i][0] > 0.4) k.rake("plain", board, a, b, rows[i][0], rows[i][1], rows[i + 1][0], rows[i + 1][1], 0.3, 0.9);
+      const DEEP = 8.6;
+      for (const {a, b, rows, l, e} of stands) {
+        const n = Math.max(1, Math.round((l - 2) / 9.5));
+        if (l > 5) for (let i = 0; i <= n; i++) {
+          const s = 1 + ((l - 2) * i) / n, p = [a[0] + e[0] * s, a[1] + e[1] * s], out = [e[1], -e[0]], hit = reach(p, out);
+          if (!hit || hit.d < 2.2 || hit.d > DEEP) continue;
+          const z = height(rows, s), q = [p[0] + out[0] * (hit.d - 0.9), p[1] + out[1] * (hit.d - 0.9)];
+          k.beam("plain", timber, [...p, z - 1], [...q, hit.z - 0.9], 0.55);
+          k.beam("plain", timber, [...p, Math.min(z, hit.z) - 4.6], [...q, hit.z - 1], 0.6);
+        }
+      }
+      for (const {a, b, rows, l, e} of lines) {
+        if (l < 6) continue;
+        const n = Math.max(1, Math.round((l - 3) / 13));
+        for (let i = 0; i < n + 1; i++) {
+          const s = 1.5 + ((l - 3) * i) / n, p = [a[0] + e[0] * s - e[1] * 1.4, a[1] + e[1] * s + e[0] * 1.4], z = height(rows, s);
+          if (Math.min(...stands.map(w => apart(p, w))) > DEEP - 1.4) post(p, e, z - 0.5, [1, -1].filter(d => s + d * 5 > 0 && s + d * 5 < l), 3.6);
+        }
+      }
+      for (const c of mark.canopies) canopy(...c.map(v => v / 10));
+      for (const [u, v, w, top] of mark.chimneys.map(c => c.map(x => x / 10))) {
+        k.box(skin, wallTone, u - w / 2, v - w / 2, u + w / 2, v + w / 2, top - 16, top - 0.7);
+        k.box("plain", trimTone, u - w / 2 - 0.3, v - w / 2 - 0.3, u + w / 2 + 0.3, v + w / 2 + 0.3, top - 0.7, top);
+      }
+
+      function line(run) {
+        const a = [run[0] / 10, run[1] / 10], b = [run[2] / 10, run[3] / 10], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, rows = [];
+        for (let i = 6; i < run.length; i += 3) rows.push([run[i] / 10, run[i + 2] / 10]);
+        return {a, b, rows, l, e: [(b[0] - a[0]) / l, (b[1] - a[1]) / l]};
+      }
+      function height(rows, s) {
+        let i = 1;
+        while (i < rows.length - 1 && rows[i][0] < s) i++;
+        const [p, q] = [rows[i - 1], rows[i]], t = q[0] - p[0] < 0.05 ? 1 : Math.max(0, Math.min(1, (s - p[0]) / (q[0] - p[0])));
+        return p[1] + (q[1] - p[1]) * t;
+      }
+      /** How far the roof reaches out from a point, and how high its edge is there. */
+      function reach(p, out) {
+        let best = null;
+        for (const {a, l, e, rows} of lines) {
+          const det = e[0] * out[1] - e[1] * out[0], x = p[0] - a[0], y = p[1] - a[1];
+          if (Math.abs(det) < 0.2) continue;
+          const s = (x * out[1] - y * out[0]) / det, d = (x * e[1] - y * e[0]) / det;
+          if (s > -0.5 && s < l + 0.5 && d > 0 && (!best || d < best.d)) best = {d, z: height(rows, s)};
+        }
+        return best;
+      }
+      function apart(p, {a, e, l}) {
+        const s = Math.max(0, Math.min(l, (p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]));
+        return Math.hypot(p[0] - a[0] - e[0] * s, p[1] - a[1] - e[1] * s);
+      }
+      /** A post up to z, with braces along e. */
+      function post(p, e, z, braces, long) {
+        const foot = k.ground(...p) - 0.5;
+        if (z - foot < 5) return;
+        k.box("plain", board, p[0] - 0.45, p[1] - 0.45, p[0] + 0.45, p[1] + 0.45, foot, z);
+        for (const d of braces) k.beam("plain", board, [...p, z - long], [p[0] + e[0] * d * long, p[1] + e[1] * d * long, z - 0.1], 0.5);
+      }
+      /** A gabled roof over a platform on one row of posts, or, with nothing to its left, a roof that leans on the wall there. */
+      function canopy(u0, v0, u1, v1, ridge, edge, left, right) {
+        const l = Math.hypot(u1 - u0, v1 - v0), e = [(u1 - u0) / l, (v1 - v0) / l], P = (s, o, z) => [u0 + e[0] * s + e[1] * o, v0 + e[1] * s - e[0] * o, z], hip = Math.min(right, l / 3) * 0.8;
+        const slope = (mat, tone, dz, turn) => {
+          const quads = [[P(0, right, edge), P(l, right, edge), P(l - hip, 0, ridge), P(hip, 0, ridge)], [P(0, -left, edge), P(0, right, edge), P(hip, 0, ridge)], [P(l, right, edge), P(l, -left, edge), P(l - hip, 0, ridge)]];
+          if (left) quads.push([P(l, -left, edge), P(0, -left, edge), P(hip, 0, ridge), P(l - hip, 0, ridge)]);
+          for (const q of quads) { const f = q.map(([x, y, z]) => [x, y, z + dz]); k.face(mat, tone, turn ? f.reverse() : f); }
+        };
+        slope("slate", roofTone, 0, false);
+        slope("plain", timber, -0.45, true);
+        const rim = left ? [P(0, right, edge), P(l, right, edge), P(l, -left, edge), P(0, -left, edge)] : [P(0, 0, edge), P(0, right, edge), P(l, right, edge), P(l, 0, edge)];
+        rim.forEach((p, i) => { const q = rim[(i + 1) % rim.length]; if (left || i < 3) k.along("plain", board, p, q, 0, Math.hypot(q[0] - p[0], q[1] - p[1]), -0.1, 0.25, edge - 0.8, edge + 0.1); });
+        const n = Math.max(1, Math.round((l - 5) / (left ? 14 : 9)));
+        for (let i = 0; i <= n; i++) {
+          const s = 2.5 + ((l - 5) * i) / n, p = P(s, 0, 0).slice(0, 2);
+          if (left) {
+            post(p, e, ridge - 1.2, [1, -1], 3);
+            for (const o of [right - 0.8, 0.8 - left]) k.beam("plain", board, [...p, edge - 3.4], P(s, o, edge - 0.5), 0.5);
+          } else k.beam("plain", timber, [...p, edge - 3.6], P(s, right - 0.8, edge - 0.5), 0.6);
+        }
+      }
+    }
+
     /** A steeple or cupola of measured place, width and height, in the form on record. */
     function tower([u, v, w, shaft, top], form) {
       const r = w / 2, sides = (q, x = u, y = v) => [[[x + q, y - q], [x + q, y + q]], [[x + q, y + q], [x - q, y + q]], [[x - q, y + q], [x - q, y - q]], [[x - q, y - q], [x + q, y - q]]];
-      const timber = wood || form === "belfry", stoneTop = form === "stone spire", white = wood ? wallTone : "#f1eee6", over = top - shaft;
-      if (form === "belfry") {
+      const bells = form === "belfry" || form === "white belfry", timber = wood || bells, stoneTop = form === "stone spire", white = wood ? wallTone : "#f1eee6", over = top - shaft;
+      if (form === "needle") { // Trinity Chapel, Boston College: a tapering shaft of pale stone under a thin white spike
+        const mat = "stucco", tone = "#f3e6c9", foot = k.ground(u, v) - 1;
+        k.prism(mat, tone, u, v, r * 1.75, foot, shaft, 4, r * 1.2);
+        for (const [a, b] of sides(r * 0.86)) k.row("strip", a, b, r * 0.86, r * 0.86, 1, shaft - 9, r * 0.5, 7, 0.4);
+        k.prism("plain", "#f4f4f0", u, v, r * 0.42, shaft, top, 8, 0.12);
+        k.prism("plain", "#d8b45a", u, v, 0.6, top, top + 1, 8);
+        k.box("plain", "#d8b45a", u - 0.12, v - 0.12, u + 0.12, v + 0.12, top + 1, top + 5);
+        k.box("plain", "#d8b45a", u - 0.12, v - 1.2, u + 0.12, v + 1.2, top + 3.2, top + 3.5);
+        return;
+      }
+      if (bells) {
         // A wooden steeple on the ridge: a square stage, an open bell stage, and a small dome or a spire.
         const z0 = Math.max(shaft - 14, mark.top - 6), z1 = shaft, q = r * 0.78;
         k.box(wood ? skin : "boards", white, u - r, v - r, u + r, v + r, z0 - 12, z1);
@@ -405,7 +520,7 @@ function measured(mark) {
         k.box("plain", white, u - q, v - q, u + q, v + q, z1, bell);
         for (const [a, b] of sides(q)) k.picture("opening", a, b, q, z1 + 0.8, q * 1.05, (bell - z1) * 0.78, 0.12);
         k.box("plain", trimTone, u - q - 0.6, v - q - 0.6, u + q + 0.6, v + q + 0.6, bell - 0.8, bell + 0.2);
-        if (top - bell > 2.2 * q) k.prism("slate", "#7b828a", u, v, q * 1.2, bell + 0.2, top, 8, 0);
+        if (top - bell > 2.2 * q) k.prism(...(form === "belfry" ? ["slate", "#7b828a"] : ["plain", "#f1eee6"]), u, v, q * 1.2, bell + 0.2, top, 8, 0);
         else {
           k.dome("plain", "#8fa59a", u, v, q * 0.95, bell + 0.2, Math.max(2, (top - bell) * 0.6), 12);
           k.prism("plain", "#c9b36a", u, v, 0.25, bell + (top - bell) * 0.55, top, 6, 0);
@@ -433,7 +548,10 @@ function measured(mark) {
           for (let i = 0; i < n; i++) k.along(skin, wallTone, a, b, (w * (i + 0.2)) / n, (w * (i + 0.8)) / n, -0.8, 0.25, shaft + 1.8, shaft + 4);
         }
         corners((x, y) => (k.prism("plain", trimTone, x, y, 1.3, shaft, shaft + 5, 4), k.prism("plain", trimTone, x, y, 1.4, shaft + 5, Math.max(shaft + 9, Math.min(top, shaft + 14)), 4, 0)));
-      } else if (form === "flat") for (const [a, b] of sides(r)) k.along("plain", trimTone, a, b, -0.7, w + 0.7, -0.8, 0.8, shaft - 0.3, shaft + 1.5);
+      } else if (form === "flat") {
+        for (const [a, b] of sides(r)) k.along("plain", trimTone, a, b, -0.7, w + 0.7, -0.8, 0.8, shaft - 0.3, shaft + 1.5);
+        if (wood && over > 3) corners((x, y) => k.prism("plain", trimTone, x, y, 0.6, shaft + 1.5, top, 4, 0));
+      }
       else if (form === "dome") k.dome("plain", "#8fa59a", u, v, r * 0.95, shaft, over * 0.8, 16);
       else { // a spire, or a low pyramid
         const mat = stoneTop ? skin : "slate", c = stoneTop ? wallTone : "#7b828a";
