@@ -7,6 +7,7 @@ Snapshot `newton-2026-12-28`. Every file here is built by the commands in the [m
 | Files | What they hold | Source | Terms |
 | --- | --- | --- | --- |
 | `parcels.csv`, `assessor.csv` | 24,136 lots and 30,333 assessor records, fiscal year 2026 | [MassGIS Level 3 parcels](https://www.mass.gov/info-details/massgis-data-property-tax-parcels) with the Newton Assessing Department | Public record |
+| `building-cards.csv` | Exterior walls, roof type, roof material, foundation, and stories for 27,133 assessor accounts (25,830 have walls), in the City's own words | Property record cards, exported for this project by the City of Newton Assessing Department on December 31, 2026. `newton_walk/cards.py` reads the spreadsheet | Public record. No owner, value, or sale fields |
 | `footprints.csv`, `building-parcel-overlaps.csv` | 29,043 building outlines and the lots they stand on | [MassGIS Building Structures](https://www.mass.gov/info-details/massgis-data-building-structures-2-d), May 2026 | Public record |
 | `lidar-heights.csv`, `walk/green/canopy.json.gz` | Roof height, slope and towers per building, and 117,780 tree crowns | Measured by `newton_lidar` from USGS 3DEP LiDAR, `MA_CentralEastern_2021_B21`, flown March 20 and 21, 2021 | Public domain |
 | `lidar-parts.csv` | Each piece's outline, lot, and roof height (where one outline covers several attached buildings, or one building whose roof steps up or down) | As above | Public domain |
@@ -36,6 +37,8 @@ Owner names and addresses, assessed values, sale prices and dates, and the names
 - Most building outlines were traced from 2011 photos, so newer ones may be missing and a demolished building may still show up.
 - 3,607 structures don't have a measured height, mostly sheds and garages. 286 of those are outlines newer than the 2021 flight (a height from that flight would just describe the building that used to be there).
 - The assessor often lists a shop or office as just 1 story. Where height and floor area say otherwise, the Walk draws as many floors as they support.
+- The City's cards name one wall material and one roof type per account, so a brick front on a clapboard house may not show. Where an OpenStreetMap mapper recorded a different wall, the mapper's wins, since they were looking at the street side. Shops, offices, factories, and public buildings mostly have no card, because the City stores those section by section.
+- A gambrel roof's eave is set from the story count, because the laser survey barely sees its steep lower slope. We only draw one on a house with a simple rectangular outline.
 - The laser survey was flown before leaf-out, so it under-counts small and thin trees. It doesn't record species, either.
 - About half the sidewalks come from state records instead of someone mapping them. They can sit a few feet off, and for about 5% of all sidewalks we're estimating where they go.
 - Bridge decks, roads, tracks, and banks sit at measured heights. State and federal records say what 74 of the 106 bridges are built of, and how many spans 63 of them have. The railings, the abutments, and the exact shapes of beams and arches are drawn to look right.

@@ -2,7 +2,7 @@
 // foundation course, gables, pitched, hipped and flat roofs with eaves, and cornices. One mesh per
 // material; each mesh carries kind "structures" with starts and records, so the inspector picks a
 // structure from any of them. THREE is passed in, so Node tests can build it without a browser.
-import {bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL} from "./fronts.mjs";
+import {bays, doorBay, frontSegments, segBays, SEG_INSET, COMMERCIAL, GAMBREL, gambrelAt} from "./fronts.mjs";
 
 const OVERHANG = 0.9;
 
@@ -76,13 +76,13 @@ export function shellMeshes(THREE, plans, mats, name = "") {
 
   // Dormers along the street walls of a block whose top floor is in its roof (fronts.mjs plan: attic): a trim face
   // with a dark window, set 1.2 ft back from the eave, its flat top running back to the slope. Illustration.
-  function dormers(p, edges) {
+  function dormers(p, edges, rise = p.roof.rise) {
     const tb = get("trim"), trim = cur.col.clone(), glass = new THREE.Color("#2a3640"), lead = new THREE.Color("#6f7f78");
     for (const w of p.walls) {
       if (!w.body || w.facet || w.ring !== 0 || w.len < 12) continue;
       const mx = (w.x0 + w.x1) / 2, my = (w.y0 + w.y1) / 2, ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
       const reach = Math.min(...edges.map(([x, y]) => -((x - mx) * w.nx + (y - my) * w.ny)).filter(d => d > 1));
-      const at = p.roof.mansard ? 0.4 : 1.2, k = p.roof.rise / reach, z = p.eave + at * k, h = Math.min(6.4, p.roof.rise * (at < 1 ? 0.66 : 0.55));
+      const at = p.roof.mansard || p.roof.gambrel ? 0.4 : 1.2, k = rise / reach, z = p.eave + at * k, h = Math.min(6.4, rise * (at < 1 ? 0.66 : 0.55));
       if (!(k > 0.4) || !Number.isFinite(k)) continue;
       const P = (u, o, y) => [w.x0 + ex * u - w.nx * o, w.y0 + ey * u - w.ny * o, y], n = Math.max(1, Math.round(w.len / 17));
       const quad = (a, b, c2, d) => (tri(tb, [a, b, c2], [[0, 0], [1, 0], [1, 1]]), tri(tb, [a, c2, d], [[0, 0], [1, 1], [0, 1]]));
@@ -100,6 +100,46 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       }
     }
     cur.col = trim;
+  }
+
+  // A gambrel: on each side a steep slope with dormers, then a shallow one up to the ridge. The walls stop at a plain gable's
+  // slope (fronts.mjs plan), so the ends get the rest of the wall up to the roof.
+  function gambrelOf(p, trimCol, toWorld) {
+    const R = p.roof, {L: hl, W: hw} = R.box, rb = get("roof"), tb = get("trim"), wb = get("plain:" + p.look.finish), [out, up] = GAMBREL;
+    const paint = new THREE.Color(p.look.wall), slate = cur.col.clone(), ea = hl + 0.8, o = 0.7;
+    const line = [[hw + o, p.eave - 0.45], [hw * out, p.eave + R.rise * up], [0, p.eave + R.rise]];
+    for (const side of [1, -1]) {
+      let run = 0;
+      for (let i = 0; i < 2; i++) {
+        const [s0, z0] = line[i], [s1, z1] = line[i + 1], next = run + Math.hypot(s1 - s0, z1 - z0) / 8;
+        const P = [[-ea, s0, z0], [ea, s0, z0], [ea, s1, z1], [-ea, s1, z1]].map(([a, s, z]) => [...toWorld(a, side * s), z]);
+        const U = [[-ea / 10, run], [ea / 10, run], [ea / 10, next], [-ea / 10, next]];
+        run = next;
+        cur.col = slate;
+        tri(rb, [P[0], P[1], P[2]], [U[0], U[1], U[2]]);
+        tri(rb, [P[0], P[2], P[3]], [U[0], U[2], U[3]]);
+        // Rake boards down both ends, and a fascia along the eave.
+        cur.col = trimCol;
+        for (const [A, B] of i ? [[P[0], P[3]], [P[1], P[2]]] : [[P[0], P[3]], [P[1], P[2]], [P[0], P[1]]]) {
+          const A2 = [A[0], A[1], A[2] - 0.55], B2 = [B[0], B[1], B[2] - 0.55];
+          tri(tb, [A2, B2, B], [[0, 0], [1, 0], [1, 1]]);
+          tri(tb, [A2, B, A], [[0, 0], [1, 1], [0, 1]]);
+        }
+      }
+    }
+    cur.col = paint;
+    const ring = p.rings.findIndex(r => r.main), share = z => Math.min(1, Math.max(0, 1 - (z - p.eave) / R.rise));
+    for (const w of p.walls) {
+      if (w.ring !== ring) continue;
+      const r0 = share(w.z0), r1 = share(w.z1), at = r => p.eave + R.rise * gambrelAt(r), pts = [[0, w.z0], [w.len, w.z1], [w.len, at(r1)]];
+      if ((r0 - out) * (r1 - out) < 0) pts.push([(w.len * (r0 - out)) / (r0 - r1), at(out)]);
+      pts.push([0, at(r0)]);
+      const P = pts.map(([u, z]) => [w.x0 + ((w.x1 - w.x0) * u) / w.len, w.y0 + ((w.y1 - w.y0) * u) / w.len, z]), U = pts.map(([u, z]) => [u / 8.1, (z - p.floor) / 10.5]);
+      for (let i = 1; i + 1 < P.length; i++) tri(wb, [P[0], P[i], P[i + 1]], [U[0], U[i], U[i + 1]]);
+    }
+    cur.col = trimCol;
+    dormers(p, [[-ea, hw * out], [ea, hw * out], [-ea, -hw * out], [ea, -hw * out]].map(([a, s]) => toWorld(a, s)), R.rise * up);
+    cur.col = paint;
   }
 
   // Steeples and cupolas.
@@ -168,7 +208,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       // A tall plain wall over a single shop storey: raised panel frames, one over each shop bay.
       if (p.levels === 1 && top - zG > 4) {
         const z0 = zG + 0.9, z1 = top - 2.9, bays = Math.max(1, Math.round(len / 13)), pitch = (len - 1.8) / bays;
-        cur.col = sg.finish === "brick" ? q.set("#8d5140") : sg.finish === "tan" ? q.set("#8c7352") : q.copy(wallCol).multiplyScalar(0.88);
+        cur.col = sg.finish === "brick" ? q.set("#8d5140") : sg.finish === "tan" ? q.set("#847b6d") : q.copy(wallCol).multiplyScalar(0.88);
         if (z1 - z0 > 0.8) for (let b = 0; b < bays; b++) {
           const a = sg.u0 + 0.9 + pitch * b + 0.7, c = a + pitch - 1.4;
           prism(tb, w, a, c, z1 - 0.3, z1, 0.18, "ftb");
@@ -229,7 +269,9 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       interior: (p.cls === "house" || p.cls === "threedecker" || p.cls === "apartment" ? 0 : 2) + ((p.row * 0.618) % 1) * 0.4,
       cx: p.roof.box.cx, cy: p.roof.box.cy};
     const paint = cur.col, trimCol = cur.frame;
-    const footing = new THREE.Color(masonry ? "#b9a99a" : L.finish === "block" ? "#a8a39a" : "#9d978d");
+    // The foundation the City's card names: fieldstone (or brick) under most old houses, poured concrete or block under the rest.
+    const under = p.info?.card?.foundation || "", rubble = /Fieldstone/.test(under) && !masonry, footed = rubble ? "tan" : /Block/.test(under) && !masonry ? "block" : "stucco";
+    const footing = new THREE.Color(rubble ? "#b5ada0" : masonry ? "#b9a99a" : L.finish === "block" ? "#a8a39a" : "#9d978d");
     const zG = p.floor + p.ground, zBody = zG + (p.levels - 1) * p.storey;
     const shopWalls = new Set(p.shopWalls || []);
     // A tall block: a lighter stone base storey, a belt over it and piers (its shop street walls are
@@ -249,7 +291,7 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       }
       // Foundation: below the lowest storey, rough and darker.
       cur.col = footing;
-      if (!shop) wallQuad(get("plain:stucco"), w, 0, w.len, p.base, p.base, foot, foot, feet);
+      if (!shop) wallQuad(get("plain:" + footed), w, 0, w.len, p.base, p.base, foot, foot, feet);
       cur.col = paint;
       const top0 = w.z0, top1 = w.z1;
       const B = w.body ? bays(w) : null;
@@ -319,7 +361,8 @@ export function shellMeshes(THREE, plans, mats, name = "") {
     const {ax, ay, cx, cy, L: hl, W: hw} = box;
     const toWorld = (a, s) => [cx + ax * a - ay * s, cy + ay * a + ax * s];
     cur.col = q.setRGB(...L.roofTint);
-    if (R.form === "gable" || R.form === "hip") {
+    if (R.gambrel) gambrelOf(p, trimCol, toWorld);
+    else if (R.form === "gable" || R.form === "hip") {
       const rect = box.fill > 0.86;
       const rb = get("roof");
       if (rect || R.form === "hip") {

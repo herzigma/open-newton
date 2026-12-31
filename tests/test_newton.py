@@ -30,7 +30,7 @@ def table(name):
 class Data(unittest.TestCase):
     def test_every_builder_check_passes(self):
         for args in (["-m", "newton_streets.check"], ["-m", "newton_walk.check"], ["-m", "newton_walk.pavement", "--check"],
-                     ["-m", "newton_walk.fronts", "--check"], ["-m", "newton_walk.ground", "--check"], ["-m", "newton_walk.feel", "--check"],
+                     ["-m", "newton_walk.cards", "--check"], ["-m", "newton_walk.fronts", "--check"], ["-m", "newton_walk.ground", "--check"], ["-m", "newton_walk.feel", "--check"],
                      ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"], ["-m", "newton_walk.historic", "--check"],
                      ["-m", "newton_lidar.measure", "--check"]):
             with self.subTest(check=args[1]):
@@ -76,6 +76,13 @@ class Data(unittest.TestCase):
         self.assertTrue(45 < height < 70, height)
         tower = next(r for r in load("walk/fronts/roofs.json.gz")["rows"] if r[0] == row)[3]
         self.assertTrue(100 < tower[3] / 10 < 125, tower)
+
+    def test_houses_carry_the_citys_card(self):
+        d = load("walk/fronts/fronts.json.gz")
+        houses = [d["parcels"][lot] for _, lot, main, *_ in d["structures"] if main and d["fronts"][d["parcels"][lot][6]] == "house"]
+        self.assertGreater(sum(p[10] >= 0 and bool(d["cards"][p[10]][0]) for p in houses) / len(houses), 0.98)
+        cards = {p[8]: d["cards"][p[10]] for p in houses if p[10] >= 0}
+        self.assertEqual(cards["551 CHESTNUT ST"][:3], ["Stone", "Gable", "Slate"])
 
     def test_attached_buildings_have_their_own_heights(self):
         """65-73 Union Street (two storeys) and 49-63 (one) share an outline with 93-105, and once took its 58 ft."""

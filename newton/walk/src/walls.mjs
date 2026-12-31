@@ -13,6 +13,7 @@ import {shadeArchitecture} from "../../../viewer/architecture.js";
 import {detailBay} from "../../../viewer/details.js";
 import {cedarShingles, flatCover} from "../../../viewer/residential-finish.mjs";
 import {reflectSky} from "../../../viewer/window-sky.js";
+import {stonework} from "./landmark-kit.mjs";
 
 // The same mask as viewer/window-mask.mjs windowMask (not exported there): R casing, G glass, B lintel
 // and sill, drawn from one viewer/details.js bay 8.1 ft wide and 10.5 ft high.
@@ -214,13 +215,14 @@ export function createWallMaterials(THREE, renderer) {
     t.needsUpdate = true;
     return t;
   })();
-  const maps = {boards: base.boards.mat.map, shingle: null, brick: base.brick.mat.map, tan: base.tan.mat.map,
+  const maps = {boards: base.boards.mat.map, shingle: null, brick: base.brick.mat.map,
     stucco: white, block};
   const near = {value: new THREE.Vector3(0, 0, -1)};
   const shared = m => ((m.userData.shared = true), m);
   const cache = new Map();
   const once = (key, make) => (cache.has(key) ? cache.get(key) : (cache.set(key, make()), cache.get(key)));
-  const mapOf = finish => (finish === "shingle" ? cedarShingles().map : maps[finish]);
+  // "tan" is the shared finishes' word for stone: here, the broken courses of fieldstone the landmarks have.
+  const mapOf = finish => (finish === "shingle" ? cedarShingles().map : finish === "tan" ? once("fieldstone", () => stonework(THREE, "rubble", sharp)) : maps[finish]);
 
   /** Cladding with no windows: gables, short walls and every wall inside the relief range. */
   const plain = finish => once("plain:" + finish, () => finish === "shingle" ? cedarShingles() :

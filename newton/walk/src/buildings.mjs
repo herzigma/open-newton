@@ -20,7 +20,7 @@
 //   near(x, y, r)  structure records of loaded tiles within r ft of a point (bbox in feet, rings in tenths)
 import {gzJSON, inRings, tilesNear, tileKey, tileOf} from "./geo.mjs";
 import {boxOf, buildingMeshes} from "./meshes.mjs";
-import {shapeTable, classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, joinedTo, COMMERCIAL} from "./fronts.mjs";
+import {shapeTable, classOf, frontsTable, lookOf, plan, streetIndex, frontWall, streetWalls, matchSigns, tradeSegment, joinedTo, cardWord, COMMERCIAL} from "./fronts.mjs";
 import {shellMeshes} from "./shell.mjs";
 import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
@@ -231,9 +231,10 @@ export function createBuildings(ctx) {
           bbox: [bx0, by0, bx1, by1], rings: b[5], address: info && info.address || "",
           drawnFrom: p.drawnFrom || 0, drawnTop: p.top, drawnAs: p.shed ? "a one-story garage or shed" : "",
           front: info ? {loc: info.loc, style: info.style, stories: info.stories, year: info.year,
-            use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls} : null,
+            use: info.useDesc, useCode: info.use, main: info.main, cls: p.cls,
+            card: info.card && {walls: cardWord(info.card.walls), roof: [info.card.roof, info.card.roofing].filter(Boolean).map(cardWord).join(", "), foundation: cardWord(info.card.foundation)}} : null,
           shape: p.shape,
-          illustration: `${p.shape?.pitched === undefined ? `Roof form (${p.roof.form}), wall` : "Roof cover, wall"} finish, paint, windows, doors` +
+          illustration: (info?.card?.walls ? "Paint, trim, windows, doors" : `${p.shape?.pitched === undefined ? `Roof form (${p.roof.form}), wall` : "Roof cover, wall"} finish, paint, windows, doors`) +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration." +
             (p.look.record && (p.look.record.word || p.look.record.year) ? ` Drawn to suit its recorded ${p.look.record.word ? "style, " + p.look.record.style : "date"}${p.look.record.year ? ", " + p.look.record.year : ""} (Massachusetts Historical Commission).` : "") +
             (COMMERCIAL.has(p.cls) && info?.main && p.levels !== Math.floor(info.stories) ? ` Drawn with ${p.levels} ` +
@@ -333,7 +334,7 @@ export function createBuildings(ctx) {
     wallTone(row, area) {
       if (!fronts) return null;
       const info = fronts.get(row), look = lookOf(row, classOf(info, area), info);
-      return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#b89a74" : look.wall;
+      return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#a1988a" : look.wall;
     },
     near(x, y, r = 60) {
       const out = [];

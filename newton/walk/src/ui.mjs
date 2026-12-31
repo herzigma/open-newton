@@ -692,7 +692,7 @@ export function createUI(ctx) {
       h = `<span class="illus">Height not recorded and no assessor stories; drawn as ${esc(rec.drawnAs)} as illustration.</span>` +
         `<small>In Geometry it stays a low marker.</small>`;
     else h = "Height not recorded. Drawn as a low marker. No height is invented.";
-    const f = rec.front;
+    const f = rec.front, onCard = w => w && esc(w[0].toUpperCase() + w.slice(1)) + ` <span class="small">City record</span>`;
     const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
     const area = areaOf(rec.rings);
     // [gauntlet buildings] Illustrated fronts: what is drawn from the assessor record, and what is illustration.
@@ -715,8 +715,11 @@ export function createUI(ctx) {
         `<span class="illus">Drawn as a ${esc(f.trade)} from the assessor Style, as illustration.</span>` : "") +
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
       row("Roof", rec.shape && rec.shape.pitched !== undefined ? (rec.shape.pitched ? `Pitched, rising about ${rec.shape.rise.toFixed(0)} ft` : "Flat") : "") +
+      row("Roof on record", f && f.card ? onCard(f.card.roof) : "") +
       row("Steeple or cupola", rec.shape && rec.shape.tower ? `${rec.shape.tower.top.toFixed(0)} ft to the top` : "") +
       row("Walls", rec.shape && rec.shape.material ? `${esc(rec.shape.material.replace("_", " "))} <a href="${esc(rec.shape.cite || "https://www.openstreetmap.org/" + rec.shape.osm)}" target="_blank" rel="noopener">${!rec.shape.cite ? "OpenStreetMap" : /npgallery/.test(rec.shape.cite) ? "National Register form" : "source"} ↗</a>` : "") +
+      row(rec.shape && rec.shape.material ? "Walls (City)" : "Walls", f && f.card ? onCard(f.card.walls) : "") +
+      row("Foundation", f && f.card ? onCard(f.card.foundation) : "") +
       row("Built", f && f.year ? esc(String(f.year)) : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
       `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl>

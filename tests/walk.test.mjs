@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
-import {COMMERCIAL, frontSegments, frontsTable, frontWall, joinedTo, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
+import {COMMERCIAL, frontSegments, frontsTable, frontWall, gambrelAt, joinedTo, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
 import {bridgeMeshes, design, openings} from "../newton/walk/src/bridges.mjs";
 import {landmarkMeshes, landmarkOf, setLandmarks} from "../newton/walk/src/landmarks.mjs";
 import {joinCells} from "../newton/walk/src/data.mjs";
@@ -143,11 +143,31 @@ test("buildings near the village centres can all be planned, and no plan is out 
       if (!p) continue;
       planned++;
       assert.ok(p.eave > p.floor && p.top >= p.eave && p.levels >= 1 && p.levels < 20, `row ${b[0]}`);
-      if (p.cls === "house" && info?.main && info.stories >= 2 && p.top - p.floor > 24) assert.ok(p.levels >= 2, `row ${b[0]} lost a storey`);
+      if (p.cls === "house" && info?.main && info.stories >= 2 && p.top - p.floor > 24) assert.ok(p.levels + (p.roof.gambrel ? 1 : 0) >= 2, `row ${b[0]} lost a storey`);
       if (info?.address === "1000 COMMONWEALTH AVE") hall = p;
     }
   assert.ok(planned > 500, `${planned} planned`);
   assert.ok(hall && hall.levels === 2 && hall.tower && hall.look.finish === "brick", "City Hall is two storeys of brick with a cupola");
+});
+
+test("a house is drawn in the walls and roof on its City record card", () => {
+  const fronts = frontsTable(load("walk/fronts/fronts.json.gz")), heights = heightTable(load("walk/heights.json.gz"));
+  const shapes = shapeTable(load("walk/fronts/roofs.json.gz"), {rows: []});
+  const drawn = {Clapboard: "boards", "Vinyl Siding": "boards", "Wood Shingle": "shingle", "Brick Veneer": "brick", "Stucco on Wood": "stucco", Stone: "tan"};
+  let walls = 0, gambrels = 0;
+  for (const [i, j] of [[2, -9], [-3, 5], [-5, -3], [0, 4], [5, -1], [-7, -4]])
+    for (const b of load(`walk/tiles/${i}_${j}.json.gz`).b) {
+      const info = fronts.get(b[0]), p = plan(b, boxOf(b, heights, ground), info, ground, null, shapes.get(b[0]));
+      if (!p || p.cls !== "house" || !info?.card) continue;
+      if (drawn[info.card.walls]) assert.equal(p.look.finish, drawn[info.card.walls], `row ${b[0]}`), walls++;
+      if (p.roof.gambrel) {
+        gambrels++;
+        assert.equal(info.card.roof, "Gambrel");
+        // Its walls stop where a plain gable's would, and the ends are filled up to the roof (shell.mjs).
+        for (const w of p.walls) for (const z of [w.z0, w.z1]) assert.ok(z <= p.eave + p.roof.rise * gambrelAt(1 - (z - p.eave) / p.roof.rise) + 0.01);
+      }
+    }
+  assert.ok(walls > 200 && gambrels > 3, `${walls} walls, ${gambrels} gambrels`);
 });
 
 test("an old house follows the style the state recorded for it", () => {

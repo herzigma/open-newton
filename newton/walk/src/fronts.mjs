@@ -29,9 +29,11 @@ export function frontsTable(json) {
     get(row) {
       const s = byRow.get(row);
       if (!s) return null;
-      const [loc, use, style, stories, year, units, front, useDesc, address, floors] = json.parcels[s[0]];
+      const [loc, use, style, stories, year, units, front, useDesc, address, floors, card] = json.parcels[s[0]];
+      const [walls, roof, roofing, foundation] = (s[1] && json.cards?.[card]) || [];
       return {loc, use, address: address || "", style: json.styles[style], stories, year, units, front: json.fronts[front],
-        useDesc: json.uses[useDesc], main: !!s[1], share: s[2], floors: s[3] ? 0 : floors || 0, stepped: !!s[3]};
+        useDesc: json.uses[useDesc], main: !!s[1], share: s[2], floors: s[3] ? 0 : floors || 0, stepped: !!s[3],
+        card: walls || roof || roofing || foundation ? {walls, roof, roofing, foundation} : null};
     },
   };
 }
@@ -111,8 +113,19 @@ const PAINT = ["#f1eee1", "#bbcbc9", "#c4bcad", "#8d9c93", "#b5bbc1", "#d5cfb8",
 const TRIM = ["#efe8d6", "#ede6db", "#fbf8f0", "#e7e4dc", "#f4efe2", "#2f3a33", "#e9dfc5", "#4a3f36"];
 const ACCENT = ["#3f5054", "#4f5a44", "#704738", "#354b57", "#745d50", "#454744", "#7a3b32", "#2f3f4f"];
 const BRICK = ["#ffffff", "#f3e6dc", "#e8ddd8", "#fbeee2"];
+const FIELDSTONE = ["#b3a894", "#a6a093", "#c3bfb6", "#a6958a"];
 const STUCCO = ["#d9d2c3", "#cfc6b4", "#e2ddd2", "#bdb6a8", "#c9c2b0"];
 const ROOFS = [[0.58, 0.58, 0.6], [0.5, 0.47, 0.45], [0.42, 0.44, 0.48], [0.62, 0.56, 0.5], [0.36, 0.37, 0.4]];
+
+// The City's property record cards (newton_walk/cards.py), in the finishes drawn here, and roof tints for the roofing they name.
+const CARD_WALLS = [[/Brick/, "brick"], [/^Stone$/, "tan"], [/Stucco|Precast/, "stucco"], [/Shingle|Asphalt/, "shingle"], [/Cinder/, "block"], [/FRAME|Metal/, null], [/./, "boards"]];
+const ROOFING = [[/Slate/, [[0.4, 0.43, 0.5], [0.36, 0.38, 0.43], [0.43, 0.41, 0.47], [0.41, 0.46, 0.46]]], [/Tile/, [[0.98, 0.52, 0.36], [0.86, 0.46, 0.33]]],
+  [/Wood/, [[0.62, 0.5, 0.4], [0.55, 0.49, 0.44]]], [/Metal/, [[0.6, 0.67, 0.64], [0.48, 0.5, 0.53]]]];
+// The City's shorthand, in plain words.
+const CARD_WORDS = {"Asphalt Shng": "asphalt shingle", "Rolled Compos": "rolled roofing", "Metal/Tin": "metal", "Comp/Wall Brd": "composition board", "Wood on Sheath": "wood siding", "Pre Fab Wood": "prefabricated wood",
+  "Brick/Masonry": "brick", "Stucco/Masonry": "stucco on masonry", "Brick/Fieldstone": "brick or fieldstone", "Concrete/Cinder": "concrete block", "WD STL FRAME": "wood or steel frame", "Steel Frm": "steel frame"};
+export const cardWord = w => (w ? CARD_WORDS[w] || w.toLowerCase() : "");
+const cardWalls = info => CARD_WALLS.find(([re]) => re.test(info?.card?.walls || ""))?.[1];
 
 const lum = c => {
   const n = parseInt(c.slice(1), 16);
@@ -196,12 +209,15 @@ export function lookOf(row, cls, info, measured = null) {
   else if (cls === "apartment") finish = r < 80 ? "brick" : "stucco";
   else if (cls === "office") finish = r < 75 || !(year >= 1950) ? "brick" : "stucco";
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
-  // OpenStreetMap's wall material, where a mapper recorded one, comes before any guess.
+  // The City's card comes before any guess. OpenStreetMap's mappers saw the building from the street, so their brick front
+  // on a wood house stays; their plain "wood" gives way to the card, which says which kind.
+  const card = cls !== "outbuilding" && cardWalls(info), timber = f => f === "boards" || f === "shingle";
+  if (card) finish = card;
   const known = {wood: (record?.walls ? finish === "shingle" || record.walls[1] > 80 : r >= 80) ? "shingle" : "boards", brick: "brick", stone: "tan", plaster: "stucco", stucco: "stucco", concrete: "stucco",
     cement_block: "block"}[measured?.material];
-  if (known && cls !== "outbuilding") finish = known;
+  if (known && cls !== "outbuilding" && !(card && timber(card) && timber(known))) finish = known;
   const masonry = finish === "brick" || finish === "tan";
-  const wall = masonry ? BRICK[(seed >>> 4) % BRICK.length] :
+  const wall = finish === "tan" ? FIELDSTONE[(seed >>> 4) % FIELDSTONE.length] : masonry ? BRICK[(seed >>> 4) % BRICK.length] :
     finish === "stucco" || finish === "block" ? (record?.paint ? PLASTER[(seed >>> 4) % PLASTER.length] : STUCCO[(seed >>> 4) % STUCCO.length]) :
     record?.paint ? AGES[record.paint][(seed >>> 10) % AGES[record.paint].length] : PAINT[(seed >>> 10) % PAINT.length];
   // An older masonry block (before 1950, or of no recorded year) keeps punched windows with stone sills
@@ -217,18 +233,26 @@ export function lookOf(row, cls, info, measured = null) {
     kind: finish === "boards" || finish === "shingle" ? "wood" : masonry ? "brick" : "stucco",
     trim: trimFor(wall, seed),
     accent: ACCENT[(seed >>> 3) % ACCENT.length],
-    roofTint: ROOFS[(seed >>> 6) % ROOFS.length],
+    roofTint: pick(ROOFING.find(([re]) => re.test(info?.card?.roofing || ""))?.[1] || ROOFS, seed >>> 6),
     flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025,
   };
 }
 
-/** Roof form and pitch (rise over half span), from the class and assessor style. Illustration. */
+const pick = (list, n) => list[n % list.length];
+/** Where a gambrel's steep lower slope ends: the share of the half span still to go to the ridge, and of the rise climbed by then. */
+export const GAMBREL = [0.7, 0.62];
+/** Height of a gambrel roof over its eave, as a share of its rise, `r` of the half span out from the ridge. */
+export const gambrelAt = r => (r >= GAMBREL[0] ? (GAMBREL[1] * (1 - r)) / (1 - GAMBREL[0]) : 1 - ((1 - GAMBREL[1]) * r) / GAMBREL[0]);
+
+/** Roof form and pitch (rise over half span): measured, with the form the City's card or OpenStreetMap names, else from the class and style. */
 export function roofOf(cls, info, box, seed, shape = null) {
   if (shape && shape.pitched !== undefined) {
     // Measured: flat or pitched, and how far it rises. OpenStreetMap or the style says gable or hip.
     if (!shape.pitched) return {form: "flat"};
     if (shape.edge.length) return {form: "inset", pitch: Math.max(0.2, shape.rise / box.W), edge: shape.edge};
-    const hip = box.fill > 0.86 && (shape.form ? /hip|pyramid/.test(shape.form) : cls === "house" && /Colonial|Family|Bungalow|Ranch/.test(info?.style || "") && seed % 4 === 0);
+    const card = info?.card?.roof, gambrel = box.fill > 0.86 && (shape.form ? shape.form === "gambrel" : card === "Gambrel");
+    if (gambrel) return {form: "gable", gambrel: true, pitch: Math.max(0.2, shape.rise / box.W)};
+    const hip = box.fill > 0.86 && (shape.form ? /hip|pyramid/.test(shape.form) : card ? card === "Hip" : cls === "house" && /Colonial|Family|Bungalow|Ranch/.test(info?.style || "") && seed % 4 === 0);
     return {form: hip ? "hip" : "gable", pitch: Math.max(0.2, shape.rise / box.W)};
   }
   const style = info?.style || "";
@@ -304,7 +328,7 @@ export function plan(b, box, info, ground, index = null, shape = null, joined = 
       loGround = Math.min(loGround, g);
     }
   const look = lookOf(b[0], cls, info, shape);
-  const low = shed || cls === "outbuilding" ? 0.35 : look.kind === "wood" ? 1.75 : COMMERCIAL.has(cls) || cls === "industrial" ? 0.35 : 0.9;
+  const low = shed || cls === "outbuilding" ? 0.35 : look.kind === "wood" ? (info?.card?.foundation === "Slab" ? 0.6 : 1.75) : COMMERCIAL.has(cls) || cls === "industrial" ? 0.35 : 0.9;
   // A wood house sits on a foundation above its highest ground; a masonry or commercial block steps
   // down to its street, so its ground storey starts near the low side (the uphill side is set into the
   // slope). Where a wall still stands well above its ground, shell.mjs draws a lower storey of windows.
@@ -322,8 +346,9 @@ export function plan(b, box, info, ground, index = null, shape = null, joined = 
     floor = Math.max(floor, Math.min(high, hiGround) + low - 2);
   }
   let roof = roofOf(cls, info, obb, look.seed, shape);
-  // A house recorded as Second Empire has its top floor in a mansard: steep slate up to a level deck, with dormers.
-  const deck = look.record?.word === "SECOND EMPIRE" && !shed && shapes.length === 1 && !main.holes && top - floor > 21 ? pulledIn(main.pts, 2.4) : null;
+  // A house recorded as Second Empire, or with a mansard on its card, has its top floor in one: steep slate up to a level
+  // deck, with dormers.
+  const deck = (look.record?.word === "SECOND EMPIRE" || info?.card?.roof === "Mansard") && !shed && shapes.length === 1 && !main.holes && top - floor > 21 ? pulledIn(main.pts, 2.4) || pulledIn(main.pts, 1.6) || pulledIn(main.pts, 1) : null;
   if (deck) roof = {form: "inset", edge: [deck], pitch: 1, mansard: true};
   if (shed) {
     const eave = floor + 8.5;
@@ -340,15 +365,20 @@ export function plan(b, box, info, ground, index = null, shape = null, joined = 
   let rise = 0;
   if (roof.form === "inset" || (roof.form !== "flat" && shapes.length === 1 && !main.holes)) {
     // The assessor's full storeys stand below the eaves, at 8 ft each or more.
-    const full = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 1;
+    // The top one of a gambrel's stands in its roof.
+    const full = Math.max(1, (info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 1) - (roof.gambrel ? 1 : 0));
     rise = Math.min(obb.W * roof.pitch, 0.6 * (top - floor), top - floor - Math.max(7.5, 8 * Math.min(full, Math.floor((top - floor - 3) / 8))));
     if (roof.mansard) rise = 9;
+    // The survey sees little of a gambrel's steep lower slope, so its eave is set by the storeys: all but the top one, at
+    // 9.5 ft each, stand below it.
+    if (roof.gambrel && info?.stories >= 1) rise = Math.max(rise, Math.min(0.62 * (top - floor), obb.W * 1.25, top - floor - 9.5 * Math.max(1, Math.ceil(info.stories) - 1)));
     if (rise < 2.5) roof = {form: "flat"};
   } else roof = {form: "flat"};
   const eave = roof.form === "flat" ? top : top - rise;
   // Storeys: the assessor count when it fits the wall, else the height over 10.5 ft.
   const wallH = eave - floor - (roof.form === "flat" ? 1.6 : 0.4);
   let levels = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 0;
+  if (levels >= 3 && roof.mansard) levels--; // the assessor counts the one in the mansard
   // A shop's or office's storeys field is often a bare 1. Its floor area says how many floors there really are, as
   // far as the wall has room for them; with no such help a wall over 21 ft is two storeys, or more. Under a roof
   // that rises 9 ft or more, the top floor of three is in the roof, behind dormers.

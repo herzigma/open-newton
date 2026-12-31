@@ -3,19 +3,21 @@
     python -m newton_walk.fronts           # write data/newton/walk/fronts/fronts.json.gz
     python -m newton_walk.fronts --check   # rebuild in memory and compare byte for byte
 
-Standard library only. Reads five committed tables:
+Standard library only. Reads six committed tables:
   data/newton/footprints.csv               MassGIS structures, one row each (source_row)
   data/newton/building-parcel-overlaps.csv the parcel each structure overlaps most (rank 1)
   data/newton/parcels.csv                  MassGIS Level 3 parcels with the assessor style, storeys,
                                             year built, units and use code joined per parcel
   data/newton/assessor.csv                 the same fields per unit, for parcels with several records
   data/newton/lidar-parts.csv              the outlines drawn in parts, and the lot of each part
+  data/newton/building-cards.csv           walls, roof, roofing and foundation from the City's property record
+                                            cards, and the storeys where parcels.csv has none (newton_walk/cards.py)
 
 For each structure the file gives its primary parcel (the rank 1 overlap), whether it is the largest
 structure on that parcel, and the share of its footprint inside it. For each parcel that holds a
 structure it gives the LOC_ID, use code, assessor style, storeys, year built, units and the front
-class the Walk draws it with. Nothing here is a record of a facade: the Walk draws wall finishes,
-windows, doors, shopfronts and roof forms as illustration, chosen from these fields (FRONTS below).
+class the Walk draws it with. Where a card names the walls, the Walk draws that material. Its colors, windows,
+doors and shopfronts, and the walls of a building no card names, are illustration, chosen from these fields (FRONTS below).
 A parcel describes a lot, not a wing, so only the largest structure on a lot takes its storeys.
 An outline over several lots is several attached buildings, each with its own lot (newton_walk/attached.py).
 `floors` is not a record: it is the lot's finished floor area over the ground its buildings cover.
@@ -33,11 +35,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from newton_walk import attached  # noqa: E402
+from newton_walk import attached, cards  # noqa: E402
 
 OUT = ROOT / "data/newton/walk/fronts/fronts.json.gz"
 SOURCES = ("data/newton/footprints.csv", "data/newton/building-parcel-overlaps.csv", "data/newton/parcels.csv",
-           "data/newton/assessor.csv", "data/newton/lidar-parts.csv")
+           "data/newton/assessor.csv", "data/newton/lidar-parts.csv", "data/newton/building-cards.csv")
 SCHEMA = 1
 
 # How the Walk draws a parcel's main structure. Illustration chosen from the assessor use code and style.
@@ -173,6 +175,17 @@ def assemble():
             table.append(value)
         return table.index(value)
 
+    held_cards, card_rows = cards.cards(), []
+
+    def card(p):
+        """The lot's walls, roof, roofing and foundation, each the most common word on its accounts' cards, and its storeys."""
+        held = [c for u in units[p["loc_id"]] or [p] if (c := held_cards.get(u["prop_id"]))]
+        words = []
+        for field in ("walls", "roof", "roofing", "foundation"):
+            named = Counter(c[field] for c in held if c[field])
+            words.append(named.most_common(1)[0][0] if named else "")
+        return (idx(card_rows, words) if any(words) else -1), max((num(c["stories"]) for c in held), default=0)
+
     joined = []
     for r in sorted(overlaps, key=lambda r: int(r["source_row"])):
         if parcels[r["parcel_source_row"]]["loc_id"] != r["loc_id"]:
@@ -184,11 +197,12 @@ def assemble():
         if r["parcel_source_row"] not in index:
             index[r["parcel_source_row"]] = len(parcel_rows)
             year = num(p["year_built"], int)
-            parcel_rows.append([p["loc_id"], p["use_code"], idx(styles, p["style"]), num(p["stories"]),
+            made, storeys = card(p)
+            parcel_rows.append([p["loc_id"], p["use_code"], idx(styles, p["style"]), num(p["stories"]) or storeys,
                                 year if 1600 < year < 2100 else 0, num(p["units"], int),
                                 FRONTS.index(front_class(p["use_code"], p["style"], num(p["units"], int), num(p["stories"]),
                                                          largest[r["parcel_source_row"]][0])), idx(uses, p["use_desc"]),
-                                " ".join(p["site_addr"].split()), floors(r["parcel_source_row"], p)])
+                                " ".join(p["site_addr"].split()), floors(r["parcel_source_row"], p), made])
         main = largest[r["parcel_source_row"]][1] == r.get("whole", r["source_row"])
         structures.append([int(r["source_row"]), index[r["parcel_source_row"]], int(main),
                            round(float(r["footprint_share_pct"])), int(r.get("stepped", 0))])
@@ -199,12 +213,14 @@ def assemble():
 
     doc = dict(
         schema=SCHEMA, snapshot=snapshot,
-        about="Assessor fields per MassGIS structure, joined through its rank 1 parcel overlap. The Walk draws "
-              "wall finishes, windows, doors, shopfronts and roof forms from them as illustration; none is a "
-              "record of a facade. Only the largest structure on a parcel (main = 1) takes the parcel's storeys.",
+        about="Assessor fields per MassGIS structure, joined through its rank 1 parcel overlap. A card holds the walls, "
+              "roof, roofing and foundation the City's property record cards give the lot's main building. Colors, "
+              "windows, doors and shopfronts, and the walls of a building with no card, are illustration. Only the "
+              "largest structure on a parcel (main = 1) takes the parcel's storeys and card.",
         sources=[ref(s) for s in SOURCES],
         fronts=list(FRONTS), styles=styles, uses=uses,
-        parcel_fields=["loc_id", "use_code", "style", "stories", "year_built", "units", "front", "use", "site_addr", "floors"],
+        parcel_fields=["loc_id", "use_code", "style", "stories", "year_built", "units", "front", "use", "site_addr", "floors", "card"],
+        card_fields=["walls", "roof", "roofing", "foundation"], cards=card_rows,
         parcels=parcel_rows,
         structure_fields=["source_row", "parcel", "main", "footprint_share_pct", "stepped: one level of a building of several"],
         structures=structures,

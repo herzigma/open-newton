@@ -207,7 +207,7 @@ function sheet(THREE, anisotropy = 8) {
 }
 
 /** Coursed stone: "ashlar" in level courses, "rubble" in broken ones; "buff" is pale brick. A tile is 8 by 8 ft. */
-function stonework(THREE, kind, anisotropy = 8) {
+export function stonework(THREE, kind, anisotropy = 8) {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas"), g = (c.width = c.height = 512, c.getContext("2d"));
   let n = kind === "ashlar" ? 19 : 31;
