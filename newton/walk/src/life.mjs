@@ -23,6 +23,7 @@ import {loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
 import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, levelAlong, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
   lampPlanner, recordedPoles, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, lotPlan, parkingLines, clearance, trailAxle, busLane} from "./life-streets.mjs";
+import {clearOf, nearestClear, polygonTest} from "./green-plan.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
 import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
 
@@ -241,7 +242,14 @@ export function createLife(ctx) {
       const dx = x * 10 - r.x, dy = y * 10 - r.y;
       return Math.abs(dx * r.ux + dy * r.uy) < r.half + 10 && Math.abs(-dx * r.uy + dy * r.ux) < r.wide;
     });
-    const clear = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 4})) && !inCrossing(x, y);
+    // The road surface the ground draws, which at a corner, a square or a turning circle reaches well past a
+    // street's own width. Nothing here stands on it or within a foot of it, nor (but for the City's own poles)
+    // in a parking lot.
+    const onStreet = polygonTest((data.streets && data.streets.roads) || []), onWalk = polygonTest((data.streets && data.streets.walks) || []);
+    const inLot = polygonTest((data.streets && data.streets.drives) || []);
+    const paved = (x, y) => onStreet(x, y) && !onWalk(x, y), asphalt = (x, y) => paved(x, y) || (inLot(x, y) && !onWalk(x, y));
+    const offStreet = (x, y) => clearOf([asphalt], x, y, 1);
+    const clear = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 4})) && !inCrossing(x, y) && offStreet(x, y);
     const walks = layers["osm:sidewalk-areas"] ? polygonIndex(layers["osm:sidewalk-areas"]) : null;
     const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
     const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
@@ -250,10 +258,10 @@ export function createLife(ctx) {
       ...(layers["osm:crossings"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10, 14]),
       ...stops.map(s => [s.point[0], s.point[1], 40]),
     ];
-    const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
+    const f = furniturePlan(g, {avoid, drives, signals, walks, clear, paved: (x, y) => !offStreet(x, y), lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
-    const lamper = layers["city:poles"] ? recordedPoles(g, layers["city:poles"])
+    const lamper = layers["city:poles"] ? recordedPoles(g, layers["city:poles"], {paved, deck: (x, y) => !!(data.terrain.deckAt(x, y) || data.terrain.deckBeside(x, y))})
       : lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signal centres near each node, so a car can find the intersection it is approaching.
@@ -326,16 +334,18 @@ export function createLife(ctx) {
       const k = kerbAt(g, st.point[0], st.point[1], walks);
       // A stop point near a corner can put the pole in the cross street: slide it along the kerb, away
       // from the corner, to the nearest spot off every carriageway (on the City sidewalk where mapped).
-      const ok = (x, y) => !onRoad(g, x, y, -1) && (!walks || walks.hit(x, y, 0.5));
+      const ok = (x, y) => !onRoad(g, x, y, -1) && offStreet(x, y) && (!walks || walks.hit(x, y, 0.5));
       if (k.rank >= 0 && !ok(k.x, k.y)) {
-        for (let d = 4; d <= 48; d += 4) {
-          const spot = [d, -d].map(s => [k.x + k.v * s, k.y - k.u * s]).find(([x, y]) => ok(x, y));
-          if (spot) {
-            [k.x, k.y] = spot;
-            break;
-          }
-        }
+        find: for (let d = 0; d <= 48; d += 4)
+          for (let back = 0; back <= 12; back += 1.5)
+            for (const s of [d, -d]) {
+              const x = k.x + k.v * s - k.u * back, y = k.y - k.u * s - k.v * back;
+              if (!ok(x, y)) continue;
+              [k.x, k.y] = [x, y];
+              break find;
+            }
       }
+      if (!offStreet(k.x, k.y)) [k.x, k.y] = nearestClear(k.x, k.y, asphalt, 30) || [k.x, k.y];
       return {...st, ...k};
     });
     const fittings = [...f.fittings];
@@ -368,7 +378,7 @@ export function createLife(ctx) {
       ...placed.map(o => [o.x, o.y, 10]),
       ...signals.flatMap(sg => sg.approaches.map(a => [a.post[0], a.post[1], 9]))];
     return {
-      g, signals, signalOf, stops, walks, drives, clear, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
+      g, signals, signalOf, stops, walks, drives, clear, offStreet, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
       parked, parkedCells: cells, busLines, railLines, tracks,
@@ -462,7 +472,7 @@ export function createLife(ctx) {
       const dx = s.x - a.post[0], dy = s.y - a.post[1], L = Math.hypot(dx, dy) || 1;
       for (let d = 1.5; d <= 20; d += 1.5) {
         const x = a.post[0] + (dx / L) * d, y = a.post[1] + (dy / L) * d;
-        if (onRoad(plan.g, x, y, -1) || !free(x, y)) continue;
+        if (onRoad(plan.g, x, y, -1) || !plan.offStreet(x, y) || !free(x, y)) continue;
         keep.push({...a, post: [x, y], head: [a.head[0] + (dx / L) * d, a.head[1] + (dy / L) * d]});
         break;
       }
@@ -2190,6 +2200,7 @@ export function createLife(ctx) {
     // For probes and tests: the planned furniture within r feet of (x, y).
     near: (x, y, r) => plan ? {
       lamps: plan.lamper.box(x - r, y - r, x + r, y + r),
+      ...Object.fromEntries(["names", "stops", "fittings"].map(k => [k, [...plan[k + "ByTile"].values()].flat().filter(o => Math.hypot(o.x - x, o.y - y) < r)])),
       signals: plan.signals.filter(s => Math.hypot(s.x - x, s.y - y) < r),
       cars: cars.filter(c => c.at && Math.hypot(c.at.x - x, c.at.y - y) < r).map(c => ({x: Math.round(c.at.x), y: Math.round(c.at.y), v: Math.round(c.v), kind: c.kind,
         h: +(c.shown ?? 0).toFixed(3), fx: +c.at.x.toFixed(1), fy: +c.at.y.toFixed(1)})),

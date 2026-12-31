@@ -31,7 +31,7 @@ Medford draws its streets by widening a center line. Newton maps the pavement it
 
 A few other things are specific to Newton:
 
-- 16,712 utility poles and streetlights stand where the City records them, and they only light up where it records a lamp.
+- 16,653 utility poles and streetlights stand where the City records them, and they only light up where it records a lamp. About 1,250 of the City's points fall just inside the road, so those poles are moved to the curb. Another 59 are left out, because aerial photos show no pole there or the lamp is on a bridge.
 - Neither the City nor the state publishes building heights for Newton, so heights, slopes, steeples, and cupolas all come from laser points (lidar, measured in `newton_lidar`).
 - More than half of the Mass Pike in Newton sits at least 6 ft below the ground next to it. The Walk puts the Pike, the D Line, and the commuter rail at their surveyed heights, and runs the streets over them on measured bridges.
 - Zoning and old maps pull straight from layers the City already serves.

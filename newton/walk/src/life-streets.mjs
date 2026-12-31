@@ -14,11 +14,12 @@
 //             widths as mapped or a class default (illustration).
 //   stops     MBTA bus stop points (record, approximate); the pole and flag drawn there are illustration.
 import {inRings} from "./geo.mjs";
+import {clearOf, nearestClear} from "./green-plan.mjs";
 import {roadWidth} from "./style.mjs";
 
 export const LIFE_ILLUSTRATIONS = {
   signals: "signal mast arms, heads and phases at mapped OpenStreetMap signals",
-  lamps: "the models of poles and streetlights (their places are City records), wires, and their light at dusk",
+  lamps: "the models of poles and streetlights (their places are City records, moved to the curb where one falls in the road), wires, and their light at dusk",
   names: "street-name blades (names from OpenStreetMap)",
   vehicles: "parked and moving vehicles and their lights",
   people: "people on the sidewalks",
@@ -342,6 +343,16 @@ function junctionGroups(g, points) {
  */
 export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
   const out = [];
+  // Real posts stand on the sidewalk: the first spot on one, out from the kerb of that corner, where there is one.
+  const onWalk = (C, t, r, ahead, half) => {
+    if (walks)
+      for (const back of [0, 4, -4, 8, -8, 12, -12, -16, -20])
+        for (let out = -Math.max(9, half / 2); out <= 18; out += 1.5) {
+          const x = C.x + t[0] * (ahead + back) + r[0] * (half + out), y = C.y + t[1] * (ahead + back) + r[1] * (half + out);
+          if (walks.hit(x, y, 0) && Math.hypot(x - C.x, y - C.y) <= 85 && clear(x, y)) return [x, y];
+        }
+    return null;
+  };
   for (const {pts, node} of junctionGroups(g, points)) {
     let C, centre = null;
     const raw = [];
@@ -399,8 +410,8 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
       // line the walker follows.
       // A wide mapped street or a square may put that corner far off: then search along the leg and across
       // it, nearest first, for a spot on a City sidewalk (where the City maps them).
-      let post = null;
-      search: for (const back of [0, 8, -8, 16, -16, 26]) {
+      let post = onWalk(C, t, r, ahead, half);
+      if (!post) search: for (const back of [0, 8, -8, 16, -16, 26]) {
         for (const out of [4, 5.5, 7, 9, 11, 14, 0, -4, -8, -12, -16]) {
           if (back !== 0 && out > 9) continue;
           const p = [C.x + t[0] * (ahead + back) + r[0] * (half + out), C.y + t[1] * (ahead + back) + r[1] * (half + out)];
@@ -440,9 +451,10 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
       // On a main street a second head stands on a post at the near corner, before the crosswalk, facing
       // the same traffic (and anyone walking up that street): a post head only, no arm.
       if (l.e.rank < 2) continue;
+      const beside = onWalk(C, [-t[0], -t[1]], r, ahead, half);
       near: for (const back of [0, 6, -6, 12]) {
         for (const out of [4, 5.5, 7, 9, 0, -4, -8, -12]) {
-          const p = [C.x - t[0] * (ahead + back) + r[0] * (half + out), C.y - t[1] * (ahead + back) + r[1] * (half + out)];
+          const p = beside || [C.x - t[0] * (ahead + back) + r[0] * (half + out), C.y - t[1] * (ahead + back) + r[1] * (half + out)];
           if (Math.hypot(p[0] - C.x, p[1] - C.y) > 85 || onRoad(g, p[0], p[1], -1) || !clear(p[0], p[1])) continue;
           if (walks && (out <= 0 || back !== 0) && !walks.hit(p[0], p[1], 0.5)) continue;
           if (approaches.some(a => Math.hypot(a.post[0] - p[0], a.post[1] - p[1]) < 14)) continue;
@@ -542,8 +554,13 @@ function kerbOffset(walks, e, x, y, nx, ny) {
  * The City's recorded poles in the shape lampPlanner gives. features: [{p: {TYPE, LUMENS}, g: [[x, y]]}] in
  * tenths of a foot. SL is a light pole, the rest are utility poles; a pole carries a lamp only where the City
  * records one. Each faces its nearest street.
+ *
+ * About one point in 13 falls on the City's own pavement (`paved`). Aerial photos show the pole itself at the curb
+ * beside it, so up to POLE_OFF feet the pole is stood there. Farther in, the photos show no pole (the junction or
+ * the lot was rebuilt, or the lamp hangs on a bridge over the road, `deck`), and it is left out.
  */
-export function recordedPoles(g, features) {
+export const POLE_OFF = 15;
+export function recordedPoles(g, features, {paved = null, deck = () => false} = {}) {
   const cells = new Map(), at = v => Math.floor(v / 200);
   for (const f of features) {
     const x = f.g[0][0] / 10, y = f.g[0][1] / 10, key = at(x) + "," + at(y);
@@ -551,7 +568,15 @@ export function recordedPoles(g, features) {
     cells.get(key).push({x, y, u: 0, v: 0, kind: f.p.TYPE === "SL" ? "davit" : "utility", lit: f.p.LUMENS > 0 || f.p.TYPE === "SL", edge: null});
   }
   const face = l => {
-    if (l.u || l.v) return l;
+    if (l.u || l.v || l.gone) return l;
+    if (paved && !clearOf([paved], l.x, l.y, 0.5)) {
+      const spot = deck(l.x, l.y) ? null : nearestClear(l.x, l.y, paved, POLE_OFF);
+      if (!spot) {
+        l.gone = true;
+        return l;
+      }
+      [l.x, l.y] = spot;
+    }
     const hit = nearestEdge(g, l.x, l.y, 90);
     const dx = hit ? hit.x - l.x : 1, dy = hit ? hit.y - l.y : 0, d = Math.hypot(dx, dy) || 1;
     l.u = dx / d;
@@ -562,9 +587,10 @@ export function recordedPoles(g, features) {
     edge: () => [],
     box(x0, y0, x1, y1) {
       const out = [];
-      for (let i = at(x0); i <= at(x1); i++)
-        for (let j = at(y0); j <= at(y1); j++)
-          for (const l of cells.get(i + "," + j) || []) if (l.x >= x0 && l.x < x1 && l.y >= y0 && l.y < y1) out.push(face(l));
+      // A pole may be stood across a cell line from its record.
+      for (let i = at(x0 - POLE_OFF); i <= at(x1 + POLE_OFF); i++)
+        for (let j = at(y0 - POLE_OFF); j <= at(y1 + POLE_OFF); j++)
+          for (const l of cells.get(i + "," + j) || []) if (!face(l).gone && l.x >= x0 && l.x < x1 && l.y >= y0 && l.y < y1) out.push(l);
       return out;
     },
   };
@@ -650,7 +676,7 @@ export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: 
  * blades [{x, y, names: [a, b], angle}]. `avoid` lists [x, y, r] points to keep clear (crossings,
  * signals, stops); `drives` is a drivewayIndex.
  */
-export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks = null, clear: walkClear = () => true, lamps: withLamps = true} = {}) {
+export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks = null, clear: walkClear = () => true, paved = () => false, lamps: withLamps = true} = {}) {
   const parked = [], names = [];
   const lamper = withLamps ? lampPlanner(g, {avoid, drives, walks, clear: walkClear}) : null;
   const lamps = [];
@@ -708,31 +734,22 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
     const es = n.edges.map(id => g.edges[id]);
     const a = es.find(e => e.name === named[0]), b = es.find(e => e.name === named[1]);
     const [ax, ay] = leaving(g, a, i), [bx, by] = leaving(g, b, i);
-    // The corner between the two streets, out past both kerbs.
-    let cx = ax + bx, cy = ay + by;
-    const cl = Math.hypot(cx, cy);
-    if (cl < 0.2) {
-      cx = -ay;
-      cy = ax;
-    } else {
-      cx /= cl;
-      cy /= cl;
-    }
     const off = Math.max(a.width, b.width) / 2 + 5;
     const sin = Math.abs(ax * by - ay * bx) || 1;
     const k0 = Math.min(off / Math.max(0.5, sin), off * 1.8);
-    // Out past the kerb of a flared or skewed corner when the first spot is still carriageway.
-    let x = 0, y = 0, ok = false;
-    for (const k of [k0, k0 * 1.25, k0 * 1.55]) {
-      x = n.x + cx * k;
-      y = n.y + cy * k;
-      if (!onRoad(g, x, y, -1)) {
-        ok = true;
-        break;
+    // The corner between the two streets, out past both kerbs, or the next corner round where that one has no
+    // room. A flared or skewed corner's kerb lies farther out than the streets' widths say.
+    for (const [sa, sb] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      let cx = sa * ax + sb * bx, cy = sa * ay + sb * by;
+      const cl = Math.hypot(cx, cy);
+      [cx, cy] = cl < 0.2 ? [-ay * sa, ax * sa] : [cx / cl, cy / cl];
+      for (let k = k0; k <= k0 + 36; k += 1.5) {
+        const x = n.x + cx * k, y = n.y + cy * k;
+        if (onRoad(g, x, y, -1) || clear(x, y) || (drives && drives.hit(x, y, 1)) || !walkClear(x, y)) continue;
+        names.push({x, y, names: [named[0], named[1]], dirs: [[ax, ay], [bx, by]]});
+        return;
       }
     }
-    if (!ok || clear(x, y) || (drives && drives.hit(x, y, 1)) || !walkClear(x, y)) return;
-    names.push({x, y, names: [named[0], named[1]], dirs: [[ax, ay], [bx, by]]});
   });
   // Hydrants: one a block side near its start and one every 330 ft after, at the kerb (illustration).
   // Litter bins at the corners of signalised junctions (illustration).
@@ -743,7 +760,9 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
     const side = hash(e.id, 21) < 0.5 ? 1 : -1;
     for (let s = s0 + 4 * hash(e.id, 23); s < s1; s += 330) {
       along(e, s, p);
-      const nx = p.dy * side, ny = -p.dx * side, off = e.width / 2 + 1.6;
+      const nx = p.dy * side, ny = -p.dx * side;
+      let off = e.width / 2 + 1.6;
+      while (paved(p.x + nx * off, p.y + ny * off) && off < e.width / 2 + 8) off += 1;
       const x = p.x + nx * off, y = p.y + ny * off;
       if (clear(x, y) || (drives && drives.hit(x, y, 3)) || onRoad(g, x, y, -0.8) || (walks && !walks.hit(x, y, 2.5)) || !walkClear(x, y)) continue;
       fittings.push({kind: "hydrant", x, y, axis: Math.atan2(-ny, -nx)});
@@ -963,10 +982,11 @@ export function kerbsidePlan(g, sides, {avoid = [], drives = null, walks = null,
           x = p.x + nx * off;
           y = p.y + ny * off;
           if (walks ? !walks.hit(x, y, 0.5) || (!walks.hit(x, y, 0) && onRoad(g, x, y, -0.8)) : onRoad(g, x, y, -0.8)) continue;
+          if (!walkClear(x, y)) continue;
           found = true;
           break;
         }
-        if (!found || clear(x, y) || (drives && drives.hit(x, y, 2)) || !walkClear(x, y)) continue;
+        if (!found || clear(x, y) || (drives && drives.hit(x, y, 2))) continue;
         // axis: the direction along the kerb; benches and boxes face the walk, away from the street.
         items.push({kind, x, y, axis: Math.atan2(p.dy, p.dx), u: -nx, v: -ny, seed: Math.floor(hash(e.id, k, side, 35) * 1e6)});
       }

@@ -8,10 +8,10 @@ import {bridgeMeshes, design, openings} from "../newton/walk/src/bridges.mjs";
 import {landmarkMeshes, landmarkOf, setLandmarks} from "../newton/walk/src/landmarks.mjs";
 import {joinCells} from "../newton/walk/src/data.mjs";
 import {gradesTable, heightTable, inRings, terrain} from "../newton/walk/src/geo.mjs";
-import {settle} from "../newton/walk/src/green-plan.mjs";
+import {clearOf, polygonTest, settle} from "../newton/walk/src/green-plan.mjs";
 import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
 import {shellMeshes} from "../newton/walk/src/shell.mjs";
-import {along, driveGraph, levelAlong, lotPlan, measure, parkingLines, recordedPoles, stallPlan} from "../newton/walk/src/life-streets.mjs";
+import {along, driveGraph, furniturePlan, levelAlong, lotPlan, measure, parkingLines, polygonIndex, recordedPoles, signalPlan, stallPlan} from "../newton/walk/src/life-streets.mjs";
 import {streetSection} from "../newton/walk/src/streets.mjs";
 import {roadWidth} from "../newton/walk/src/style.mjs";
 import {project, unproject} from "../newton/walk/src/vehicles.mjs";
@@ -113,6 +113,24 @@ test("poles carry a lamp only where the City records one", () => {
   const poles = recordedPoles({index: {near() {}}}, load("city/poles.json.gz").features).box(3000, -3200, 4400, -1800);
   assert.ok(poles.length > 40);
   assert.ok(poles.some(p => p.lit) && poles.some(p => !p.lit));
+});
+
+test("no pole, signal post, sign or hydrant stands in the road", () => {
+  const areas = ["walks", "state"].flatMap(k => load("walk/ground/sidewalks.json.gz")[k]).flatMap(([id, , polys]) => polys.map(g => ({id, kind: "area", tags: {}, g})));
+  const ways = streets.map(f => ({...f, tags: {...f.tags, pavement_ft: widths[f.id]?.[0]}}));
+  const s = streetSection({"osm:streets": ways, "city:pavement": load("walk/ground/pavement.json.gz"), "osm:sidewalk-areas": areas});
+  const road = polygonTest(s.roads), walk = polygonTest(s.walks), paved = (x, y) => road(x, y) && !walk(x, y), clear = (x, y) => clearOf([paved], x, y, 1);
+  const g = driveGraph(ways), walks = polygonIndex(areas), records = load("city/poles.json.gz").features;
+  const poles = recordedPoles(g, records, {paved}).box(-2e4, -2e4, 2e4, 2e4);
+  assert.ok(poles.length > 0.99 * records.length, `only ${poles.length} poles are left`);
+  const signals = signalPlan(g, load("osm/signals.json.gz").features.filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
+  const plan = furniturePlan(g, {signals, walks, clear, paved, lamps: false});
+  assert.ok(signals.length > 150 && plan.names.length > 1500 && plan.fittings.length > 2000, `${signals.length} signals, ${plan.names.length} signs, ${plan.fittings.length} fittings`);
+  const posts = {poles, names: plan.names, fittings: plan.fittings, signals: signals.flatMap(s => s.approaches.map(a => ({x: a.post[0], y: a.post[1]})))};
+  for (const [kind, list] of Object.entries(posts)) assert.deepEqual(list.filter(o => paved(o.x, o.y)).slice(0, 3), [], `${kind} in the road`);
+  // A street's planted island is a hole in its pavement: it is not the road.
+  const island = polygonTest([[[0, 0, 1000, 0, 1000, 1000, 0, 1000], [400, 400, 600, 400, 600, 600, 400, 600]]]);
+  assert.ok(island(10, 10) && !island(50, 50));
 });
 
 test("buildings near the village centres can all be planned, and no plan is out of scale", () => {

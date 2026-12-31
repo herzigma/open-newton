@@ -288,9 +288,9 @@ export function segmentGrid(paths) {
   return {grid: gridOf(segs), reach};
 }
 /**
- * [round 4] A lookup over polygons in tenths of a foot ([outer ring, ...] or one flat ring): on(x, y) is
- * true when the point (feet) lies inside one of them. Used with the carriageway the Walk draws, so a
- * lidar crown whose top falls on the roadway is left undrawn rather than moved.
+ * [round 4] A lookup over polygons in tenths of a foot ([outer ring, ...holes] or one flat ring): on(x, y) is
+ * true when the point (feet) lies inside one of them and in none of its holes (a street's planted island is
+ * a hole in its pavement).
  */
 export function polygonTest(polys, cell = 100) {
   if (!polys || !polys.length) return () => false;
@@ -298,7 +298,8 @@ export function polygonTest(polys, cell = 100) {
   return (x, y) => {
     for (const k of pg.cells.get(Math.floor(x / cell) + "_" + Math.floor(y / cell)) || []) {
       const p = polys[k];
-      if (inRing(Array.isArray(p[0]) ? p[0] : p, x * 10, y * 10)) return true;
+      const rings = Array.isArray(p[0]) ? p : [p];
+      if (inRing(rings[0], x * 10, y * 10) && !rings.some((r, i) => i && inRing(r, x * 10, y * 10))) return true;
     }
     return false;
   };
@@ -329,15 +330,21 @@ export function dropReason(t, onRoad, onFoot = null) {
 export function settle(t, blocked, most = 9) {
   if (!t.lidarOnly || t.settled) return;
   t.settled = true;
-  if (!blocked(t.x, t.y)) return;
-  for (let d = 1.5; d <= most; d += 1.5)
-    for (let k = 0; k < 12; k++) {
-      const a = (k * Math.PI) / 6, x = t.x + d * Math.cos(a), y = t.y + d * Math.sin(a);
-      if (blocked(x, y) || !clearOf([blocked], x, y, 1)) continue;
-      t.crown = [t.x, t.y];
-      [t.x, t.y] = [x, y];
-      return;
+  if (clearOf([blocked], t.x, t.y, (t.dbh || 0) / 24)) return; // the whole trunk is clear, not only its middle
+  const spot = nearestClear(t.x, t.y, blocked, most);
+  if (!spot) return;
+  t.crown = [t.x, t.y];
+  [t.x, t.y] = spot;
+}
+
+/** The nearest point to (x, y), up to `most` feet away, with `room` feet clear of `blocked` all round, or null. */
+export function nearestClear(x, y, blocked, most, room = 1) {
+  for (let d = 0; d <= most; d += 0.75)
+    for (let k = 0; k < (d ? 24 : 1); k++) {
+      const a = (k * Math.PI) / 12, px = x + d * Math.cos(a), py = y + d * Math.sin(a);
+      if (clearOf([blocked], px, py, room)) return [px, py];
     }
+  return null;
 }
 
 /** True when a disc of radius r at (x, y) touches none of the tests (each (x, y) -> boolean). */

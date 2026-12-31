@@ -707,5 +707,14 @@ export function createGreen(ctx) {
       markers: marks ? marks.mesh.count : 0}),
     record,
     inspect,
+    /** For probes and tests: every tree of the city where the Walk stands it, without the ones left out. */
+    planted() {
+      pathAt ??= polygonTest(hardGround(data.streets));
+      const onFoot = (px, py) => onWalk(px, py) || pathAt(px, py) || onRail(px, py);
+      return table.filter(t => {
+        settle(t, (px, py) => roadAt(px, py) || onFoot(px, py));
+        return !["carriageway", "path"].includes(dropReason(t, (px, py) => roadAt(px, py) && !onWalk(px, py), onFoot));
+      });
+    },
   };
 }
