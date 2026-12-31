@@ -716,7 +716,7 @@ export function createUI(ctx) {
       row("Storeys", f && f.stories ? esc(String(f.stories)) : "") +
       row("Roof", rec.shape && rec.shape.pitched !== undefined ? (rec.shape.pitched ? `Pitched, rising about ${rec.shape.rise.toFixed(0)} ft` : "Flat") : "") +
       row("Steeple or cupola", rec.shape && rec.shape.tower ? `${rec.shape.tower.top.toFixed(0)} ft to the top` : "") +
-      row("Walls", rec.shape && rec.shape.material ? `${esc(rec.shape.material.replace("_", " "))} <a href="${esc(rec.shape.cite || "https://www.openstreetmap.org/" + rec.shape.osm)}" target="_blank" rel="noopener">${rec.shape.cite ? "National Register form" : "OpenStreetMap"} ↗</a>` : "") +
+      row("Walls", rec.shape && rec.shape.material ? `${esc(rec.shape.material.replace("_", " "))} <a href="${esc(rec.shape.cite || "https://www.openstreetmap.org/" + rec.shape.osm)}" target="_blank" rel="noopener">${!rec.shape.cite ? "OpenStreetMap" : /npgallery/.test(rec.shape.cite) ? "National Register form" : "source"} ↗</a>` : "") +
       row("Built", f && f.year ? esc(String(f.year)) : "") +
       row("Footprint", area > 1 ? Math.round(area).toLocaleString("en-US") + " ft²" : "") +
       `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl>

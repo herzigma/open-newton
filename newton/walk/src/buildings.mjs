@@ -252,7 +252,8 @@ export function createBuildings(ctx) {
           p.record.illustration = (!m.runs ? `Its parts are placed and sized from the laser survey. What they are comes from its ${m.source}. `
             : "Its roof, walls and towers are shaped from the laser survey. " + (wall ? `${wall} walls: ${m.source}. ` : "No source found names its walls, so they are drawn in brick. ") +
               (m.style ? `Style on record: ${m.style}${m.built ? ", " + m.built : ""} (Massachusetts Historical Commission). ` : "")) +
-            (m.photo_url ? "Colors are read from a photograph on Wikimedia Commons, most from 2008 to 2011. Windows, doors and moldings are illustration."
+            (m.photo_url ? "Colors are read from a photograph on Wikimedia Commons. Windows, doors and moldings are illustration."
+              : m.color ? "Its colors follow that source. Windows, doors and moldings are illustration."
               : "Windows, doors, moldings and colors are illustration.");
         }
         planned.push(p);

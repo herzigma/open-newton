@@ -250,7 +250,8 @@ function cityHall(k) {
 const WALLS = {
   granite: ["rubble", "#c3bfb6", "#d8d0bf"], puddingstone: ["rubble", "#a6958a", "#cdbfa9"], fieldstone: ["rubble", "#b3a894", "#d3c9b4"], "mixed stone": ["rubble", "#b7a998", "#cdbda6"],
   brownstone: ["ashlar", "#94705a", "#a98a72"], limestone: ["ashlar", "#ddd4c0", "#e6dfcf"], concrete: ["stucco", "#cfcabf", "#dcd7cb"], stucco: ["stucco", "#e4dccb", "#8a7a66"],
-  brick: ["brick", "#d9c4b9", "#d6cbb6"], "yellow brick": ["buff", "#e9d6ae", "#e2d8c2"], "pale brick": ["buff", "#dcb6a2", "#e6dccb"], "composition stone": ["ashlar", "#d3c8b6", "#e6dfcf"], "wood clapboard": ["boards", "#f1eee6", "#fbf9f3"], "wood shingle": ["shingle", "#a5937c", "#e9e2d2"],
+  brick: ["brick", "#d9c4b9", "#d6cbb6"], "yellow brick": ["buff", "#e9d6ae", "#e2d8c2"], "pale brick": ["buff", "#dcb6a2", "#e6dccb"], "composition stone": ["ashlar", "#d3c8b6", "#e6dfcf"], "tan brick": ["buff", "#cdb591", "#e2d8c2"], "white panels": ["plain", "#eceae4", "#d6d4ce"], "metal panels": ["plain", "#8b9094", "#c9ccce"],
+  "wood clapboard": ["boards", "#f1eee6", "#fbf9f3"], "wood shingle": ["shingle", "#a5937c", "#e9e2d2"],
   "half-timber": ["stucco", "#efe3bf", "#5a4032"],
 };
 /** The openings of each style: windows of the main walls, the great window of a gable, the door, windows of plain halls. */
@@ -283,6 +284,7 @@ function measured(mark) {
       k.face(level ? "flat" : "slate", level ? "#8f918f" : roofTone, pts);
     }
     const peakZ = mark.faces.reduce((z, f) => Math.max(z, ...f.filter((_, i) => i % 3 === 2)), 0) / 10;
+    const longest = mark.runs.reduce((l, r) => (r[4] === 1 ? Math.max(l, Math.hypot(r[2] - r[0], r[3] - r[1]) / 10) : l), 0);
     mark.runs.forEach((r, i) => upright(r, i === mark.front));
     for (const t of mark.towers) tower(t.slice(0, 5).map(v => v / 10), t[5]);
     if (mark.rims) station();
@@ -330,7 +332,7 @@ function measured(mark) {
       // The height most of the wall reaches, which its floors are counted from: under a gable that is the eaves, but a wall with
       // one low corner has more floors than that corner.
       const pointed = [0.2, 0.8].every(q => top(L * q) < highest - 1.5);
-      const main = pointed ? eave : Array.from({length: 20}, (_, i) => top((L * (i + 0.5)) / 20)).sort((p, q) => p - q)[6];
+      const most = Array.from({length: 20}, (_, i) => top((L * (i + 0.5)) / 20)).sort((p, q) => p - q)[6], main = pointed ? eave : most;
       // The edge of the roof: a gutter or a coping along a level top, a board or coping up a gable.
       for (let i = 0; i + 1 < rows.length; i++) {
         const [s0, , h0] = rows[i], [s1, , h1] = rows[i + 1];
@@ -375,6 +377,7 @@ function measured(mark) {
         }
         return;
       }
+      if (mark.windows) return classrooms(most - g);
       floors(tall);
 
       /** The openings of a wall of a house: windows floor by floor, one under the gable, and the front door. */
@@ -465,6 +468,47 @@ function measured(mark) {
           put(church ? look.win : look.hall, s, g + 2.6 + storey * f, Math.min(4.2, (L / m) * 0.5), Math.min(church ? 15 : 7.4, storey * 0.6), 0.55);
         }
       }
+      /**
+       * The walls of a school, whose floors are taller than a house's and whose windows come by the classroom. mark.windows:
+       * "banks" of sash between brick piers, or a "single" one every few feet; a "ribbon" from end to end; a "curtain", a ribbon over panels of mark.panel;
+       * "fins", a ribbon behind upright fins. The short ends of the last three are blank, as they mostly are.
+       */
+      function classrooms(high, skip = null) {
+        const kind = mark.windows, sashes = kind === "banks" || kind === "single", tall = sashes ? 13.4 : 12.4, n = Math.max(1, sashes ? Math.floor((high + 1.5) / tall) : Math.round(high / tall - 0.15)), H = Math.min(tall, (high - 0.8) / n), spare = Math.max(0, high - n * H), foot = g + Math.min(4.5, spare * 0.55);
+        if (sashes) {
+          const m = Math.max(1, Math.round(L / (kind === "single" ? 9.4 : 27))), bay = L / m;
+          for (let f = 0; f < n; f++) for (let i = 0; i < m; i++) {
+            const q = Math.max(1, Math.min(6, Math.floor((bay - 6) / 3.8))), c = bay * (i + 0.5), z = foot + H * f + 3.2, h = H * 0.6;
+            if (L < 6 || (skip !== null && f === 0 && Math.abs(c - skip) < (q * 3.6) / 2 + 5)) continue;
+            let seen = 0;
+            for (let j = 0; j < q; j++) seen += put("sash", c + (j - (q - 1) / 2) * 3.6, z, 3.5, h, 0.7);
+            if (seen === q) k.along("plain", trimTone, a, b, c - q * 1.8 - 0.4, c + q * 1.8 + 0.4, -0.05, 0.3, z - 0.6, z);
+          }
+          if (gable && highest - eave > 9) for (const j of [-1, 0, 1]) put("sash", peak() + j * 4.4, Math.max(eave, foot + H * n) + 1.6, 3.5, Math.min(7.4, (highest - eave) * 0.5), 0.6);
+          if (L > 6 && spare > 3 && highest - eave < 1) k.along("plain", trimTone, a, b, 0, L, -0.05, 0.35, foot + H * n - 0.4, foot + H * n + 0.5);
+          return;
+        }
+        if (L < 8 || (!front && L < Math.min(34, longest * 0.25))) return;
+        const m = Math.max(1, Math.round(L / 30)), bay = L / m, q = Math.max(1, Math.floor((bay - 2.4) / 4.3)), w = (bay - 2.4) / q;
+        for (let f = 0; f < n; f++) for (let i = 0; i < m; i++) {
+          const z = foot + H * f + (kind === "ribbon" ? 3.4 : 2.8), h = H * (kind === "ribbon" ? 0.5 : 0.62), s0 = bay * i + 1.2;
+          let from = null;
+          for (let j = 0; j < q; j++) {
+            const s = s0 + w * (j + 0.5), on = !(skip !== null && f === 0 && Math.abs(s - skip) < 7) && put("strip", s, z, w - 0.06, h, 0.75);
+            if (on) from ??= s - w / 2;
+            if (from !== null && (!on || j === q - 1)) {
+              const to = on ? s + w / 2 : s - w / 2;
+              if (kind === "ribbon") k.along("plain", trimTone, a, b, from - 0.2, to + 0.2, -0.05, 0.3, z - 0.5, z);
+              else if (mark.panel) k.along("plain", mark.panel, a, b, from - 0.2, to + 0.2, -0.05, 0.14, z - 3, z);
+              from = null;
+            }
+          }
+        }
+        if (kind === "fins") for (let i = 0, c = Math.max(2, Math.round(L / 9)); i <= c; i++) {
+          const s = Math.min(L - 0.5, Math.max(0.5, (L * i) / c));
+          if (skip === null || Math.abs(s - skip) > 5) k.along("plain", trimTone, a, b, s - 0.45, s + 0.45, -0.05, 2, FOOT, top(s) - 0.4);
+        }
+      }
       function peak() {
         let s = 0;
         for (const r of rows) if (r[2] > top(s) + 0.01) s = r[0];
@@ -475,6 +519,7 @@ function measured(mark) {
         const c = gable ? peak() : mid, w = Math.min(8.4, Math.max(5.4, L * 0.24)), h = Math.min(w * 1.7, (eave - g) * 0.7 + 3);
         if (put(look.door, c, g + 0.4, w, h, 0.4) && mark.door) k.along("plain", mark.door, a, b, c - w * 0.33, c + w * 0.33, 0, 0.35, g + 0.4, g + 0.4 + h * 0.7);
         for (let i = 0; i < 3; i++) k.along("plain", "#b9b2a4", a, b, c - w * 0.7 - 0.7 * i, c + w * 0.7 + 0.7 * i, 0, 1.4 + 1.1 * (2 - i), FOOT, g + 0.4 - 0.55 * i);
+        if (mark.windows) return classrooms(most - g, c);
         if (mark.kind !== "worship" || look === LOOKS.plain) return floors((mark.kind === "worship" ? eave : main) - g, c);
         if (look === LOOKS.modern) {
           for (const s of [c - w * 1.6, c + w * 1.6]) put("strip", s, g + 1.5, 3.4, Math.min(16, eave - g - 4));
@@ -509,6 +554,13 @@ function measured(mark) {
           return;
         }
         if (L < 6 || (rises < 6.5 && !gable)) return;
+        if (mark.windows) { // the upper floors of a wing, or a gym's high windows
+          if (L < 14 || rises < 7) return;
+          const banks = mark.windows === "banks" || mark.windows === "single", h = Math.min(rises * 0.6, 7.6, rises >= 11 ? 7.6 : 5), n = Math.max(1, Math.round(L / (banks ? 9 : 4.3))), w = banks ? 3.8 : L / n;
+          const tiers = Math.max(1, Math.floor((rises + 2) / 13)), step = rises / tiers;
+          for (let f = 0; f < tiers; f++) for (let i = 0; i < n; i++) put(banks ? "sash" : "strip", (L * (i + 0.5)) / n, foot + step * f + (step - h) * 0.5, w - 0.06, h, 0.7);
+          return;
+        }
         if (gable && steep && highest - foot > 16) { // a gable over a porch or an aisle has the great window
           const w = Math.min(0.36 * L, 15), h = Math.min(w * (look.rose ? 1.25 : 1.5), highest - foot - 8);
           put(look.great, peak(), foot + 2.4, w, h, 0.5);

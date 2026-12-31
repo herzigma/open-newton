@@ -119,6 +119,15 @@ def build():
     stations = {by_struct[r["struct_id"]]: r for r in rows(STATIONS)}
     foot |= {k: shapely.Polygon(points_of(r["roof"])) for k, r in stations.items()}
     points = lidar.returns({k: g.buffer(14).bounds for k, g in foot.items()})
+    for r in table:
+        if r["rebuilt"]:                # "east north; east north; ...: feet" is a part torn down since the survey, and how tall what stands there now is
+            ring, high = r["rebuilt"].split(":")
+            k = by_struct[r["struct_id"]]
+            a = points[k] = points[k].copy()
+            on = shapely.contains_xy(shapely.Polygon(points_of(ring)), a[:, 0], a[:, 1])
+            level = np.median(a[a[:, 3] == 2][:, 2]) + float(high)
+            a[on & np.isin(a[:, 3], (1, 6)) & (a[:, 2] > level), 2] = level
+            points[k] = a[~(on & (a[:, 3] != 6) & (a[:, 2] > level))]
     lines, names = zip(*[(shapely.LineString(np.reshape(g, (-1, 2)) / 10), street_name(f["tags"].get("name"))) for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"]
              if f["kind"] == "line" and f["tags"].get("highway") not in ("service", "motorway", "motorway_link") for g in f["g"] if len(g) >= 4])
     streets, out = shapely.STRtree(lines), []
@@ -171,7 +180,7 @@ def build():
             item["chimneys"] = [[t(c) for c in q] for q in m["chimneys"]]
         if m["porches"]:
             item["porches"] = [[t(c) for xy in shapely.get_coordinates(shapely.geometry.polygon.orient(g, 1).exterior)[:-1] for c in xy] for g in m["porches"]]
-        out.append({**item, **{c: r[c] for c in ("color", "trim", "roof", "style", "built", "portico", "star", "spire", "lower", "roof_form", "shutters", "door", "photo_url") if r.get(c)}})
+        out.append({**item, **{c: r[c] for c in ("color", "trim", "roof", "style", "built", "portico", "star", "spire", "windows", "panel", "lower", "roof_form", "shutters", "door", "photo_url") if r.get(c)}})
         print(f"{r['name'][:44]:44} {len(faces):3} faces {len(runs):4} walls {len(towers)} towers")
     common.write_gz(FILE, dict(schema=SCHEMA, what=__doc__.split("\n\n", 3)[3].strip(), unit="0.1 ft, but for turn, in radians, and top, in feet",
                                credit="Roofs and towers: USGS 3DEP LiDAR, public domain. Outlines: MassGIS. Styles: Massachusetts Historical Commission.",
