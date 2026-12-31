@@ -33,6 +33,8 @@ const FRONTS = "../../data/newton/walk/fronts/fronts.json.gz";
 // Measured roof form, rise and towers (LiDAR), and wall material and roof shape where OpenStreetMap records them.
 const ROOFS = "../../data/newton/walk/fronts/roofs.json.gz";
 const WALLS = "../../data/newton/walk/fronts/walls.json.gz";
+// Style and date from the state's historic inventory (newton_walk/historic.py).
+const HISTORIC = "../../data/newton/walk/fronts/historic.json.gz";
 const SIGNS = "../../data/newton/walk/fronts/signs.json.gz";
 // Churches, synagogues and other landmarks, measured face by face (newton_walk/landmarks.py).
 const LANDMARKS = "../../data/newton/walk/fronts/landmarks.json.gz";
@@ -71,7 +73,7 @@ export function createBuildings(ctx) {
   const frontsReady = Promise.all([
     fetch(FRONTS).then(gunzip).then(doc => (fronts = frontsTable(doc)))
       .catch(err => console.warn("Newton fronts not loaded; drawing plain structures.", err)),
-    Promise.all([fetch(ROOFS).then(gunzip), fetch(WALLS).then(gunzip)]).then(([r, w]) => (shapes = shapeTable(r, w)))
+    Promise.all([fetch(ROOFS).then(gunzip), fetch(WALLS).then(gunzip), fetch(HISTORIC).then(gunzip).catch(() => null)]).then(([r, w, h]) => (shapes = shapeTable(r, w, h)))
       .catch(err => console.warn("Newton roof shapes not loaded; roofs are drawn from the assessor style.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Newton sign names not loaded; sign boards stay plain.", err)),
@@ -233,6 +235,7 @@ export function createBuildings(ctx) {
           shape: p.shape,
           illustration: `${p.shape?.pitched === undefined ? `Roof form (${p.roof.form}), wall` : "Roof cover, wall"} finish, paint, windows, doors` +
             (p.shopWalls.length ? ", shopfronts, awnings and sign boards" : "") + " are illustration." +
+            (p.look.record && (p.look.record.word || p.look.record.year) ? ` Drawn to suit its recorded ${p.look.record.word ? "style, " + p.look.record.style : "date"}${p.look.record.year ? ", " + p.look.record.year : ""} (Massachusetts Historical Commission).` : "") +
             (COMMERCIAL.has(p.cls) && info?.main && p.levels !== Math.floor(info.stories) ? ` Drawn with ${p.levels} ` +
             `${p.levels === 1 ? "story" : "stories"}, from its height and the lot's recorded floor area.` : "")};
         // The storefront kind drawn from the assessor Style when it names a trade (fronts.mjs TRADES).
@@ -249,7 +252,8 @@ export function createBuildings(ctx) {
           p.record.illustration = (!m.runs ? `Its parts are placed and sized from the laser survey. What they are comes from its ${m.source}. `
             : "Its roof, walls and towers are shaped from the laser survey. " + (wall ? `${wall} walls: ${m.source}. ` : "No source found names its walls, so they are drawn in brick. ") +
               (m.style ? `Style on record: ${m.style}${m.built ? ", " + m.built : ""} (Massachusetts Historical Commission). ` : "")) +
-            "Windows, doors, moldings and colors are illustration.";
+            (m.photo_url ? "Colors are read from a photograph on Wikimedia Commons, most from 2008 to 2011. Windows, doors and moldings are illustration."
+              : "Windows, doors, moldings and colors are illustration.");
         }
         planned.push(p);
       }

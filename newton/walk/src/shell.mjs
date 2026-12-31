@@ -82,21 +82,21 @@ export function shellMeshes(THREE, plans, mats, name = "") {
       if (!w.body || w.facet || w.ring !== 0 || w.len < 12) continue;
       const mx = (w.x0 + w.x1) / 2, my = (w.y0 + w.y1) / 2, ex = (w.x1 - w.x0) / w.len, ey = (w.y1 - w.y0) / w.len;
       const reach = Math.min(...edges.map(([x, y]) => -((x - mx) * w.nx + (y - my) * w.ny)).filter(d => d > 1));
-      const k = p.roof.rise / reach, z = p.eave + 1.2 * k, h = Math.min(6.4, p.roof.rise * 0.55);
+      const at = p.roof.mansard ? 0.4 : 1.2, k = p.roof.rise / reach, z = p.eave + at * k, h = Math.min(6.4, p.roof.rise * (at < 1 ? 0.66 : 0.55));
       if (!(k > 0.4) || !Number.isFinite(k)) continue;
       const P = (u, o, y) => [w.x0 + ex * u - w.nx * o, w.y0 + ey * u - w.ny * o, y], n = Math.max(1, Math.round(w.len / 17));
       const quad = (a, b, c2, d) => (tri(tb, [a, b, c2], [[0, 0], [1, 0], [1, 1]]), tri(tb, [a, c2, d], [[0, 0], [1, 1], [0, 1]]));
       for (let i = 0; i < n; i++) {
-        const u = w.len * (i + 0.5) / n, a = u - 2.3, b = u + 2.3, back = 1.2 + h / k;
+        const u = w.len * (i + 0.5) / n, a = u - 2.3, b = u + 2.3, back = at + h / k;
         cur.col = trim;
-        quad(P(a, 1.2, z), P(b, 1.2, z), P(b, 1.2, z + h), P(a, 1.2, z + h));
-        tri(tb, [P(a, back, z + h), P(a, 1.2, z), P(a, 1.2, z + h)], [[0, 1], [1, 0], [1, 1]]);
-        tri(tb, [P(b, 1.2, z), P(b, back, z + h), P(b, 1.2, z + h)], [[0, 0], [1, 1], [0, 1]]);
+        quad(P(a, at, z), P(b, at, z), P(b, at, z + h), P(a, at, z + h));
+        tri(tb, [P(a, back, z + h), P(a, at, z), P(a, at, z + h)], [[0, 1], [1, 0], [1, 1]]);
+        tri(tb, [P(b, at, z), P(b, back, z + h), P(b, at, z + h)], [[0, 0], [1, 1], [0, 1]]);
         cur.col = glass;
-        quad(P(a + 0.7, 1.12, z + 0.9), P(b - 0.7, 1.12, z + 0.9), P(b - 0.7, 1.12, z + h - 0.8), P(a + 0.7, 1.12, z + h - 0.8));
+        quad(P(a + 0.7, at - 0.08, z + 0.9), P(b - 0.7, at - 0.08, z + 0.9), P(b - 0.7, at - 0.08, z + h - 0.8), P(a + 0.7, at - 0.08, z + h - 0.8));
         cur.col = lead;
-        quad(P(a - 0.4, 0.7, z + h + 0.1), P(b + 0.4, 0.7, z + h + 0.1), P(b + 0.4, back, z + h + 0.1), P(a - 0.4, back, z + h + 0.1));
-        quad(P(a - 0.4, 0.7, z + h - 0.3), P(b + 0.4, 0.7, z + h - 0.3), P(b + 0.4, 0.7, z + h + 0.1), P(a - 0.4, 0.7, z + h + 0.1));
+        quad(P(a - 0.4, at - 0.5, z + h + 0.1), P(b + 0.4, at - 0.5, z + h + 0.1), P(b + 0.4, back, z + h + 0.1), P(a - 0.4, back, z + h + 0.1));
+        quad(P(a - 0.4, at - 0.5, z + h - 0.3), P(b + 0.4, at - 0.5, z + h - 0.3), P(b + 0.4, at - 0.5, z + h + 0.1), P(a - 0.4, at - 0.5, z + h + 0.1));
       }
     }
     cur.col = trim;

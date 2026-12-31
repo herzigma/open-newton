@@ -31,7 +31,7 @@ class Data(unittest.TestCase):
     def test_every_builder_check_passes(self):
         for args in (["-m", "newton_streets.check"], ["-m", "newton_walk.check"], ["-m", "newton_walk.pavement", "--check"],
                      ["-m", "newton_walk.fronts", "--check"], ["-m", "newton_walk.ground", "--check"], ["-m", "newton_walk.feel", "--check"],
-                     ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"],
+                     ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"], ["-m", "newton_walk.historic", "--check"],
                      ["-m", "newton_lidar.measure", "--check"]):
             with self.subTest(check=args[1]):
                 r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")

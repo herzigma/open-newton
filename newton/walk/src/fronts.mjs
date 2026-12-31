@@ -40,13 +40,15 @@ export function frontsTable(json) {
  * source_row -> {pitched, rise, tower: {x, y, w, top} or null, edge: rings in feet, material, form, osm}, from
  * roofs.json.gz (LiDAR) and walls.json.gz (OpenStreetMap). Lengths in feet; a tower's top is above the ground.
  */
-export function shapeTable(roofs, walls) {
+export function shapeTable(roofs, walls, historic = null) {
   const out = new Map();
   for (const [row, pitched, rise, tower, edge] of roofs.rows)
     out.set(row, {pitched: !!pitched, rise: rise / 10, tower: tower ? {x: tower[0] / 10, y: tower[1] / 10, w: tower[2] / 10, top: tower[3] / 10} : null,
       edge: edge.map(r => Array.from({length: r.length / 2}, (_, k) => [r[2 * k] / 10, r[2 * k + 1] / 10]))});
   for (const [row, material, form, osm] of walls.rows) out.set(row, {...out.get(row), material, form, osm});
   for (const [row, material, cite, cls, stories] of roofs.landmarks || []) out.set(row, {...out.get(row), material, cite, cls, stories: +stories || 0});
+  // The style and date of the state's historic inventory (newton_walk/historic.py).
+  for (const [row, style, year] of historic?.rows || []) out.set(row, {...out.get(row), recorded: {style: historic.styles[style], year}});
   return out;
 }
 
@@ -145,6 +147,26 @@ export function classOf(info, area) {
 
 // Of the 685 Newton houses whose walls OpenStreetMap's mappers recorded, the share in brick, stucco and stone by
 // assessor style, in percent (December 2026). The rest are wood. Houses with no recorded wall are drawn to match.
+// Houses in the state's historic inventory are drawn in their recorded style: the word the shared detail code knows it by,
+// walls in percent [boards, shingle, brick, stucco] after the 98 listed houses whose National Register forms name them (English
+// Revival after OpenStreetMap, as below), and paint from the colors photographed on the listed houses, by period.
+const AGES = {
+  early: ["#f1efe8", "#f1efe8", "#f3f2ec", "#ecd07e", "#edcf72", "#f0c65c", "#b9b9bc", "#c3c2b7", "#b5c0ca", "#8d4a4a", "#6f6c69", "#d7bd84", "#d8bf8b", "#a89f92", "#c8bd8c", "#e6ebf2"],
+  victorian: ["#b9bcbc", "#c5b1a6", "#dcdad0", "#a9b6b6", "#c2504a", "#eee3ae", "#cfd8da", "#e7cc80", "#8fc8b6", "#dfe0d6", "#b5baab", "#cdb894", "#edcf72", "#b7a6a3", "#c8a9c4", "#8f959b", "#6f7f95",
+    "#f0efe6", "#b8b0a0", "#efe6cf", "#e6d3ac", "#f1eeea"],
+  revival: ["#f3f2ec", "#f1f1ee", "#f2f2ef", "#f3f0e4", "#e6e4dd", "#eab5a5", "#efd383", "#d9c0b9", "#eccb72", "#c9cfc4", "#d5cfb8", "#bbcbc9"],
+  shingled: ["#9a4a42", "#b5b1a6", "#e9d9ac", "#6f7c94", "#a7a286", "#6b584a", "#a7a59c", "#7c705f", "#8c8479", "#9a958a", "#9b9a83", "#5f6b84", "#c3ab84", "#e9e6df"],
+};
+const PLASTER = ["#d8d2c4", "#a39584", "#e9e7e2", "#e9e2cf", "#d5d0c6", "#ebe7da", "#b7ab98", "#cfc4ad", "#d6c6ae", "#efefec"];
+const RECORDED = [[/Shingle Style/, "SHINGLE", "shingled", 0, 92, 4, 4], [/Queen Anne|Victorian Eclectic/, "QUEEN ANNE", "victorian", 62, 28, 6, 4], [/Stick/, "STICK", "victorian", 94, 6, 0, 0],
+  [/Second Empire/, "SECOND EMPIRE", "victorian", 82, 16, 2, 0], [/Italianate|Gothic/, "ITALIANATE", "victorian", 90, 8, 2, 0], [/Greek/, "GREEK REVIVAL", "early", 92, 3, 5, 0],
+  [/Federal|Georgian|First Period|^Colonial$/, "FEDERAL", "early", 90, 5, 5, 0], [/English Revival/, "TUDOR", "shingled", 4, 4, 60, 32], [/Craftsman|Bungalow/, "CRAFTSMAN", "shingled", 6, 48, 2, 44],
+  [/Spanish|French/, "COLONIAL", "revival", 0, 0, 10, 90], [/Colonial Revival|Classical|Garrison|Cape|Four-square/, "COLONIAL", "revival", 66, 13, 13, 8]];
+export const recordOf = (cls, shape) => {
+  const kept = (cls === "house" || cls === "threedecker") && shape?.recorded, known = kept && RECORDED.find(([re]) => re.test(kept.style));
+  return kept ? {style: kept.style, year: kept.year, word: known?.[1], paint: known?.[2], walls: known?.slice(3)} : null;
+};
+
 const HOUSE_WALLS = [[/Tudor/, 87, 11, 0], [/Colonial/, 18, 5, 1], [/Cape/, 20, 2, 0], [/Ranch|Split/, 28, 5, 9], [/Modern|Contemp/, 0, 9, 0],
   [/Victorian/, 0, 2, 0], [/Old Style|Bungalow|Family|Duplex/, 6, 2, 0]];
 
@@ -154,11 +176,15 @@ const HOUSE_WALLS = [[/Tudor/, 87, 11, 0], [/Colonial/, 18, 5, 1], [/Cape/, 20, 
  */
 export function lookOf(row, cls, info, measured = null) {
   const seed = hash(info?.stepped ? row % STEP : row); // the levels of one building look alike
-  const year = info?.year || 0;
-  const style = periodStyle(info?.style);
+  const record = recordOf(cls, measured);
+  const year = record?.year || info?.year || 0;
+  const style = record?.word || periodStyle(info?.style);
   let finish;
   const r = (seed >>> 8) % 100;
-  if (cls === "house") {
+  if (record?.walls) {
+    const [boards, shingle, brick] = record.walls;
+    finish = r < boards ? "boards" : r < boards + shingle ? "shingle" : r < boards + shingle + brick ? "brick" : "stucco";
+  } else if (cls === "house") {
     const [, brick, stucco, stone] = HOUSE_WALLS.find(([re]) => re.test(info?.style || "")) || [0, 10, 5, 0];
     finish = r < brick ? "brick" : r < brick + stucco ? "stucco" : r < brick + stucco + stone ? "tan" : (seed >>> 15) % 5 ? "boards" : "shingle";
   } else if (cls === "threedecker" || cls === "outbuilding" || cls === "other")
@@ -171,12 +197,13 @@ export function lookOf(row, cls, info, measured = null) {
   else if (cls === "office") finish = r < 75 || !(year >= 1950) ? "brick" : "stucco";
   else finish = r < 60 ? "block" : r < 80 ? "brick" : "stucco";
   // OpenStreetMap's wall material, where a mapper recorded one, comes before any guess.
-  const known = {wood: r < 80 ? "boards" : "shingle", brick: "brick", stone: "tan", plaster: "stucco", stucco: "stucco", concrete: "stucco",
+  const known = {wood: (record?.walls ? finish === "shingle" || record.walls[1] > 80 : r >= 80) ? "shingle" : "boards", brick: "brick", stone: "tan", plaster: "stucco", stucco: "stucco", concrete: "stucco",
     cement_block: "block"}[measured?.material];
   if (known && cls !== "outbuilding") finish = known;
   const masonry = finish === "brick" || finish === "tan";
   const wall = masonry ? BRICK[(seed >>> 4) % BRICK.length] :
-    finish === "stucco" || finish === "block" ? STUCCO[(seed >>> 4) % STUCCO.length] : PAINT[(seed >>> 10) % PAINT.length];
+    finish === "stucco" || finish === "block" ? (record?.paint ? PLASTER[(seed >>> 4) % PLASTER.length] : STUCCO[(seed >>> 4) % STUCCO.length]) :
+    record?.paint ? AGES[record.paint][(seed >>> 10) % AGES[record.paint].length] : PAINT[(seed >>> 10) % PAINT.length];
   // An older masonry block (before 1950, or of no recorded year) keeps punched windows with stone sills
   // and lintels even where its assessor style reads as an office: the detail bays take an apartment
   // style word for it (bayStyle) and its far walls the single-window mask.
@@ -186,7 +213,7 @@ export function lookOf(row, cls, info, measured = null) {
     cls === "threedecker" || cls === "apartment" || cls === "shop" || /COLONIAL/.test(style) ? "paired" : "single";
   const bayStyle = oldMasonry && /MODERN|CONTEMP|CONDO-?MID|OFFICE|LAB/.test(style) ? "APARTMENT" : style;
   return {
-    seed, finish, wall, shape, year, style, bayStyle,
+    seed, finish, wall, shape, year, style, bayStyle, record,
     kind: finish === "boards" || finish === "shingle" ? "wood" : masonry ? "brick" : "stucco",
     trim: trimFor(wall, seed),
     accent: ACCENT[(seed >>> 3) % ACCENT.length],
@@ -220,6 +247,20 @@ export function roofOf(cls, info, box, seed, shape = null) {
   if (!rect) pitch *= 0.6;
   const hip = rect && ((/Ranch|Bungalow/i.test(style) && seed % 3 === 0) || (/Col|Convent|Family/i.test(style) && seed % 7 === 0));
   return {form: hip ? "hip" : "gable", pitch};
+}
+
+/** An outline pulled in by d ft on every side, or null when it is too narrow or too jagged for that. */
+export function pulledIn(pts, d) {
+  const n = pts.length, area = q => q.reduce((a, [x, y], i) => a + (q[(i + n - 1) % n][0] * y - x * q[(i + n - 1) % n][1]) / 2, 0), out = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[(i + n - 1) % n], q = pts[i], r = pts[(i + 1) % n], a = Math.hypot(q[0] - p[0], q[1] - p[1]), b = Math.hypot(r[0] - q[0], r[1] - q[1]);
+    const u = [(q[0] - p[0]) / a, (q[1] - p[1]) / a], v = [(r[0] - q[0]) / b, (r[1] - q[1]) / b], turn = u[0] * v[1] - u[1] * v[0], dot = u[0] * v[0] + u[1] * v[1];
+    if (a < 2 * d || b < 2 * d || dot < -0.6) return null;
+    const k = Math.abs(turn) < 0.05 ? 0 : (1 - dot) / turn;
+    out.push([q[0] - u[1] * d - u[0] * d * k, q[1] + u[0] * d - u[1] * d * k]);
+  }
+  const was = area(pts), now = area(out);
+  return now > 0.45 * was && now < was ? out : null;
 }
 
 // ---------- the plan ----------
@@ -281,6 +322,9 @@ export function plan(b, box, info, ground, index = null, shape = null, joined = 
     floor = Math.max(floor, Math.min(high, hiGround) + low - 2);
   }
   let roof = roofOf(cls, info, obb, look.seed, shape);
+  // A house recorded as Second Empire has its top floor in a mansard: steep slate up to a level deck, with dormers.
+  const deck = look.record?.word === "SECOND EMPIRE" && !shed && shapes.length === 1 && !main.holes && top - floor > 21 ? pulledIn(main.pts, 2.4) : null;
+  if (deck) roof = {form: "inset", edge: [deck], pitch: 1, mansard: true};
   if (shed) {
     const eave = floor + 8.5;
     top = roof.form !== "flat" ? eave + Math.min(obb.W * roof.pitch, 5) : eave + 1;
@@ -298,6 +342,7 @@ export function plan(b, box, info, ground, index = null, shape = null, joined = 
     // The assessor's full storeys stand below the eaves, at 8 ft each or more.
     const full = info && info.main && info.stories >= 1 ? Math.floor(info.stories + 0.01) : 1;
     rise = Math.min(obb.W * roof.pitch, 0.6 * (top - floor), top - floor - Math.max(7.5, 8 * Math.min(full, Math.floor((top - floor - 3) / 8))));
+    if (roof.mansard) rise = 9;
     if (rise < 2.5) roof = {form: "flat"};
   } else roof = {form: "flat"};
   const eave = roof.form === "flat" ? top : top - rise;
@@ -307,7 +352,7 @@ export function plan(b, box, info, ground, index = null, shape = null, joined = 
   // A shop's or office's storeys field is often a bare 1. Its floor area says how many floors there really are, as
   // far as the wall has room for them; with no such help a wall over 21 ft is two storeys, or more. Under a roof
   // that rises 9 ft or more, the top floor of three is in the roof, behind dormers.
-  const space = COMMERCIAL.has(cls) && info?.main ? info.floors : 0, attic = rise >= 9 && space >= 2.5;
+  const space = COMMERCIAL.has(cls) && info?.main ? info.floors : 0, attic = !!roof.mansard || (rise >= 9 && space >= 2.5);
   if (COMMERCIAL.has(cls) && levels <= 1) {
     const room = Math.max(1, Math.floor((wallH - 11) / 9) + 1), area1 = attic ? space - 0.8 : space;
     levels = area1 > 0 && area1 < 1.35 && wallH < 34 ? 1 : area1 >= 1.35 && wallH > 19 ? Math.min(room, Math.max(2, Math.round(area1)))

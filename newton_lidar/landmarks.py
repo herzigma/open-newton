@@ -2,12 +2,14 @@
 
 newton_walk.landmarks uses this. A house gets one ridge and a height from the general rules. A church has a nave, transepts, an
 apse and a tower, so its roof is read plane by plane: each patch of returns that lie on one plane is a face of the roof,
-and two faces meet where their planes cross. Every wall stands on the MassGIS outline, moved by the few feet that fit it
+and two faces meet where their planes cross. A listed house is read as a few plain blocks instead (newton_lidar.blocks). Every wall stands on the MassGIS outline, moved by the few feet that fit it
 to the returns best.
 """
 import math
 
 import numpy as np
+
+from newton_lidar import blocks
 
 CELL = 2.0                  # ft: between roof readings
 OFF, TURN = 0.7, 0.16       # ft off a plane and slope against it at which a reading is not part of it
@@ -423,8 +425,10 @@ def runs(faces, domain):
 def chimneys(u, v, h, cls, got):
     """Small clusters of returns that stand over the roof under them, clear of any tree: [(u, v, width, top)]."""
     import shapely
-    over = np.full(len(u), np.nan)
+    over, crest = np.full(len(u), np.nan), []
     for ring, p in got:
+        x, y = shapely.get_coordinates(ring).T
+        crest += [(a, b, level(p, a, b)) for a, b in zip(x, y)]
         on = shapely.contains_xy(ring, u, v)
         over[on] = h[on] - np.clip(p[0] * u[on] + p[1] * v[on] + p[2], p[3], p[4])
     up = np.nonzero((over > 2) & (over < 14) & np.isin(cls, (1, 6)))[0]
@@ -436,7 +440,8 @@ def chimneys(u, v, h, cls, got):
         mine = [j for j in up if j not in used and far[j] < 4]
         used.update(mine)
         tree = (far < 7) & np.isin(cls, (3, 4, 5)) & (h > h[i] - 6)
-        if len(mine) > 1 and not tree.any() and ((far < 7) & (h > h[i] - 1.5)).sum() <= len(mine) + 1:
+        ridge = max((z for x, y, z in crest if math.hypot(x - u[i], y - v[i]) < 14), default=0)     # the peak of a small gable is no chimney
+        if len(mine) > 1 and h[i] > ridge + 1 and not tree.any() and ((far < 7) & (h > h[i] - 1.5)).sum() <= len(mine) + 1:
             a, b = u[mine], v[mine]
             out.append((float((a.min() + a.max()) / 2), float((b.min() + b.max()) / 2), float(np.clip(max(np.ptp(a), np.ptp(b)) + 0.6, 2, 4.2)), float(h[mine].max())))
     return out
@@ -449,12 +454,18 @@ def porches(got, ups, domain):
     low = []
     for g, p in got:
         x, y = shapely.get_coordinates(g).T
-        if max(level(p, a, b) for a, b in zip(x, y)) < 15:
+        z = [level(p, a, b) for a, b in zip(x, y)]
+        if max(z) < 19 and min(z) < 14:
             low.append(g)
     out = []
+    # A wide porch, or a wing with a porch along it: what is left once everything a room could stand in is taken away.
     for g in shapely.get_parts(shapely.union_all(low).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre")) if low else []:
-        if g.geom_type == "Polygon" and g.area > 40 and g.buffer(-5.9, join_style="mitre").area < 0.12 * g.area and g.intersection(domain.exterior.buffer(0.5)).length > 10:
-            out.append(shapely.simplify(g, 0.4))
+        if g.geom_type != "Polygon":
+            continue
+        room = g.buffer(-6.6, join_style="mitre").buffer(6.6, join_style="mitre")
+        for q in shapely.get_parts(g.difference(room) if room.area < 0.6 * g.area else shapely.Polygon()):
+            if q.geom_type == "Polygon" and q.area > 40 and q.intersection(domain.exterior.buffer(0.5)).length > 10:
+                out.append(shapely.simplify(q, 0.4))
     for r in ups:
         d = r["b"] - r["a"]
         side = np.array([d[1], -d[0]]) / np.hypot(*d) * 0.7
@@ -466,11 +477,12 @@ def porches(got, ups, domain):
     return out
 
 
-def measure(points, outline, known=None, walls=None, house=False):
+def measure(points, outline, known=None, walls=None, house=False, mansard=False):
     """Everything about one building: its frame, faces, upright runs and towers. points: east, north, height, class. known:
     [(east, north, width, shaft, top)] of a steeple read from the returns by eye, where a tree beside it blurs the search.
     walls: where the outer walls stand when that is well inside the edge of the roof, as at a railroad station. The outline
-    is then the roof's own edge, read from these returns, and `rims` has the runs of that edge. house: look for porches."""
+    is then the roof's own edge, read from these returns, and `rims` has the runs of that edge. house: read it as a few plain
+    blocks (newton_lidar.blocks), and look for porches."""
     import shapely
     ground = float(np.median(points[points[:, 3] == 2][:, 2]))
     h, cls = points[:, 2] - ground, points[:, 3]
@@ -492,13 +504,25 @@ def measure(points, outline, known=None, walls=None, house=False):
     else:
         found = [dict(zip("uv", R @ (np.array([e, n]) - move - centre)), w=w, shaft=shaft, top=high, over=1.0) for e, n, w, shaft, high in known]
     ok = roof & shapely.contains_xy(domain.buffer(2), u, v)
-    out, rims, stacks, open_ = [], [], [], []
+    out, rims, stacks, open_, left = [], [], [], [], 0.0
     for part in shapely.get_parts(domain):
         mine = ok & shapely.contains_xy(part.buffer(2), u, v)
         for t in found:
             if t["over"] > 0.45:
                 mine &= ~((np.abs(u - t["u"]) < t["w"] / 2 + 1) & (np.abs(v - t["v"]) < t["w"] / 2 + 1) & (h > min(top - 6, t["shaft"] - 12)))
         if mine.sum() < 30:
+            continue
+        if house:
+            near = shapely.contains_xy(part.buffer(12), u, v)
+            *made, share = blocks.fit(u[near], v[near], h[near], cls[near], part, mansard)
+            got = blocks.faces(*made, part)
+            for whole in shapely.get_parts(shapely.union_all([g for g, _ in got]).buffer(0.05, join_style="mitre").buffer(-0.05, join_style="mitre")):
+                here = [(g, p) for g, p in got if whole.contains(g.representative_point())]
+                up = runs(here, whole)
+                stacks += chimneys(u[near], v[near], h[near], cls[near], here)
+                open_ += porches(here, up, whole)
+                out.append((whole, here, up))
+            left = max(left, share)
             continue
         odd = np.isin(cls, (1, 5)) & (h > 12)
         label, planes, u0, v0 = faces(u[mine], v[mine], h[mine], part, (u[odd], v[odd], h[odd]))
@@ -511,10 +535,8 @@ def measure(points, outline, known=None, walls=None, house=False):
             up = [r for r in runs(under, core) if r["outer"]] + [r for r in up if not r["outer"]]
         near = shapely.contains_xy(part.buffer(8), u, v)
         stacks += chimneys(u[near], v[near], h[near], cls[near], got)
-        if house:
-            open_ += porches(got, up, part)
         out.append((part, got, up))
-    return dict(ground=ground, turn=turn, centre=centre, top=top, towers=found, parts=out, rims=rims, chimneys=stacks, porches=open_)
+    return dict(ground=ground, turn=turn, centre=centre, top=top, towers=found, parts=out, rims=rims, chimneys=stacks, porches=open_, left=left)
 
 
 def _read(args):

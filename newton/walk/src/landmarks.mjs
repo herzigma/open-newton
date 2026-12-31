@@ -250,7 +250,8 @@ function cityHall(k) {
 const WALLS = {
   granite: ["rubble", "#c3bfb6", "#d8d0bf"], puddingstone: ["rubble", "#a6958a", "#cdbfa9"], fieldstone: ["rubble", "#b3a894", "#d3c9b4"], "mixed stone": ["rubble", "#b7a998", "#cdbda6"],
   brownstone: ["ashlar", "#94705a", "#a98a72"], limestone: ["ashlar", "#ddd4c0", "#e6dfcf"], concrete: ["stucco", "#cfcabf", "#dcd7cb"], stucco: ["stucco", "#e4dccb", "#8a7a66"],
-  brick: ["brick", "#d9c4b9", "#d6cbb6"], "yellow brick": ["tan", "#efe4cf", "#e2d8c2"], "wood clapboard": ["boards", "#f1eee6", "#fbf9f3"], "wood shingle": ["shingle", "#a5937c", "#e9e2d2"],
+  brick: ["brick", "#d9c4b9", "#d6cbb6"], "yellow brick": ["buff", "#e9d6ae", "#e2d8c2"], "pale brick": ["buff", "#dcb6a2", "#e6dccb"], "composition stone": ["ashlar", "#d3c8b6", "#e6dfcf"], "wood clapboard": ["boards", "#f1eee6", "#fbf9f3"], "wood shingle": ["shingle", "#a5937c", "#e9e2d2"],
+  "half-timber": ["stucco", "#efe3bf", "#5a4032"],
 };
 /** The openings of each style: windows of the main walls, the great window of a gable, the door, windows of plain halls. */
 const LOOKS = {
@@ -271,6 +272,7 @@ const FOOT = -22; // ft a wall goes on down below the level it was measured from
 function measured(mark) {
   const [skin, tone, trim] = WALLS[mark.wall] || WALLS.brick, look = LOOKS[mark.look] || LOOKS.plain;
   const age = parseInt(mark.built) || 1900, home = look === LOOKS.house, pick = list => list[mark.row % list.length];
+  const mansard = mark.roof_form === "mansard", base = WALLS[mark.lower];
   const paint = home && (skin === "boards" ? pick(PAINTS[age < 1850 ? 0 : age < 1895 ? 1 : 2]) : skin === "stucco" ? pick(STUCCOS) : "");
   const wallTone = mark.color || paint || tone, trimTone = mark.trim || trim, wood = skin === "boards" || skin === "shingle", roofTone = mark.roof || "#737981";
   return k => {
@@ -280,6 +282,7 @@ function measured(mark) {
       const zs = pts.map(p => p[2]), level = Math.max(...zs) - Math.min(...zs) < 0.6;
       k.face(level ? "flat" : "slate", level ? "#8f918f" : roofTone, pts);
     }
+    const peakZ = mark.faces.reduce((z, f) => Math.max(z, ...f.filter((_, i) => i % 3 === 2)), 0) / 10;
     mark.runs.forEach((r, i) => upright(r, i === mark.front));
     for (const t of mark.towers) tower(t.slice(0, 5).map(v => v / 10), t[5]);
     if (mark.rims) station();
@@ -294,13 +297,31 @@ function measured(mark) {
       const [ax, ay, bx, by, sort, slope] = run, outer = sort === 1 || sort === 3, a = [ax / 10, ay / 10], b = [bx / 10, by / 10], L = Math.hypot(b[0] - a[0], b[1] - a[1]), rows = [];
       for (let i = 6; i < run.length; i += 3) rows.push([run[i] / 10, outer ? FOOT : run[i + 1] / 10, run[i + 2] / 10, run[i + 1] / 10]);
       const cheek = !outer && mark.rims; // the side of a dormer
-      if (sort !== 2) k.upright(cheek ? "shingle" : skin, cheek ? "#8d7d6e" : wallTone, a, b, rows);
       const at = (s, j) => {
         let i = 1;
         while (i < rows.length - 1 && rows[i][0] < s) i++;
         const [p, q] = [rows[i - 1], rows[i]], t = q[0] - p[0] < 0.05 ? 1 : Math.max(0, Math.min(1, (s - p[0]) / (q[0] - p[0])));
         return p[j] + (q[j] - p[j]) * t;
       };
+      // The top story of a mansard stands behind a steep face of slate, over a cornice, with dormers in it.
+      const low0 = Array.from({length: 20}, (_, i) => at((L * (i + 0.5)) / 20, 2)).sort((p, q) => p - q)[6];
+      const under = outer ? k.ground((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) + 6 : Math.max(...rows.map(r => r[1]));
+      // One that rises from a lower roof is slate from there up.
+      const steepAt = mansard && L > 8.5 && low0 - under > (outer ? 13 : 6) && low0 > 0.76 * peakZ ? Math.max(low0 - 9.4, outer ? 0 : under) : null;
+      if (steepAt !== null) {
+        k.upright("slate", roofTone, a, b, rows.map(r => [r[0], steepAt, Math.max(steepAt, r[2])]));
+        for (const r of rows) r[2] = Math.min(r[2], steepAt);
+        k.along("plain", trimTone, a, b, -1, L + 1, -0.1, 1.25, steepAt - 1.2, steepAt + 0.15);
+        k.along("plain", trimTone, a, b, -0.3, L + 0.3, -0.1, 0.45, low0 - 0.7, low0 + 0.1);
+        const n = low0 - steepAt > 8 ? Math.max(1, Math.round((L - 3) / 9.5)) : 0;
+        for (let i = 0; i < n; i++) {
+          const s = (L * (i + 0.5)) / n;
+          k.along("plain", trimTone, a, b, s - 1.9, s + 1.9, 0, 1, steepAt + 1, steepAt + 7.4);
+          k.along("slate", roofTone, a, b, s - 2.3, s + 2.3, 0, 1.4, steepAt + 7.4, steepAt + 7.9);
+          k.picture("sash", a, b, s, steepAt + 1.6, 2.6, 5.2, 1.06);
+        }
+      }
+      if (sort !== 2) k.upright(cheek ? "shingle" : skin, cheek ? "#8d7d6e" : wallTone, a, b, rows);
       if (sort === 2) return porchEdge();
       const soil = s => k.ground(a[0] + ((b[0] - a[0]) * s) / L, a[1] + ((b[1] - a[1]) * s) / L);
       // The floor the openings of an outer wall are set from: the ground before it, but no lower than its high end less 4 ft.
@@ -328,6 +349,8 @@ function measured(mark) {
         for (const z of [g + 2, g + 10.2]) if (z < eave - 1.4) k.along("plain", trimTone, a, b, 0, L, -0.1, 0.14, z, z + 0.7);
       }
       if (outer && !wood && L > 6) k.along(skin, wallTone, a, b, 0, L, 0, 0.35, FOOT, g + 1.6);
+      if (base && outer && L > 2) k.along(base[0], base[1], a, b, 0, L, -0.05, 0.08, FOOT, Math.min(g + 9.6, eave - 0.6));
+      if (mark.wall === "half-timber" && outer && L > 4) timbers();
       if (home) return dwelling();
       const mid = L / 2, gable = L > 15 && highest - eave > 4 && Math.abs(peak() - mid) < 0.25 * L, steep = slope >= 3.5 && mark.kind === "worship" && look !== LOOKS.modern && look !== LOOKS.plain;
       if (!outer) return inner();
@@ -366,7 +389,8 @@ function measured(mark) {
         }
         const tall = main - g;
         if (L < 4 || highest - g < 6) return;
-        const n = Math.max(1, Math.min(4, Math.round((tall - 0.8) / 9.8))), storey = tall > 8 ? tall / n : 9.6, m = Math.max(1, Math.round((L - 1.5) / 8.4)), doorAt = front ? Math.floor(m / 2) : -1;
+        const each = age > 1850 && age < 1900 ? 11.4 : 9.8; // Victorian rooms are the taller
+        const n = Math.max(1, Math.min(4, Math.round((tall - 0.8) / each))), storey = tall > 8 ? tall / n : 9.6, m = Math.max(1, Math.round((L - 1.5) / 8.4)), doorAt = front ? Math.floor(m / 2) : -1;
         const over = sort === 3 ? s => at(s, 3) : () => -99, peak = highest - eave > 6.5 && Math.abs(crest() - L / 2) < 0.25 * L && pointed;
         for (let f = 0; f < 5; f++) for (let i = 0; i < m; i++) {
           const s = (L * (i + 0.5)) / m, shed = over(s), lone = peak && f >= n;
@@ -376,18 +400,42 @@ function measured(mark) {
           if (shed > z + 2 && shed < z + h + 1.6) { if (f) z = shed + 0.8; else h = shed - 1.6 - z; } else if (shed > z - 0.8 && shed <= z + 2) z = shed + 0.8;
           if (h > 2.6) window(s, z, Math.min(3, (L / m) * 0.42), h, f < n && (age < 1865 || (age > 1890 && mark.row % 2 === 0)), f < n ? 0.55 : 0.8);
         }
+        if (front && mark.portico) giants(+mark.portico);
         if (peak && L < 32) window(crest(), eave + (highest - eave) * 0.12, 2.8, Math.min(4.8, (highest - eave) * 0.5), false, 0.6);
       }
-      function window(s, z, w, h, shutters, least) {
+      /** Dark posts, rails and braces laid over the plaster of the upper stories. */
+      function timbers() {
+        const z0 = base ? g + 9.6 : g + 1, n = Math.max(1, Math.round(L / 4.1));
+        for (let i = 0; i <= n; i++) { const s = Math.min(L - 0.3, Math.max(0.3, (L * i) / n)); if (top(s) - z0 > 2) k.along("plain", trimTone, a, b, s - 0.28, s + 0.28, 0, 0.1, z0, top(s) - 0.3); }
+        for (let z = z0; z < highest - 1; z += 4.8) {
+          let from = null;
+          for (let s = 0; s <= L + 0.01; s += 0.5) { const under = top(Math.min(s, L)) > z + 0.6; if (under && from === null) from = s; if (from !== null && (!under || s + 0.5 > L)) { k.along("plain", trimTone, a, b, from, Math.min(s, L), 0, 0.1, z, z + 0.5); from = null; } }
+        }
+      }
+      function window(s, z, w, h, guess, least) {
+        const shutters = mark.shutters ? mark.shutters !== "-" : guess && !mark.photo_url;
         if (!put("sash", s, z, w, h, least) || !shutters) return;
-        const tone = pick(SHUTTERS), high = Math.min(h, Math.min(top(s - w / 2), top(s + w / 2)) - 1.3 - z);
+        const tone = mark.shutters || pick(SHUTTERS), high = Math.min(h, Math.min(top(s - w / 2), top(s + w / 2)) - 1.3 - z);
         for (const d of [-1, 1]) if (s + d * (w / 2 + 1.5) > 0.3 && s + d * (w / 2 + 1.5) < L - 0.3) k.along("plain", tone, a, b, s + d * (w / 2 + 0.75) - 0.62, s + d * (w / 2 + 0.75) + 0.62, 0, 0.13, z + 0.2, z + high);
+      }
+      /** Columns two stories tall across the front, under a deep entablature: a Greek temple's, in wood. */
+      function giants(n) {
+        const e = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], z1 = main - 2.4, wide = Math.min(L, 46), s0 = L / 2 - wide / 2, r = Math.min(1.15, wide / n / 5);
+        k.along("plain", "#b9b2a2", a, b, s0, s0 + wide, 0, 5.4, FOOT, g + 1);
+        for (let i = 0; i < n; i++) { const s = s0 + 1.6 + ((wide - 3.2) * i) / (n - 1); k.column(trimTone, a[0] + e[0] * s + e[1] * 4, a[1] + e[1] * s - e[0] * 4, r, g + 1, z1); }
+        k.along("plain", trimTone, a, b, s0 - 0.3, s0 + wide + 0.3, -0.1, 5.4, z1, z1 + 1.9);
+        const P = (s, o) => [a[0] + e[0] * s + e[1] * o, a[1] + e[1] * s - e[0] * o], rise = pointed ? Math.min(highest - main, wide * 0.32) : 0, zt = z1 + 1.9, m = s0 + wide / 2;
+        if (rise > 3) {
+          k.pediment("plain", wallTone, trimTone, P(s0, 5), P(s0 + wide, 5), zt + 0.9, rise, 0.7);
+          k.face("slate", roofTone, [[...P(s0 + wide, 5.6), zt + 0.9], [...P(s0 + wide, -0.5), zt + 0.9], [...P(m, -0.5), zt + 0.9 + rise], [...P(m, 5.6), zt + 0.9 + rise]]);
+          k.face("slate", roofTone, [[...P(s0, -0.5), zt + 0.9], [...P(s0, 5.6), zt + 0.9], [...P(m, 5.6), zt + 0.9 + rise], [...P(m, -0.5), zt + 0.9 + rise]]);
+        } else k.face("flat", "#8f918f", [[...P(s0, 5.4), zt + 0.1], [...P(s0 + wide, 5.4), zt + 0.1], [...P(s0 + wide, 0), zt + 1.4], [...P(s0, 0), zt + 1.4]]);
       }
       function entrance(s, shed) {
         const z = g + 0.9, w = 4.8, h = Math.min(8.2, (shed > z ? shed - 1.4 : eave - 1) - z), hooded = sort !== 3 && eave - g > 11.5;
-        put("door", s, z, w, h, 0.5);
+        if (put("door", s, z, w, h, 0.5) && mark.door) k.along("plain", mark.door, a, b, s - w * 0.33, s + w * 0.33, 0, 0.35, z, z + h * 0.7);
         for (let i = 0; i < 3; i++) k.along("plain", "#b5aea0", a, b, s - 3.4 - 0.4 * i, s + 3.4 + 0.4 * i, 0, 1.2 + (hooded ? 3.4 : 0) + 1 * (2 - i), FOOT, z - 0.55 * (2 - (2 - i)) - 0.1);
-        if (!hooded) return;
+        if (!hooded || (front && mark.portico)) return;
         const e = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], P = (q, o) => [a[0] + e[0] * q + e[1] * o, a[1] + e[1] * q - e[0] * o], zt = z + h + 0.3;
         for (const q of [s - 2.9, s + 2.9]) k.column(trimTone, ...P(q, 3.9), 0.34, z - 0.1, zt);
         k.along("plain", trimTone, a, b, s - 3.5, s + 3.5, 0, 4.5, zt, zt + 0.9);
@@ -425,7 +473,7 @@ function measured(mark) {
       function entry() {
         if (mark.portico) porch(+mark.portico);
         const c = gable ? peak() : mid, w = Math.min(8.4, Math.max(5.4, L * 0.24)), h = Math.min(w * 1.7, (eave - g) * 0.7 + 3);
-        put(look.door, c, g + 0.4, w, h, 0.4);
+        if (put(look.door, c, g + 0.4, w, h, 0.4) && mark.door) k.along("plain", mark.door, a, b, c - w * 0.33, c + w * 0.33, 0, 0.35, g + 0.4, g + 0.4 + h * 0.7);
         for (let i = 0; i < 3; i++) k.along("plain", "#b9b2a4", a, b, c - w * 0.7 - 0.7 * i, c + w * 0.7 + 0.7 * i, 0, 1.4 + 1.1 * (2 - i), FOOT, g + 0.4 - 0.55 * i);
         if (mark.kind !== "worship" || look === LOOKS.plain) return floors((mark.kind === "worship" ? eave : main) - g, c);
         if (look === LOOKS.modern) {
@@ -592,7 +640,7 @@ function measured(mark) {
       if (bells) {
         // A wooden steeple on the ridge: a square stage, an open bell stage, and a small dome or a spire.
         const z0 = Math.max(shaft - 14, mark.top - 6), z1 = shaft, q = r * 0.78;
-        k.box(wood ? skin : "boards", white, u - r, v - r, u + r, v + r, z0 - 12, z1);
+        k.box(wood ? skin : "boards", white, u - r, v - r, u + r, v + r, Math.min(z0, peakZ) - 12, z1); // it starts inside the roof
         k.box("plain", trimTone, u - r - 0.7, v - r - 0.7, u + r + 0.7, v + r + 0.7, z1 - 1, z1);
         const bell = z1 + Math.max(5, Math.min(over * 0.4, w * 1.1));
         k.box("plain", white, u - q, v - q, u + q, v + q, z1, bell);
@@ -632,7 +680,7 @@ function measured(mark) {
       }
       else if (form === "dome") k.dome("plain", "#8fa59a", u, v, r * 0.95, shaft, over * 0.8, 16);
       else { // a spire, or a low pyramid
-        const mat = stoneTop ? skin : "slate", c = stoneTop ? wallTone : "#7b828a";
+        const mat = stoneTop ? skin : mark.spire ? "plain" : "slate", c = stoneTop ? wallTone : mark.spire || "#7b828a";
         for (const [a, b] of sides(r)) k.along("plain", trimTone, a, b, -0.7, w + 0.7, -0.5, 0.7, shaft - 0.4, shaft + 0.6);
         if (over < 1.1 * w) k.prism(mat, c, u, v, (r + 0.7) * Math.SQRT2, shaft + 0.6, top, 4, 0);
         else {

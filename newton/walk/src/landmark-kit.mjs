@@ -206,7 +206,7 @@ function sheet(THREE, anisotropy = 8) {
   return t;
 }
 
-/** Coursed stone: "ashlar" in level courses, "rubble" in broken ones. A tile is 8 by 8 ft. */
+/** Coursed stone: "ashlar" in level courses, "rubble" in broken ones; "buff" is pale brick. A tile is 8 by 8 ft. */
 function stonework(THREE, kind, anisotropy = 8) {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas"), g = (c.width = c.height = 512, c.getContext("2d"));
@@ -219,7 +219,14 @@ function stonework(THREE, kind, anisotropy = 8) {
     g.fillStyle = `rgb(${v + t | 0},${v | 0},${v - t * 0.8 | 0})`;
     for (const at of [x, x - 512]) g.fillRect(at + 1.6, y + 1.6, w - 3.2, h - 3.2);
   };
-  const rows = kind === "ashlar" ? [64, 64, 64, 64, 64, 64, 64, 64] : [48, 72, 40, 64, 56, 80, 44, 60, 48];
+  if (kind === "buff") {
+    for (let i = 0; i < 36; i++) for (let x = i % 2 ? -21 : 0; x < 512; x += 42.67) {
+      const v = 226 + r() * 22;
+      g.fillStyle = `rgb(${v | 0},${v - 3 | 0},${v - 8 | 0})`;
+      g.fillRect(x + 1, i * 14.22 + 1, 40.6, 12.2);
+    }
+  }
+  const rows = kind === "buff" ? [] : kind === "ashlar" ? [64, 64, 64, 64, 64, 64, 64, 64] : [48, 72, 40, 64, 56, 80, 44, 60, 48];
   let y = 0;
   for (const h of rows) {
     for (let x = -r() * 60; x < 512;) {
@@ -249,10 +256,10 @@ export function landmarkMaterials(THREE, mats, shade, anisotropy = 8) {
   picture.polygonOffset = true;
   picture.polygonOffsetFactor = picture.polygonOffsetUnits = -2;
   return {brick: mats.plain("brick"), boards: mats.plain("boards"), shingle: mats.plain("shingle"), stucco: mats.plain("stucco"),
-    tan: mats.plain("tan"), ashlar: make(stonework(THREE, "ashlar", anisotropy)), rubble: make(stonework(THREE, "rubble", anisotropy)), plain: mats.trim, slate: mats.roof, flat: mats.flat, picture};
+    tan: mats.plain("tan"), ashlar: make(stonework(THREE, "ashlar", anisotropy)), rubble: make(stonework(THREE, "rubble", anisotropy)), buff: make(stonework(THREE, "buff", anisotropy)), plain: mats.trim, slate: mats.roof, flat: mats.flat, picture};
 }
 
-const TILE = {brick: [8.1, 10.5], tan: [8.1, 10.5], boards: [8.1, 10.5], shingle: [8.1, 10.5], stucco: [8, 8], ashlar: [8, 8], rubble: [8, 8], plain: [8, 8], slate: [10, 8], flat: [12, 12]};
+const TILE = {brick: [8.1, 10.5], tan: [8.1, 10.5], boards: [8.1, 10.5], shingle: [8.1, 10.5], stucco: [8, 8], ashlar: [8, 8], rubble: [8, 8], buff: [8, 8], plain: [8, 8], slate: [10, 8], flat: [12, 12]};
 
 /**
  * Collects a landmark's faces. origin [x, y] and turn (radians, counter-clockwise from east) place its frame; `level` is

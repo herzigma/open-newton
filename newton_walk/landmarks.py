@@ -5,7 +5,8 @@ with its own measured roof, walls and towers.
     python -m newton_walk.landmarks --check    # check the committed file; standard library only
 
 data/newton/landmark-buildings.csv names the buildings and says what each is made of, with a published source. Its style, year
-and architect are the Massachusetts Historical Commission's, as MassGIS publishes them. newton_lidar.landmarks measures the
+and architect are the Massachusetts Historical Commission's, as MassGIS publishes them. Colors, shutters ("-" for none), tall
+columns, mansard roofs and a different lower story are what the photograph at photo_url shows. newton_lidar.landmarks measures the
 roofs and towers from the USGS returns, on the MassGIS outlines. Those outlines miss parts of the old railroad stations, whose
 walls stand far back under their roofs, so data/newton/landmark-stations.csv gives the edge of each station's roof and its
 platform canopies, read from the same returns, and its walls and chimneys, placed by photographs: points as "east north" in feet,
@@ -23,6 +24,8 @@ import argparse
 import csv
 import json
 import math
+import re
+from concurrent.futures import ProcessPoolExecutor
 
 from newton_streets import OSM_OUT, ROOT, common
 from newton_walk import OUT, SCHEMA
@@ -57,8 +60,21 @@ def outlines(want):
     return {k: shapely.union_all(v).buffer(0.3, join_style="mitre").buffer(-0.3, join_style="mitre") for k, v in out.items()}
 
 
-def front(parts, frame, streets):
-    """Which outer run is the front: it looks to the nearest street, and a gable or a wide wall more so than a narrow one."""
+def street_name(text):
+    """A street's name without its number and its kind: "524 CALIFORNIA ST" and "California Street" are both CALIFORNIA."""
+    words = re.sub(r"[^A-Z0-9 ]", "", (text or "").upper()).split()
+    while words and words[0][0].isdigit():
+        words.pop(0)
+    kinds = "ST STREET AVE AV AVENUE RD ROAD TER TERR TERRACE PL PLACE LN LANE CT COURT DR DRIVE CIR CIRCLE PK PARK SQ SQUARE PKWY BLVD HWY WAY".split()
+    for k, w in enumerate(words):
+        if k and w in kinds:
+            return " ".join(words[:k])
+    return " ".join(words)
+
+
+def front(parts, frame, streets, own=None, faces=None):
+    """Which outer run is the front: it looks to the street the building has its address on (`own`), or else to the nearest
+    one, and a gable or a wide wall more so than a narrow one. faces: the compass bearing it looks to, where that is known."""
     import numpy as np
     import shapely
     (cx, cy), turn = frame
@@ -71,13 +87,15 @@ def front(parts, frame, streets):
                 d = r["b"] - r["a"]
                 long = np.hypot(*d)
                 out = (d[1] * e - d[0] * n) / long
-                way = streets.geometries[streets.nearest(shapely.Point(m))]
+                way = own or streets.geometries[streets.nearest(shapely.Point(m))]
                 q = way.interpolate(way.project(shapely.Point(m)))
                 to = np.array([q.x, q.y]) - m
                 far = np.hypot(*to) + 1e-6
                 tops = [h for _, _, h in r["rows"]]
                 gable = max(tops) - min(tops[0], tops[-1]) > 4
-                score = max(0, out @ to / far) * min(1, long / 24) * (1.5 if gable else 1) / (1 + far / 150)
+                score = max(0, out @ to / far) * min(1, long / 24) * (1.5 if gable else 1) / (1 + far / 150) * min(1, max(tops) / 20) ** 0.5
+                if faces is not None:
+                    score = max(0, out @ (math.sin(math.radians(faces)), math.cos(math.radians(faces)))) ** 3 * long * max(tops)
                 if long > 9 and score > best:
                     best, pick = score, k
             k += 1
@@ -101,9 +119,17 @@ def build():
     stations = {by_struct[r["struct_id"]]: r for r in rows(STATIONS)}
     foot |= {k: shapely.Polygon(points_of(r["roof"])) for k, r in stations.items()}
     points = lidar.returns({k: g.buffer(14).bounds for k, g in foot.items()})
-    lines = [shapely.LineString(np.reshape(g, (-1, 2)) / 10) for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"]
-             if f["kind"] == "line" and f["tags"].get("highway") not in ("service", "motorway", "motorway_link") for g in f["g"] if len(g) >= 4]
+    lines, names = zip(*[(shapely.LineString(np.reshape(g, (-1, 2)) / 10), street_name(f["tags"].get("name"))) for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"]
+             if f["kind"] == "line" and f["tags"].get("highway") not in ("service", "motorway", "motorway_link") for g in f["g"] if len(g) >= 4])
     streets, out = shapely.STRtree(lines), []
+    fronts = common.read_gz(OUT / "fronts/fronts.json.gz")
+    address = {s[0]: fronts["parcels"][s[1]][8] for s in fronts["structures"]}
+
+    def own_street(k, middle):
+        name = street_name(address.get(k))
+        near = [g for g, n in zip(lines, names) if n and n == name and g.distance(shapely.Point(middle)) < 500]
+        return shapely.union_all(near) if near else None
+
     t = lambda v: round(float(v) * 10)  # noqa: E731
 
     def flat(q):
@@ -112,11 +138,16 @@ def build():
             out += [t(s), 0 if low is None else t(low), t(high)]
         return out
 
+    jobs = []
     for r in table:
         k = by_struct[r["struct_id"]]
         known = [[float(r[c]) for c in ("tower_e", "tower_n", "tower_w", "tower_shaft", "tower_top")]] if r["tower_e"] else [] if r["towers"] == "0" or r["tower"] in ("", "none") else None
+        jobs.append((points[k], foot[k], known, shapely.Polygon(points_of(stations[k]["walls"])) if k in stations else None, r["kind"] == "house", r["roof_form"] == "mansard"))
+    with ProcessPoolExecutor() as pool:
+        measured = list(pool.map(lidar.measure, *zip(*jobs)))
+    for r, m in zip(table, measured):
+        k = by_struct[r["struct_id"]]
         station = stations.get(k)
-        m = lidar.measure(points[k], foot[k], known, shapely.Polygon(points_of(station["walls"])) if station else None, r["kind"] == "house")
         faces, runs = [], []
         for _, got, up in m["parts"]:
             for ring, p in got:
@@ -128,7 +159,7 @@ def build():
                   if form not in ("", "none") and w["over"] > 0.4 and w["w"] < 40 and (w["top"] - w["shaft"] > 4 or form in ("battlements", "flat"))]
         towers = sorted(towers, key=lambda w: -w[4])[:1]
         item = dict(row=k, struct=r["struct_id"], name=r["name"], kind=r["kind"], look=r["look"], wall=r["wall"], tower=form, source=r["source"], url=r["source_url"],
-                    at=[t(v) for v in m["centre"]], turn=round(m["turn"], 5), ground=t(m["ground"]), top=round(m["top"]), front=front(m["parts"], (m["centre"], m["turn"]), streets),
+                    at=[t(v) for v in m["centre"]], turn=round(m["turn"], 5), ground=t(m["ground"]), top=round(m["top"]), front=front(m["parts"], (m["centre"], m["turn"]), streets, own_street(k, m["centre"]) if r["kind"] == "house" else None, float(r["faces"]) if r["faces"] else None),
                     faces=faces, runs=runs, towers=towers)
         if station:
             (cx, cy), c, s = m["centre"], math.cos(m["turn"]), math.sin(m["turn"])
@@ -140,7 +171,7 @@ def build():
             item["chimneys"] = [[t(c) for c in q] for q in m["chimneys"]]
         if m["porches"]:
             item["porches"] = [[t(c) for xy in shapely.get_coordinates(shapely.geometry.polygon.orient(g, 1).exterior)[:-1] for c in xy] for g in m["porches"]]
-        out.append({**item, **{c: r[c] for c in ("color", "trim", "roof", "style", "built", "portico", "star") if r.get(c)}})
+        out.append({**item, **{c: r[c] for c in ("color", "trim", "roof", "style", "built", "portico", "star", "spire", "lower", "roof_form", "shutters", "door", "photo_url") if r.get(c)}})
         print(f"{r['name'][:44]:44} {len(faces):3} faces {len(runs):4} walls {len(towers)} towers")
     common.write_gz(FILE, dict(schema=SCHEMA, what=__doc__.split("\n\n", 3)[3].strip(), unit="0.1 ft, but for turn, in radians, and top, in feet",
                                credit="Roofs and towers: USGS 3DEP LiDAR, public domain. Outlines: MassGIS. Styles: Massachusetts Historical Commission.",

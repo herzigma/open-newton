@@ -132,6 +132,24 @@ test("buildings near the village centres can all be planned, and no plan is out 
   assert.ok(hall && hall.levels === 2 && hall.tower && hall.look.finish === "brick", "City Hall is two storeys of brick with a cupola");
 });
 
+test("an old house follows the style the state recorded for it", () => {
+  const fronts = frontsTable(load("walk/fronts/fronts.json.gz")), heights = heightTable(load("walk/heights.json.gz"));
+  const shapes = shapeTable(load("walk/fronts/roofs.json.gz"), load("walk/fronts/walls.json.gz"), load("walk/fronts/historic.json.gz"));
+  let recorded = 0, mansards = 0;
+  for (const [i, j] of [[3, -3], [-5, 4], [0, 4], [0, -6], [5, 7], [1, 8], [6, 7]])
+    for (const b of load(`walk/tiles/${i}_${j}.json.gz`).b) {
+      const p = plan(b, boxOf(b, heights, ground), fronts.get(b[0]), ground, null, shapes.get(b[0]));
+      if (!p?.look?.record?.word) continue;
+      recorded++;
+      assert.ok(p.eave > p.floor && p.top >= p.eave && p.levels >= 1 && p.levels < 8, `row ${b[0]}`);
+      if (p.roof.mansard) {
+        mansards++;
+        assert.match(p.look.record.style, /Second Empire/, `row ${b[0]}`);
+      }
+    }
+  assert.ok(recorded > 100 && mansards > 5, `${recorded} houses, ${mansards} mansards`);
+});
+
 test("every train that runs in Newton can be drawn, sign and all", async t => {
   const fleet = await import("../viewer/fleet-detail.mjs").catch(e => (e.code === "ERR_MODULE_NOT_FOUND" ? null : Promise.reject(e)));
   if (!fleet) return t.skip("three.js is not installed: npm ci --prefix viewer");

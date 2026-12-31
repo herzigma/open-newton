@@ -2,7 +2,7 @@
 
     python build.py            # from downloaded sources
     python build.py --fetch    # download the sources first (about 2 GB, mostly LiDAR)
-    python build.py --lidar    # also measure heights, roofs and trees again (about twelve minutes)
+    python build.py --lidar    # also measure heights, roofs and trees again (about twenty minutes)
 
 MassGIS archives download themselves when missing, and every source is checked against its pinned digest.
 """
@@ -58,6 +58,7 @@ def main():
     run("-m", "layers.stopcheck", FEED, L + "boundary.geojson", L + "service-shapes.json", L + "bus-routes.json", "--write", L + "stop-check.json")
     run("-m", "layers.transit_page")
     run("-m", "newton_walk.build")
+    run("-m", "newton_walk.historic", *(["--fetch"] if a.fetch else []))
     if a.lidar:
         run("-m", "newton_walk.landmarks")
     run("newton/map/build.py")
