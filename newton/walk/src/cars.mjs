@@ -49,11 +49,34 @@ function plain(THREE, geometry, matrix) {
   return g;
 }
 
+/** The chrome tailpipes of two of the models hang free in the air below the bumper: leave out what is under the body. */
+function trimPipes(THREE, model) {
+  const at = new THREE.Vector3();
+  let paint = null, chrome = null;
+  model.updateMatrixWorld(true);
+  model.traverse(o => {
+    if (o.material?.name === "paint") paint = o;
+    if (o.material?.name === "chrome" && o.geometry.index && !/wheel/.test(o.parent.name + o.parent.parent?.name)) chrome = o;
+  });
+  if (!paint || !chrome) return;
+  const p = paint.geometry.attributes.position, c = chrome.geometry.attributes.position, index = chrome.geometry.index;
+  let low = Infinity;
+  for (let k = 0; k < p.count; k++) low = Math.min(low, at.fromBufferAttribute(p, k).applyMatrix4(paint.matrixWorld).y);
+  const keep = [];
+  for (let k = 0; k < index.count; k += 3) {
+    const tri = [0, 1, 2].map(n => index.getX(k + n));
+    if (tri.some(v => at.fromBufferAttribute(c, v).applyMatrix4(chrome.matrixWorld).y > low + 0.1)) keep.push(...tri);
+  }
+  chrome.geometry = chrome.geometry.clone();
+  chrome.geometry.setIndex(keep);
+}
+
 export async function loadCars(THREE) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const env = probe(THREE), tires = tread(THREE);
   const types = await Promise.all(SOURCES.map(async (url, type) => {
     const {scene: model} = await loader.loadAsync(new URL(url, document.baseURI).href);
+    trimPipes(THREE, model);
     if (type !== 1) {
       sill(THREE, model);
       fascia(THREE, model, type === 2, env);

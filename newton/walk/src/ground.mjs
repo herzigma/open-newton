@@ -124,9 +124,12 @@ export function createGround(ctx) {
     "osm:sidewalk-areas": "#b7b1a4", "osm:paths": "#8f8a80", "osm:crossings-line": "#dcd8cc"};
   let far = null;
   const farStyle = st => {
-    if (far && far.from === st) return far.style;
-    const style = {...st, ground: "#6a8a4c", passes: st.passes.filter(p => p.kind !== "lot").map(p => (FAR[p.layer] ? {...p, color: FAR[p.layer]} : p))};
-    far = {from: st, style};
+    const play = data.layers.play;
+    if (far && far.from === st && far.play === play) return far.style;
+    const passes = st.passes.filter(p => p.kind !== "lot").map(p => (FAR[p.layer] ? {...p, color: FAR[p.layer]} : p));
+    if (play) passes.splice(passes.findIndex(p => p.layer === "city:recreation") + 1, 0, ...play.colors.map((color, k) => ({layer: "play:" + k, kind: "fill", color, source: "City"})));
+    const style = {...st, ground: "#6a8a4c", passes};
+    far = {from: st, play, style};
     return style;
   };
 
@@ -233,6 +236,21 @@ export function createGround(ctx) {
         batch.plane(items[i], up, typeof color === "function" ? color(i) : color);
         if (++n % 300 === 0 || ctx.get("pace").due()) yield; // light builder: yield when the slice is spent
       }
+    };
+    // Courts, fields and playgrounds in the colors the City records: painted courts flat, mulch and dirt with a grain,
+    // turf and greens as grass; then their lines.
+    const playAreas = function* (play) {
+      if (!play) return;
+      play.tones ??= play.colors.map(c => new THREE.Color(c));
+      play.greens ??= play.colors.map((c, k) => new THREE.Color(k === 6 ? "#cfe6c6" : k === 10 ? "#f4f5d4" : "#ffffff"));
+      const at = play.kinds, up = i => 0.375 + 0.008 * Math.min(6, play.levels[i]);
+      const pick = kinds => i => (kinds.includes(at[i]) ? up(i) : null), paint = i => play.tones[at[i]];
+      yield* lay(play.areas, grass, pick(play.grassy), i => play.greens[at[i]]);
+      yield* lay(play.areas, walk, pick(play.loose), paint, null, KIND.earth);
+      solid.paint = true;
+      yield* lay(play.areas, solid, pick(play.hard), paint);
+      yield* lay(play.lines, solid, 0.445, paints[0]);
+      solid.paint = false;
     };
     const nearOf = items => {
       const l = [];
@@ -363,6 +381,7 @@ export function createGround(ctx) {
     // Infields and other mapped sand as tan earth; hard courts as asphalt (illustration of mapped outlines).
     yield* lay(s.sand || [], walk, 0.355, white, null, KIND.infield);
     yield* lay(s.courts || [], walk, 0.365, white, null, KIND.asphalt);
+    yield* playAreas(s.play);
     yield* lay(s.footpaths, walk, 0.365, white, s.pathKinds);
     yield* lay(s.walks, walk, 0.39, white, s.walkKinds);
     // The walk carried across driveway aprons, and detectable warning panels at mapped crossings.

@@ -261,7 +261,8 @@ export function readState(search, hash, places, start = {place: "newton-centre",
   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {
     view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null};
   }
-  return {mode, city, ...view};
+  const hour = q.get("hour") === null || !(Number(q.get("hour")) >= 0 && Number(q.get("hour")) < 24) ? null : Number(q.get("hour"));
+  return {mode, city, hour, ...view};
 }
 
 /** The address for a view: query keeps the mode and the City switch, the hash keeps position and heading. */
@@ -269,6 +270,7 @@ export function writeState(s) {
   const q = new URLSearchParams();
   if (s.mode !== "illustrated") q.set("mode", s.mode);
   if (!s.city) q.set("city", "0");
+  if (Number.isFinite(s.hour)) q.set("hour", s.hour);
   // --- light.mjs: keep a chosen light look in the link ---
   if (s.light && s.light !== "springAfterRain") q.set("light", s.light);
   // --- end light.mjs ---

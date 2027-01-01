@@ -121,7 +121,12 @@ def assemble():
                 sources=sources, heights=heights,
                 counts=dict(parcels=len(p), structures=len(b), heights=sum(x[5] is not None for x in b),
                             assessor=sum(len(x[10]) for x in p)))
-    return dict(meta=meta, p=p, b=b, line=line)
+    # Courts, fields and playgrounds, as the Walk draws them (newton_walk/play.py), in whole feet.
+    play = json.loads(gzip.decompress((ROOT / "data/newton/walk/ground/play.json.gz").read_bytes()))
+    feet = lambda ring: [round(v / 10) for v in ring]  # noqa: E731
+    areas = [[s[0], [[ring[0], ring[1], *(v for k in range(2, len(ring), 2) for v in (ring[k] - ring[k - 2], ring[k + 1] - ring[k - 1]))] for ring in map(feet, s[2:])]] for s in play["surfaces"]]
+    return dict(meta=meta, p=p, b=b, line=line,
+                play=dict(colors=play["colors"], areas=areas, places=[[n, k, round(x / 10), round(y / 10), c] for n, k, x, y, c in play["places"]]))
 
 
 def pack(data):

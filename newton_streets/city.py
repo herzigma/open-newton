@@ -25,7 +25,7 @@ def parts(geom, kind):
     """The coordinate lists of a geometry: rings of a polygon, lines of a line."""
     t, c = geom["type"], geom["coordinates"]
     if kind == "point":
-        return [[c]] if t == "Point" else []
+        return [[c]] if t == "Point" else [[q] for q in c] if t == "MultiPoint" else []
     if kind == "line":
         return [c] if t == "LineString" else c if t == "MultiLineString" else []
     return c if t == "Polygon" else [ring for poly in c for ring in poly] if t == "MultiPolygon" else []
@@ -48,7 +48,7 @@ def build_layer(proj, layer, reg):
     else:
         path = sources.CITY_DIR / layer.source
         digest = common.sha256_file(path)
-        origin = dict(url=f"{sources.CITY_REPO}/blob/{sources.CITY_COMMIT}/{layer.source.replace(' ', '%20')}",
+        origin = dict(url=f"{sources.CITY_REPO}/blob/{sources.CITY_COMMIT}/{layer.source.replace(' ', '%20').replace('&', '%26')}",
                       edition=sources.CITY_COMMIT_DATE)
     feats = []
     for n, f in enumerate(read(path), 1):

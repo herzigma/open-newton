@@ -23,6 +23,8 @@ import {createDistance} from "./distance.mjs";
 import {createGreen} from "./green.mjs";
 import {createMovement} from "./movement.mjs";
 import {createLife} from "./life.mjs";
+import {createPlay} from "./play.mjs";
+import {createTurkeys} from "./turkeys.mjs";
 import {createUI} from "./ui.mjs";
 import {catalog} from "./departures.mjs";
 import {createBoard} from "./board.mjs";
@@ -269,6 +271,8 @@ async function start() {
   modules.bridges = createBridges(ctx);
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);
+  modules.play = createPlay(ctx);
+  modules.turkeys = createTurkeys(ctx);
   // Ride along runs after the street life has moved the live vehicles and before the light renders.
   modules.ride = W.ride = createRide(ctx);
   // Street sound effects follow the moved camera and street life; silent until a gesture (sound.mjs).

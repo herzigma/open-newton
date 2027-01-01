@@ -58,6 +58,16 @@
   "retrieved": "2026-12-30T01:31:36Z",
   "count": 5717
  },
+ "state_traffic": {
+  "url": "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/TrafficInventoryYearEnd/MapServer/1",
+  "asked": {
+   "where": "City=207",
+   "outFields": "St_Name,Route_System,Route_Direction,Facility,F_F_Class,Num_Lanes,AADT,AADT_Year,AADT_Deriv,K_Factor,D_Factor,Av_Pct_SUT,Av_Pct_CT"
+  },
+  "sha256": "a735a406749951cd233ea207e6f1daf417e78ad20be305aedefeffed8881d45f",
+  "retrieved": "2027-01-01T01:46:46Z",
+  "count": 5665
+ },
  "state_sidewalks": {
   "url": "https://gis.massdot.state.ma.us/arcgis/rest/services/Multimodal/Sidewalk_Polygons_Full_State_Coverage/FeatureServer/0",
   "asked": {

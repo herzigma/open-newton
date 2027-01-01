@@ -110,6 +110,14 @@ export function createData(ctx) {
         bucket(features, items, "city:" + ref.key);
       }));
       tasks.push(getJSON(m.city.widths.path).then(d => (widths = d.ways)));
+      // Where a car may park, the City's hydrants and stop signs, and how many vehicles each street carries.
+      tasks.push(getJSON("data/newton/walk/ground/curbs.json.gz").then(d => (raw.curbs = d)));
+      // Courts, fields and playgrounds (newton_walk/play.py): one layer a color, for the ground seen from afar.
+      tasks.push(getJSON("data/newton/walk/ground/play.json.gz").then(d => {
+        raw.play = d;
+        d.surfaces.forEach(([c, , ...g]) => bucket([{g, kind: "area"}], items, "play:" + c));
+      }));
+      tasks.push(getJSON("data/newton/walk/traffic.json.gz").then(d => (raw.traffic = d)));
       tasks.push(getJSON("data/newton/walk/ground/centrelines.json.gz").then(d => (centres = d.ways)));
       tasks.push(getJSON("data/newton/walk/ground/pavement.json.gz").then(d => {
         raw["city:pavement"] = d;

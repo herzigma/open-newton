@@ -82,7 +82,7 @@ export function createGreen(ctx) {
   }
   let walkAt = null, driveAt = null, pathAt = null, plazaAt = null, railGrid = null;
   // Paths, courts, infields, pools and water: no LiDAR-only tree or shrub stands on them.
-  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.courts || []), ...(st.sand || []), ...(st.pools || []), ...(st.water || [])] : []);
+  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.courts || []), ...(st.play ? st.play.areas.filter((_, k) => !st.play.grassy.includes(st.play.kinds[k])) : []), ...(st.sand || []), ...(st.pools || []), ...(st.water || [])] : []);
   // The ballast of the two tracks (life-props.mjs trackMeshes) and a train's side clear of a trunk.
   const RAIL_CLEAR = 17;
   function onRail(x, y) {

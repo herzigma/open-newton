@@ -281,7 +281,7 @@ function measured(mark) {
       const pts = [];
       for (let i = 0; i < ring.length; i += 3) pts.push([ring[i] / 10, ring[i + 1] / 10, ring[i + 2] / 10]);
       const zs = pts.map(p => p[2]), level = Math.max(...zs) - Math.min(...zs) < 0.6;
-      k.face(level ? "flat" : "slate", level ? "#8f918f" : roofTone, pts);
+      k.face(level ? "flat" : "slate", level ? (mark.windows === "decks" && mark.roof) || "#8f918f" : roofTone, pts);
     }
     const peakZ = mark.faces.reduce((z, f) => Math.max(z, ...f.filter((_, i) => i % 3 === 2)), 0) / 10;
     const longest = mark.runs.reduce((l, r) => (r[4] === 1 ? Math.max(l, Math.hypot(r[2] - r[0], r[3] - r[1]) / 10) : l), 0);
@@ -352,6 +352,7 @@ function measured(mark) {
       }
       if (outer && !wood && L > 6) k.along(skin, wallTone, a, b, 0, L, 0, 0.35, FOOT, g + 1.6);
       if (base && outer && L > 2) k.along(base[0], base[1], a, b, 0, L, -0.05, 0.08, FOOT, Math.min(g + 9.6, eave - 0.6));
+      if (mark.windows === "decks") return outer && L > 12 && decks();
       if (mark.wall === "half-timber" && outer && L > 4) timbers();
       if (home) return dwelling();
       const mid = L / 2, gable = L > 15 && highest - eave > 4 && Math.abs(peak() - mid) < 0.25 * L, steep = slope >= 3.5 && mark.kind === "worship" && look !== LOOKS.modern && look !== LOOKS.plain;
@@ -507,6 +508,18 @@ function measured(mark) {
         if (kind === "fins") for (let i = 0, c = Math.max(2, Math.round(L / 9)); i <= c; i++) {
           const s = Math.min(L - 0.5, Math.max(0.5, (L * i) / c));
           if (skip === null || Math.abs(s - skip) > 5) k.along("plain", trimTone, a, b, s - 0.45, s + 0.45, -0.05, 2, FOOT, top(s) - 0.4);
+        }
+      }
+      /** An open parking garage: a band of concrete at each deck, the dark between them, and piers of mark.panel in front. */
+      function decks() {
+        const n = Math.max(1, Math.round((main - g) / 10.6)), h = (main - g) / n, m = Math.max(1, Math.round(L / 29));
+        for (let f = 0; f < n; f++) {
+          k.along("plain", "#24282b", a, b, 0.6, L - 0.6, 0, 0.12, g + h * f + (f ? 0 : 0.4), g + h * (f + 1) - 3.7);
+          k.along(skin, wallTone, a, b, 0, L, 0, 0.75, g + h * (f + 1) - 3.7, g + h * (f + 1));
+        }
+        for (let i = 0; i <= m; i++) {
+          const s = Math.min(L - 1.6, Math.max(1.6, (L * i) / m));
+          k.along("brick", mark.panel || trimTone, a, b, s - 1.6, s + 1.6, 0, 1.7, FOOT, g + h * (n - 0.35) - 3.7);
         }
       }
       function peak() {
@@ -756,12 +769,15 @@ const HAND = {
 let table = new Map();
 /** Take in data/newton/walk/fronts/landmarks.json.gz: the landmarks measured face by face, by structure row. */
 export function setLandmarks(json) {
-  table = new Map(json.landmarks.map(m => [m.row, {...m, origin: m.at.map(v => v / 10), turn: m.turn, level: m.ground / 10, foot: 0, top: m.top, source: m.source, url: m.url, build: measured(m)}]));
+  table = new Map(json.landmarks.flatMap(m => {
+    const mark = {...m, origin: m.at.map(v => v / 10), turn: m.turn, level: m.ground / 10, foot: 0, top: m.top, source: m.source, url: m.url, build: measured(m)};
+    return (m.rows || [m.row]).map(row => [row, mark]);
+  }));
   return table;
 }
 
 /** The landmark a structure is, or is a part of (its parts are numbered row + STEP, + 2 STEP), or null. */
-export const landmarkOf = (row, loc, main = true) => (main && HAND[loc]) || table.get(row % STEP) || null;
+export const landmarkOf = (row, loc, main = true) => (main && HAND[loc]) || table.get(row) || table.get(row % STEP) || null;
 
 export function landmarkMeshes(THREE, mark, materials, record, land = null) {
   const group = new THREE.Group(), k = kit(THREE, mark, land);

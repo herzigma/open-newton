@@ -15,14 +15,14 @@
 <meta name="twitter:image" content="https://opennewton.org/newton/home/previews/walk.jpg">
 <link rel="icon" href="../home/mark.svg">
 <link rel="stylesheet" href="walk.css">
-<script defer src="app.js?v=0214b3e6e668"></script>
+<script defer src="app.js?v=83336b550900"></script>
 </head>
 <body data-mode="illustrated">
 <canvas id="scene" tabindex="0" aria-label="Street-level 3D view of Newton. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Space starts and pauses Walk. Click a structure or the ground to read its record."></canvas>
 <div id="backdrop" aria-hidden="true"></div>
 <header class="bar">
   <div class="card" id="searchbox">
-    <a class="back" href="../index.html" title="Open Newton home" aria-label="Open Newton home">←<span class="backName"> Newton</span></a><input id="search" type="search" placeholder="Search a street, place or address" aria-label="Search a street, place or address" autocomplete="off" spellcheck="false">
+    <a class="back" href="../index.html" title="Open Newton home" aria-label="Open Newton home">←<span class="backName"> Newton</span></a><input id="search" type="search" placeholder="Search shops, parks, streets…" aria-label="Search for a shop, park, court, street, place or address" autocomplete="off" spellcheck="false">
     <div id="results" role="listbox" aria-label="Search results"></div>
   </div>
   <details id="views">
@@ -55,6 +55,17 @@
             <option value="detailed">Detailed</option>
             <option value="simple">Simple</option>
           </select></label>
+        <label title="Traffic follows MassDOT's estimate for each street, hour by hour, and parked cars follow the City's signs.">Traffic and parking
+          <select id="hour">
+            <option value="">Now</option>
+            <option value="3">3 am</option>
+            <option value="6.5">6:30 am</option>
+            <option value="8">8 am</option>
+            <option value="12">Noon</option>
+            <option value="15">3 pm</option>
+            <option value="17.5">5:30 pm</option>
+            <option value="21">9 pm</option>
+          </select></label>
         <p id="cars-note" class="small" role="status" hidden></p>
         <h3>Transit</h3>
         <button id="departures" type="button" class="pine" disabled aria-expanded="false" aria-controls="board" title="Live MBTA departures near where you stand. Opening it asks api-v3.mbta.com from your browser.">Departures →</button>
@@ -67,7 +78,7 @@
         <details id="legend" class="legend">
           <summary>Legend and sources</summary>
           <ul id="legend-list"></ul>
-          <p class="small">Structures use MassGIS outlines; heights, roof slopes, and steeples come from USGS LiDAR flown in March 2021. The same survey measured the ground, tracks, and bridge decks; state and federal records fill in what a bridge is built of where it’s listed (the railings and finishing touches are drawn to look right). If a street or path isn’t drawn, it just isn’t mapped here, so don’t assume nothing’s there. Trees show the crowns that same survey spotted, so some aren’t there anymore. Transit lines and stations are approximate, and addresses are MassGIS parcel label points. <a href="../about/">How this was made</a>.</p>
+          <p class="small">Structures use MassGIS outlines; heights, roof slopes, and steeples come from USGS LiDAR flown in March 2021. The same survey measured the ground, tracks, and bridge decks; state and federal records fill in what a bridge is built of where it’s listed (the railings and finishing touches are drawn to look right). If a street or path isn’t drawn, it just isn’t mapped here, so don’t assume nothing’s there. Trees show the crowns that same survey spotted, so some aren’t there anymore. Transit lines and stations are approximate, and addresses are MassGIS parcel label points. Cars park by the curb rules on the City’s street map, and traffic follows MassDOT’s 2024 estimates, hour by hour. Place names in the search box come from OpenStreetMap contributors, the City, and the Overture Maps Foundation. <a href="../about/">How this was made</a>.</p>
           <p id="sources" class="small"></p>
         </details>
         <p id="status" class="small"></p>
@@ -75,7 +86,10 @@
     </details>
   </div>
 </header>
-<div id="placeBar" class="card" hidden><span id="vicinity"></span><button id="nextPlace" type="button"></button></div>
+<div id="placeBar" hidden>
+  <div id="streetSign" hidden><strong></strong><span id="signWhere"></span><small id="signFlow"></small></div>
+  <div class="card"><button id="nextPlace" type="button"></button></div>
+</div>
 <div id="notice" role="status" hidden></div>
 <section id="info" class="card" hidden aria-live="polite"></section>
 <section id="board" class="board" hidden aria-label="MBTA departures near you">

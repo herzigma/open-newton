@@ -294,14 +294,14 @@ export function signalMeshes(THREE, s, ground, phone = false) {
   // set(t, x, y): light the heads for time t seconds, as seen from (x, y) in feet.
   function set(t, x = s.x, y = s.y) {
     if (!lenses || lenses.count !== groups.length) return;
-    const p0 = signalPhase(0, t, offset), p1 = signalPhase(1, t, offset);
+    const now = [0, 1, 2].map(g => signalPhase(g, t, offset, s.phases)).join("");
     const front = s.approaches.map(a => ((x - a.post[0]) * a.d[0] + (y - a.post[1]) * a.d[1] > 0 ? 1 : 0)).join("");
-    const key = p0 + p1 + front;
+    const key = now + front;
     if (key === last) return;
     last = key;
     const col = glow && glow.geometry.attributes.color;
     groups.forEach(([g, i], k) => {
-      const on = ASPECT[i] === signalPhase(g, t, offset);
+      const on = ASPECT[i] === signalPhase(g, t, offset, s.phases);
       lenses.setColorAt(k, color.set(on ? LUMINOUS[i] : DIM[i]));
       if (col) {
         if (on && front[Math.floor(k / 6)] === "1") color.set(LUMINOUS[i]).multiplyScalar(0.9);
@@ -312,10 +312,10 @@ export function signalMeshes(THREE, s, ground, phone = false) {
     lenses.instanceColor.needsUpdate = true;
     if (col) {
       // Walk (white) while the street the crossing runs beside has green, the hand (orange) otherwise.
-      if (icons) icons.show(s.approaches.map(a => signalPhase(a.group, t, offset) === "green"));
+      if (icons) icons.show(s.approaches.map(a => signalPhase(a.group, t, offset, s.phases) === "green"));
       s.approaches.forEach((a, k) => {
         if (front[k] !== "1") color.setRGB(0, 0, 0);
-        else if (signalPhase(a.group, t, offset) === "green") color.setHex(0xfff3d6).multiplyScalar(0.75);
+        else if (signalPhase(a.group, t, offset, s.phases) === "green") color.setHex(0xfff3d6).multiplyScalar(0.75);
         else color.setHex(0xff6a1a).multiplyScalar(0.8);
         col.setXYZ(walkAt + k, color.r, color.g, color.b);
       });
@@ -607,6 +607,73 @@ export function stopMeshes(THREE, stops, ground) {
   return label(group, LIFE_ILLUSTRATIONS.stops);
 }
 
+let signFaces = null;
+function signMaterial(THREE) {
+  if (signFaces || typeof document === "undefined") return signFaces;
+  // The stop face on the left half, the yield face on the right.
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, 256, 128);
+  const shape = (x, n, r, turn, color) => {
+    c.fillStyle = color;
+    c.beginPath();
+    for (let k = 0; k < n; k++) c.lineTo(x + r * Math.cos(turn + (k * 2 * Math.PI) / n), 64 + r * Math.sin(turn + (k * 2 * Math.PI) / n));
+    c.fill();
+  };
+  shape(64, 8, 61, Math.PI / 8, "#b0181f");
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#ffffff";
+  c.font = "bold 44px Arial Narrow, Arial, sans-serif";
+  c.fillText("STOP", 64, 67, 98);
+  shape(192, 3, 62, Math.PI / 2, "#b0181f");
+  shape(192, 3, 36, Math.PI / 2, "#ffffff");
+  c.fillStyle = "#b0181f";
+  c.font = "bold 14px Arial, sans-serif";
+  c.fillText("YIELD", 192, 54, 44);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  signFaces = new THREE.MeshLambertMaterial({map});
+  signFaces.userData.shared = true;
+  return signFaces;
+}
+
+/** Stop and yield signs: 30 in. across, the face toward the traffic it holds, [{x, y, h, yield}]. */
+export function stopSignMeshes(THREE, signs, ground) {
+  const mat = signMaterial(THREE);
+  if (!signs.length || !mat) return null;
+  const faces = [], metal = [];
+  for (const {x, y, h, yield: give} of signs) {
+    const z = ground(x, y) + 0.35, fx = -Math.sin(h), fy = -Math.cos(h), n = give ? 3 : 8, turn = give ? -Math.PI / 2 : Math.PI / 8;
+    metal.push(rod(THREE, [x, z, -y], [x, z + (give ? 8.8 : 9.3), -y], 0.08, 0.08, 0x8b9294, 5));
+    for (const back of [false, true]) {
+      const g = new THREE.CircleGeometry(give ? 1.5 : 1.25, n, turn), uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) / 2 + (give ? 0.5 : 0));
+      g.rotateY(-h + (back ? Math.PI : 0));
+      const off = back ? 0.1 : 0.13;
+      g.translate(x + fx * off, z + 8.1, -(y + fy * off));
+      if (back) {
+        g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.36), 3));
+        g.deleteAttribute("uv");
+        metal.push(g.toNonIndexed());
+      } else faces.push(g.toNonIndexed());
+      g.dispose();
+    }
+  }
+  const group = new THREE.Group();
+  group.name = "stop signs";
+  const face = new THREE.Mesh(mergeGeometries(THREE, faces), mat), post = new THREE.Mesh(mergeGeometries(THREE, metal), vertexLambert(THREE));
+  face.castShadow = post.castShadow = true;
+  face.name = "stop sign faces";
+  post.name = "stop sign posts";
+  group.add(face, post);
+  return label(group, LIFE_ILLUSTRATIONS.stopSigns);
+}
+
 /**
  * Hydrants, litter bins and benches of one tile, drawn by viewer/furniture.js. It skips objects more
  * than 430 ft from the point it is given, so each 250 ft square of the tile is drawn from its centre.
@@ -821,7 +888,7 @@ export function createHider(THREE, r = 4.5) {
   };
 }
 
-export {label};
+export {block, blob, label, mergeGeometries, rod};
 
 // ---------- rail track (illustration) ----------
 // Heights above the ground at the track's centreline, feet. Trains stand on RAIL_TOP.

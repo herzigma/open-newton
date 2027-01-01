@@ -15,6 +15,8 @@ import {frameStats, parcelsAt, tileKey, tileOf} from "./geo.mjs";
 import {SOURCES} from "./style.mjs";
 import {createMinimap} from "./minimap.mjs";
 import {createSearch} from "./search.mjs";
+import {crossIndex, trafficLine, whereAt} from "./where.mjs";
+import {hourName} from "./traffic.mjs";
 import {turnLabel} from "../../../viewer/walking.mjs";
 
 // The parcel map, relative to newton/walk/ where the bundle runs.
@@ -71,47 +73,42 @@ export function createUI(ctx) {
     search = createSearch(ctx);
     const q = $("#search"), list = $("#results");
     let items = [], active = -1, ask = 0;
-    // The header names where you are: the place you are in (the same as the place bar) and the street.
-    const show = (showStreet = () => {
-      if (document.activeElement === q) return;
-      const street = mv().street() || "", place = nearPlace();
-      const v = place && street ? place.name + " · " + street : street || (place ? place.name : "");
-      q.value = innerWidth < 790 ? shortName(v) : v;
-      q.title = q.value;
-    });
-    ctx.on("street", show);
-    addEventListener("resize", () => show());
+    const miles = d => (d < 1000 ? Math.max(50, Math.round(d / 50) * 50) + " ft" : (d / 5280).toFixed(1) + " mi");
     function render() {
       list.replaceChildren(...items.map((it, k) => {
         const b = document.createElement("button");
         b.type = "button";
         b.setAttribute("role", "option");
         b.setAttribute("aria-selected", String(k === active));
-        b.innerHTML = `<span>${esc(it.name)}</span><small>${it.kind}</small>`;
+        b.innerHTML = `<span>${esc(it.name)}</span><small>${esc(it.kind)}${it.far === undefined ? "" : " · " + miles(it.far)}</small>`;
         b.addEventListener("pointerdown", e => e.preventDefault());
         b.addEventListener("click", () => choose(it));
         return b;
       }));
       if (!items.length && q.value.trim().length > 1) {
         const p = document.createElement("p");
-        p.textContent = "No Newton street, place or address matches.";
+        p.textContent = "Nothing in Newton matches that. Try part of the name, or a kind of place, like playground or pizza.";
         list.replaceChildren(p);
       }
     }
     function choose(it) {
       q.blur();
+      q.value = "";
       list.replaceChildren();
-      if (it.kind === "Address") {
+      if (it.spot) {
+        mv().goSpot(it.x, it.y, it.kind === "Recreation");
+        hideInfo();
+        notice(it.name + " · " + it.kind, 5200);
+      } else if (it.kind === "Address") {
         mv().goAddress(it.x, it.y);
         showAddress(it);
-      } else if (it.kind === "Place") {
+      } else if (it.kind === "Village") {
         mv().goPlace(it.x, it.y, 0);
         hideInfo();
       } else {
         mv().goStreet(it.x, it.y);
         hideInfo();
       }
-      show();
     }
     q.addEventListener("focus", () => {
       closeMenus("search");
@@ -123,13 +120,13 @@ export function createUI(ctx) {
       setTimeout(() => {
         if (document.activeElement !== q) {
           list.replaceChildren();
-          show();
+          q.value = "";
         }
       }, 120);
     });
     q.addEventListener("input", async () => {
       const mine = ++ask;
-      const found = await search.find(q.value);
+      const found = await search.find(q.value, 9, mv().position());
       if (mine !== ask) return;
       items = found;
       active = items.length ? 0 : -1;
@@ -151,7 +148,31 @@ export function createUI(ctx) {
         ctx.renderer.domElement.focus({preventScroll: true});
       }
     });
-    show();
+  }
+
+  // The street sign: the street you are on, where along it, and how much traffic it carries at this hour.
+  let crossings = null, crossingsFor = null, signed = "";
+  function streetSign() {
+    const paths = data.streets && data.streets.paths;
+    if (!paths) return;
+    if (crossingsFor !== paths) {
+      crossings = crossIndex(paths);
+      crossingsFor = paths;
+    }
+    const p = mv().position(), street = mv().street(), w = whereAt(crossings, paths, street, p.x, p.y, p.yaw), life = ctx.get("life"), village = nearPlace();
+    // In a park: the court or field beside you, if it has a name.
+    const play = w && w.off && ctx.get("play").near(p.x, p.y);
+    if (play) [w.name, w.where, w.off] = [play.kind, play.place, "play"];
+    const name = w ? (w.off === true ? "Off " : "") + w.name : village ? village.name : "";
+    const where = [village && w ? village.name : "", w ? w.where : ""].filter(Boolean).join(" · ");
+    const flow = w && !w.off && life && life.streetAt ? trafficLine(life.streetAt(p.x, p.y, w.name), hourName) : "";
+    const key = name + "|" + where + "|" + flow;
+    if (key === signed) return;
+    signed = key;
+    $("#streetSign").hidden = !name;
+    $("#streetSign strong").textContent = name;
+    $("#signWhere").textContent = where;
+    $("#signFlow").textContent = flow;
   }
 
   function wireDisplay() {
@@ -160,6 +181,21 @@ export function createUI(ctx) {
     stroll.checked = mv().pace() === "stroll";
     stroll.addEventListener("change", () => mv().setPace(stroll.checked ? "stroll" : 1));
     $("#capture").addEventListener("change", e => mv().setCapture(e.target.checked));
+    // The hour the traffic and the parking rules run on: Newton's clock, or one picked here.
+    const hour = $("#hour");
+    const setHour = () => {
+      const h = hour.value === "" ? null : +hour.value;
+      ctx.state.hour = h;
+      ctx.get("life").setHour(h);
+      ctx.save();
+      streetSign();
+    };
+    if (ctx.state.hour !== null && ctx.state.hour !== undefined) {
+      if (![...hour.options].some(o => +o.value === ctx.state.hour && o.value !== "")) hour.append(new Option(hourName(ctx.state.hour), ctx.state.hour));
+      hour.value = String(ctx.state.hour);
+      setHour();
+    }
+    hour.addEventListener("change", setHour);
     // Live MBTA vehicles: off on every load, never kept in the address or storage (live.mjs).
     $("#live").addEventListener("change", e => ctx.W.live && ctx.W.live.set(e.target.checked));
     // Generic switches a walker uses, as in Cambridge's Display menu.
@@ -377,12 +413,7 @@ export function createUI(ctx) {
   }
 
   // The nearest named place, and the next one on a tour of the manifest's places.
-  let near = null, showStreet = () => {};
-  // A phone's header has room for about twenty letters: "Newton Sq · High St".
-  const SHORT = [[/\s*\(.*?\)/g, ""], [/\bStreet\b/g, "St"], [/\bAvenue\b/g, "Ave"], [/\bRoad\b/g, "Rd"], [/\bSquare\b/g, "Sq"],
-    [/\bParkway\b/g, "Pkwy"], [/\bBoulevard\b/g, "Blvd"], [/\bDrive\b/g, "Dr"], [/\bLane\b/g, "Ln"], [/\bPlace\b/g, "Pl"],
-    [/\bTerrace\b/g, "Ter"], [/\bCourt\b/g, "Ct"], [/\bUniversity\b/g, "Univ"], [/^The /, ""]];
-  const shortName = v => SHORT.reduce((t, [a, b]) => t.replace(a, b), v);
+  let near = null;
   const NEAR_PLACE = 1500;
   function nearest() {
     const s = mv().position();
@@ -405,14 +436,12 @@ export function createUI(ctx) {
     const key = (d < NEAR_PLACE ? best.key : "") + ">" + next.key;
     if (key === near) return;
     near = key;
-    showStreet();
     // The Places menu marks the place you are in.
     for (const b of document.querySelectorAll("#placeList button")) {
       const here = d < NEAR_PLACE && b.dataset.key === best.key;
       b.setAttribute("aria-current", here ? "location" : "false");
       b.lastElementChild.textContent = here ? "✓" : "→";
     }
-    $("#vicinity").textContent = d < NEAR_PLACE ? best.name : "";
     $("#nextPlace").innerHTML = esc(next.name) + " <span aria-hidden=\"true\">→</span>";
     $("#nextPlace").title = "Go to " + next.name;
     $("#nextPlace").onclick = () => {
@@ -893,6 +922,7 @@ export function createUI(ctx) {
       if (now - vicinityAt > 400) {
         vicinityAt = now;
         vicinity();
+        streetSign();
       }
       status(now);
     },

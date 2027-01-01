@@ -7,15 +7,17 @@
 //   lamps     utility poles and streetlights at the City's recorded points. The models are illustration.
 //   names     street-name blades at junctions of differently named OpenStreetMap streets: the names are
 //             OpenStreetMap records, the blades and their corners are illustration.
-//   parked    parked cars along the kerb, kept clear of City driveways, mapped crossings, signals and
-//             MBTA stops, and in most of the spaces the City paints on its streets and in its lots:
-//             the painted lines are records, the cars are illustration.
+//   parked    parked cars in the curb spaces where the City's signs and the general rules allow one
+//             (newton_walk/curbs.py), and in most of the spaces the City paints on its streets and in
+//             its lots: the rules and painted lines are records, the cars are illustration.
+//   stop signs and hydrants stand where the City records them.
 //   edges     the driven street graph the moving cars and people follow: OpenStreetMap centerlines,
 //             widths as mapped or a class default (illustration).
 //   stops     MBTA bus stop points (record, approximate); the pole and flag drawn there are illustration.
 import {inRings} from "./geo.mjs";
 import {clearOf, nearestClear} from "./green-plan.mjs";
 import {roadWidth} from "./style.mjs";
+import {mph} from "./traffic.mjs";
 
 export const LIFE_ILLUSTRATIONS = {
   signals: "signal mast arms, heads and phases at mapped OpenStreetMap signals",
@@ -25,7 +27,9 @@ export const LIFE_ILLUSTRATIONS = {
   people: "people on the sidewalks",
   stops: "bus stop poles at MBTA stop points",
   transit: "buses and trains on MBTA shapes, signed with the route of the shape (not live positions, not the timetable)",
-  fittings: "hydrants, litter bins and bus stop benches",
+  fittings: "the models of hydrants (their places are City records), litter bins and bus stop benches",
+  stopSigns: "the models of stop signs (their places are City records, moved off the road where one falls in it)",
+  turkeys: "wild turkeys",
   track: "rail track along the MBTA line shapes (approximate)",
   kerbside: "curbside bins, benches, bike racks, newspaper boxes, parking meters and sign posts on shop, office and civic frontage",
 };
@@ -213,7 +217,7 @@ export function driveGraph(streets) {
     if (c === "service" && SERVICE_SKIP.test(t.service || "")) continue;
     if (t.area === "yes") continue;
     const oneway = t.oneway === "yes" || t.oneway === "1" || t.junction === "roundabout" ? 1 : t.oneway === "-1" ? -1 : 0;
-    for (const line of lines(f.g)) if (line.length >= 4) ways.push({t, c, width, measured: !!t.pavement_ft, oneway, line});
+    for (const line of lines(f.g)) if (line.length >= 4) ways.push({id: f.id, t, c, width, measured: !!t.pavement_ft, oneway, line});
   }
   const uses = new Map();
   for (const {line} of ways)
@@ -241,7 +245,7 @@ export function driveGraph(streets) {
       for (let i = 0; i < piece.length; i++) pts[i] = piece[i] / 10;
       const m = measure(pts);
       if (m.len < 1) continue;
-      const e = {id: edges.length, name: w.t.name || "", cls: w.c, rank: RANK[w.c], width: w.width, oneway: w.oneway,
+      const e = {id: edges.length, way: w.id, mph: mph(w.t), name: w.t.name || "", cls: w.c, rank: RANK[w.c], width: w.width, oneway: w.oneway,
         lanes: parseInt(w.t.lanes) || 0, deck: !!w.t.bridge && w.t.bridge !== "no", a: node(piece[0], piece[1]), b: node(piece[piece.length - 2], piece[piece.length - 1]), ...m};
       edges.push(e);
       nodes[e.a].edges.push(e.id);
@@ -305,11 +309,34 @@ function clusters(points, r) {
 const JOIN = 40; // feet: junction nodes this close are one intersection
 const ARM = 34; // feet: the longest mast arm drawn
 
-/** Mapped signal points grouped by the junction (graph node of three or more legs) within 75 ft of each;
- * points with no junction near are mid-block signals, clustered within 110 ft (node -1). */
-function junctionGroups(g, points) {
-  const groups = [], lone = [];
+/** Mapped signal points grouped by the junction they stand at. `lights` are the middles of the City's signalised
+ * junctions: a point within 170 ft of one is a signal of it, since at a wide junction the signals are mapped at the stop
+ * lines, far from the middle. Other points go to the junction (graph node of three or more legs) within 75 ft of each;
+ * those with none near are mid-block signals, clustered within 110 ft (node -1). */
+function junctionGroups(g, points, lights = []) {
+  const groups = [], lone = [], own = new Map();
+  const legs = n => n.edges.reduce((k, id) => k + 1 + g.edges[id].rank / 10, 0);
+  for (const [x, y] of lights) {
+    let node = -1, most = 0;
+    g.nodes.forEach((n, i) => {
+      const d = Math.hypot(n.x - x, n.y - y);
+      if (n.edges.length >= 3 && d < 60 && legs(n) - d / 30 > most) [most, node] = [legs(n) - d / 30, i];
+    });
+    if (node >= 0 && !groups.some(q => q.node === node)) {
+      groups.push({node, pts: []});
+      own.set(x + "," + y, groups.at(-1));
+    }
+  }
   for (const p of points) {
+    let light = null, near = 170;
+    for (const l of lights) {
+      const d = Math.hypot(l[0] - p[0], l[1] - p[1]);
+      if (d < near && own.has(l[0] + "," + l[1])) [near, light] = [d, l];
+    }
+    if (light) {
+      own.get(light[0] + "," + light[1]).pts.push(p);
+      continue;
+    }
     let best = -1, bd = 75;
     g.nodes.forEach((n, i) => {
       if (n.edges.length < 3 || Math.abs(n.x - p[0]) > bd || Math.abs(n.y - p[1]) > bd) return;
@@ -341,7 +368,7 @@ function junctionGroups(g, points) {
  * {d: outward unit vector, half: half width, name, cross: the street it meets, group: 0 or 1,
  *  post: [x, y], head: [x, y]}. The approach placement is illustration.
  */
-export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
+export function signalPlan(g, points, {clear = () => true, walks = null, lights = []} = {}) {
   const out = [];
   // Real posts stand on the sidewalk: the first spot on one, out from the kerb of that corner, where there is one.
   const onWalk = (C, t, r, ahead, half) => {
@@ -353,7 +380,7 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
         }
     return null;
   };
-  for (const {pts, node} of junctionGroups(g, points)) {
+  for (const {pts, node} of junctionGroups(g, points, lights)) {
     let C, centre = null;
     const raw = [];
     if (node >= 0) {
@@ -397,7 +424,15 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
     if (legs.length < 2) continue;
     const axis = legs.reduce((a, l) => (l.e.rank > a.e.rank || (l.e.rank === a.e.rank && l.e.width > a.e.width) ? l : a), legs[0]).d;
     for (const l of legs) l.group = Math.abs(l.d[0] * axis[0] + l.d[1] * axis[1]) > Math.cos(Math.PI / 4) ? 0 : 1;
+    // Two streets that come in side by side cannot both go: the lesser of them has a phase to itself.
+    for (const l of legs) if (legs.some(o => o !== l && o.group === l.group && o.d[0] * l.d[0] + o.d[1] * l.d[1] > 0.3 && o.toward && l.toward && (o.e.rank > l.e.rank || (o.e.rank === l.e.rank && legs.indexOf(o) < legs.indexOf(l))))) l.third = true;
+    for (const l of legs) if (l.third) l.group = 2;
     const crossHalf = group => Math.max(14, ...legs.filter(l => l.group !== group).map(l => l.e.width / 2));
+    // The stop line of a leg: at the signal mapped on it, or short of the cross street.
+    const stopLine = l => pts.reduce((far, [x, y]) => {
+      const dx = x - C.x, dy = y - C.y, out = dx * l.d[0] + dy * l.d[1];
+      return Math.abs(dx * l.d[1] - dy * l.d[0]) < 14 + out * 0.2 ? Math.max(far, out) : far;
+    }, crossHalf(l.group) + 4);
     const approaches = [];
     for (const l of legs) {
       if (!l.toward) continue;
@@ -446,7 +481,7 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
         d: l.d, half, name: l.e.name, cross: cross ? cross.e.name : "", group: l.group,
         post,
         head: [post[0] - r[0] * reach, post[1] - r[1] * reach],
-        stop: crossHalf(l.group) + 4,
+        stop: stopLine(l),
       });
       // On a main street a second head stands on a post at the near corner, before the crosswalk, facing
       // the same traffic (and anyone walking up that street): a post head only, no arm.
@@ -459,22 +494,20 @@ export function signalPlan(g, points, {clear = () => true, walks = null} = {}) {
           if (walks && (out <= 0 || back !== 0) && !walks.hit(p[0], p[1], 0.5)) continue;
           if (approaches.some(a => Math.hypot(a.post[0] - p[0], a.post[1] - p[1]) < 14)) continue;
           approaches.push({d: l.d, half, name: l.e.name, cross: cross ? cross.e.name : "", group: l.group,
-            post: p, head: [p[0], p[1]], stop: crossHalf(l.group) + 4, nearSide: true});
+            post: p, head: [p[0], p[1]], stop: stopLine(l), nearSide: true});
           break near;
         }
       }
     }
-    if (approaches.length) out.push({x: C.x, y: C.y, node: centre ? centre.i : -1, points: pts, approaches});
+    if (approaches.length) out.push({x: C.x, y: C.y, node: centre ? centre.i : -1, points: pts, approaches, phases: legs.some(l => l.group === 2) ? 3 : 2});
   }
   return out;
 }
 
-/** The phase of a signal group at time t seconds: "green", "yellow" or "red". Illustration. */
-export function signalPhase(group, t, offset = 0) {
-  const cycle = 56, s = (((t + offset) % cycle) + cycle) % cycle;
-  const a = s < 24 ? "green" : s < 28 ? "yellow" : "red";
-  const b = s >= 29 && s < 51 ? "green" : s >= 51 && s < 55 ? "yellow" : "red";
-  return group === 0 ? a : b;
+/** The phase of a signal group at time t seconds: "green", "yellow" or "red", one group after another. Illustration. */
+export function signalPhase(group, t, offset = 0, phases = 2) {
+  const cycle = 28 * phases, s = (((t + offset) % cycle) + cycle) % cycle - 28 * group;
+  return s < 0 || s >= 27 ? "red" : s < 23 ? "green" : "yellow";
 }
 
 /** True when (x, y) lies inside the illustrated carriageway of any street of the graph. */
@@ -535,7 +568,6 @@ export function clearance(list) {
 }
 
 const LAMP_CLASSES = new Set(["primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "trunk"]);
-const PARK_CLASSES = new Set(["secondary", "tertiary", "unclassified", "residential", "living_street"]);
 
 /** The kerb on one side of a street (feet from the centreline along the unit normal nx, ny): where the City
  * maps sidewalks, the first sidewalk point out from the centreline, since the drawn road surface reaches
@@ -603,129 +635,8 @@ export function recordedPoles(g, features, {paved = null, deck = () => false} = 
  */
 export function lampPlanner(g, {avoid = [], drives = null, walks = null, clear: walkClear = () => true} = {}) {
   const clear = clearance(avoid);
-  const p = {x: 0, y: 0, dx: 1, dy: 0};
-  const junctionClear = (e, n) => {
-    const node = g.nodes[n];
-    if (node.edges.length < 3) return node.edges.length === 1 ? 6 : 0;
-    return Math.max(14, ...node.edges.map(id => g.edges[id].width / 2)) + 12;
-  };
-  const kerbOff = (e, x, y, nx, ny) => kerbOffset(walks, e, x, y, nx, ny);
-  // Lamps are spaced along each side of a street: a pole goes in wherever no pole on the same side stands
-  // within the spacing, so a street split into several short ways (a square, a run of junctions) keeps one
-  // even line of poles across the splits.
-  const lampGrid = new Map();
-  const sideTaken = (x, y, u, v, r) => {
-    const i = Math.floor(x / 100), j = Math.floor(y / 100);
-    for (let a = i - 1; a <= i + 1; a++)
-      for (let b = j - 1; b <= j + 1; b++)
-        for (const l of lampGrid.get(a + "," + b) || [])
-          if (Math.hypot(l.x - x, l.y - y) < (l.u * u + l.v * v > 0.3 ? r : 24)) return true;
-    return false;
-  };
-  const lampsAlong = (e, major, lamps) => {
-    const spacing = major ? 82 : 110;
-    const ends = (e, n) => Math.min(junctionClear(e, n), walks ? 12 : Infinity);
-    const s0 = ends(e, e.a), s1 = e.len - ends(e, e.b);
-    if (s1 <= s0) return;
-    // A main street lights both sides; a side street one side.
-    const sides = major ? [1, -1] : [hash(e.id, 7) < 0.5 ? 1 : -1];
-    for (const side of sides) {
-      for (let s = s0; s <= s1; s += 9) {
-        along(e, s, p);
-        const nx = p.dy * side, ny = -p.dx * side; // to the right of the line when side = 1
-        if (sideTaken(p.x + nx * e.width / 2, p.y + ny * e.width / 2, -nx, -ny, spacing)) continue;
-        const kerb = kerbOff(e, p.x, p.y, nx, ny);
-        const off = kerb + (major ? 2.2 : 2.6);
-        const x = p.x + nx * off, y = p.y + ny * off;
-        if (clear(x, y) || (drives && drives.hit(x, y, 2)) || !walkClear(x, y)) continue;
-        // Off every other carriageway, unless the City maps a sidewalk right there.
-        if (walks ? !walks.hit(x, y, 0.3) && onRoad(g, x, y, -1) : onRoad(g, x, y, -1)) continue;
-        if (sideTaken(x, y, -nx, -ny, spacing)) continue;
-        const lamp = {x, y, u: -nx, v: -ny, kind: major ? "davit" : "utility", edge: e.id};
-        lamps.push(lamp);
-        const key = Math.floor(x / 100) + "," + Math.floor(y / 100);
-        if (!lampGrid.has(key)) lampGrid.set(key, []);
-        lampGrid.get(key).push(lamp);
-      }
-    }
-  };
-  const cache = new Map();
-  const edge = e => {
-    if (!cache.has(e.id)) {
-      const out = [];
-      if (LAMP_CLASSES.has(e.cls) && e.len > 30) lampsAlong(e, e.rank >= 3, out);
-      cache.set(e.id, out);
-    }
-    return cache.get(e.id);
-  };
-  return {
-    edge,
-    box(x0, y0, x1, y1) {
-      const out = [];
-      g.index.near((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2 + 60, e => {
-        for (const l of edge(e)) if (l.x >= x0 && l.x < x1 && l.y >= y0 && l.y < y1) out.push(l);
-      });
-      return out;
-    },
-  };
-}
-
-/**
- * Static street furniture along the graph: lamps [{x, y, u, v, kind}] (u, v the unit vector from the
- * pole toward the street), parked cars [{x, y, h (heading, radians clockwise from north), seed}] and name
- * blades [{x, y, names: [a, b], angle}]. `avoid` lists [x, y, r] points to keep clear (crossings,
- * signals, stops); `drives` is a drivewayIndex.
- */
-export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks = null, clear: walkClear = () => true, paved = () => false, lamps: withLamps = true} = {}) {
-  const parked = [], names = [];
-  const lamper = withLamps ? lampPlanner(g, {avoid, drives, walks, clear: walkClear}) : null;
-  const lamps = [];
-  const clear = clearance(avoid);
-  const signalAt = clearance(signals.map(s => [s.x, s.y, 120]));
-  const p = {x: 0, y: 0, dx: 1, dy: 0};
-  const junctionClear = (e, n) => {
-    const node = g.nodes[n];
-    if (node.edges.length < 3) return node.edges.length === 1 ? 6 : 0;
-    return Math.max(14, ...node.edges.map(id => g.edges[id].width / 2)) + 12;
-  };
-  for (const e of g.edges) {
-    const major = e.rank >= 3;
-    // Lamps: davit lamps on both sides of a main street, wooden utility poles on one side of a side street.
-    if (lamper) lamps.push(...lamper.edge(e));
-    // Parked cars along the kerb.
-    if (PARK_CLASSES.has(e.cls) && e.width >= 22 && e.len > 40) {
-      const both = e.width >= 30 && !e.oneway;
-      // On a one-way street park on the right; on a two-way street on one side or, when wide, both.
-      const sides = both ? [1, -1] : e.oneway ? [e.oneway] : [hash(e.id, 11) < 0.5 ? 1 : -1];
-      const s0 = junctionClear(e, e.a) + 12, s1 = e.len - junctionClear(e, e.b) - 12;
-      for (const side of sides) {
-        const busy = e.rank >= 2 ? 0.62 : 0.48;
-        for (let s = s0 + 11; s < s1 - 9; s += 21.5) {
-          if (hash(e.id, s, side) > busy) continue;
-          along(e, s, p);
-          const nx = p.dy * side, ny = -p.dx * side;
-          // Against the kerb the lamps and poles use: where the City maps a sidewalk, its edge, else the
-          // street's illustrated half width. A street narrower than its class width keeps its cars off the
-          // sidewalk, and the poles standing just past that kerb.
-          const kerb = kerbOffset(walks, e, p.x, p.y, nx, ny);
-          const off = kerb - 3.9;
-          if (off < 7) continue;
-          const x = p.x + nx * off, y = p.y + ny * off;
-          if (clear(x, y) || signalAt(x, y)) continue;
-          if (walks && walks.hit(x, y, 3.2)) continue;
-          // Keep the kerb in front of a City driveway clear.
-          const kx = p.x + nx * (kerb + 1.5), ky = p.y + ny * (kerb + 1.5);
-          if (drives && (drives.hit(kx, ky, 6) || drives.hit(x, y, 4))) continue;
-          // The kerb must not be another carriageway (a median of a divided street).
-          if (onRoad(g, kx + nx * 2, ky + ny * 2, -0.5)) continue;
-          // Park facing the direction of travel on that side.
-          const dir = side === 1 ? 1 : -1;
-          const h = Math.atan2(p.dx * dir, p.dy * dir) + (hash(e.id, s, 5) - 0.5) * 0.03;
-          parked.push({x, y, h, seed: Math.floor(hash(e.id, s, side, 9) * 1e6)});
-        }
-      }
-    }
-  }
+  // Lamps: davit lamps on both sides of a main street, wooden utility poles on one side of a side street.
+  if (lamper) for (const e of g.edges) lamps.push(...lamper.edge(e));
   // Name blades at junctions where differently named streets meet.
   g.nodes.forEach((n, i) => {
     if (n.edges.length < 3) return;
@@ -751,23 +662,8 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
       }
     }
   });
-  // Hydrants: one a block side near its start and one every 330 ft after, at the kerb (illustration).
   // Litter bins at the corners of signalised junctions (illustration).
   const fittings = [];
-  for (const e of g.edges) {
-    if (e.rank < 1 || e.rank > 4 || e.len < 60) continue;
-    const s0 = junctionClear(e, e.a) + 6, s1 = e.len - junctionClear(e, e.b) - 6;
-    const side = hash(e.id, 21) < 0.5 ? 1 : -1;
-    for (let s = s0 + 4 * hash(e.id, 23); s < s1; s += 330) {
-      along(e, s, p);
-      const nx = p.dy * side, ny = -p.dx * side;
-      let off = e.width / 2 + 1.6;
-      while (paved(p.x + nx * off, p.y + ny * off) && off < e.width / 2 + 8) off += 1;
-      const x = p.x + nx * off, y = p.y + ny * off;
-      if (clear(x, y) || (drives && drives.hit(x, y, 3)) || onRoad(g, x, y, -0.8) || (walks && !walks.hit(x, y, 2.5)) || !walkClear(x, y)) continue;
-      fittings.push({kind: "hydrant", x, y, axis: Math.atan2(-ny, -nx)});
-    }
-  }
   for (const sg of signals)
     for (const a of sg.approaches) {
       const t = [-a.d[0], -a.d[1]];
@@ -775,14 +671,103 @@ export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks
       if (onRoad(g, x, y, -0.8) || (drives && drives.hit(x, y, 1)) || (walks && !walks.hit(x, y, 2.5)) || !walkClear(x, y)) continue;
       fittings.push({kind: "bin", x, y, axis: Math.atan2(a.d[1], a.d[0])});
     }
-  return {lamps, parked, names, fittings};
+  return {lamps, names, fittings};
+}
+
+/**
+ * Static street furniture along the graph: lamps [{x, y, u, v, kind}] (u, v the unit vector from the
+ * pole toward the street), name blades [{x, y, names: [a, b], angle}] and the bins at signals. `avoid` lists
+ * [x, y, r] points to keep clear (crossings, signals, stops); `drives` is a drivewayIndex.
+ */
+export function furniturePlan(g, {avoid = [], drives = null, signals = [], walks = null, clear: walkClear = () => true, lamps: withLamps = true} = {}) {
+  const names = [];
+  const lamper = withLamps ? lampPlanner(g, {avoid, drives, walks, clear: walkClear}) : null;
+  const lamps = [];
+  const clear = clearance(avoid);
+  const signalAt = clearance(signals.map(s => [s.x, s.y, 120]));
+  // Lamps: davit lamps on both sides of a main street, wooden utility poles on one side of a side street.
+  if (lamper) for (const e of g.edges) lamps.push(...lamper.edge(e));
+  // Name blades at junctions where differently named streets meet.
+  g.nodes.forEach((n, i) => {
+    if (n.edges.length < 3) return;
+    const named = [...new Set(n.edges.map(id => g.edges[id]).filter(e => e.name && e.rank >= 0).map(e => e.name))];
+    if (named.length < 2 || signalAt(n.x, n.y)) return;
+    const es = n.edges.map(id => g.edges[id]);
+    const a = es.find(e => e.name === named[0]), b = es.find(e => e.name === named[1]);
+    const [ax, ay] = leaving(g, a, i), [bx, by] = leaving(g, b, i);
+    const off = Math.max(a.width, b.width) / 2 + 5;
+    const sin = Math.abs(ax * by - ay * bx) || 1;
+    const k0 = Math.min(off / Math.max(0.5, sin), off * 1.8);
+    // The corner between the two streets, out past both kerbs, or the next corner round where that one has no
+    // room. A flared or skewed corner's kerb lies farther out than the streets' widths say.
+    for (const [sa, sb] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      let cx = sa * ax + sb * bx, cy = sa * ay + sb * by;
+      const cl = Math.hypot(cx, cy);
+      [cx, cy] = cl < 0.2 ? [-ay * sa, ax * sa] : [cx / cl, cy / cl];
+      for (let k = k0; k <= k0 + 36; k += 1.5) {
+        const x = n.x + cx * k, y = n.y + cy * k;
+        if (onRoad(g, x, y, -1) || clear(x, y) || (drives && drives.hit(x, y, 1)) || !walkClear(x, y)) continue;
+        names.push({x, y, names: [named[0], named[1]], dirs: [[ax, ay], [bx, by]]});
+        return;
+      }
+    }
+  });
+  // Litter bins at the corners of signalised junctions (illustration).
+  const fittings = [];
+  for (const sg of signals)
+    for (const a of sg.approaches) {
+      const t = [-a.d[0], -a.d[1]];
+      const x = a.post[0] - t[0] * 5 + t[1] * 1.5, y = a.post[1] - t[1] * 5 - t[0] * 1.5;
+      if (onRoad(g, x, y, -0.8) || (drives && drives.hit(x, y, 1)) || (walks && !walks.hit(x, y, 2.5)) || !walkClear(x, y)) continue;
+      fittings.push({kind: "bin", x, y, axis: Math.atan2(a.d[1], a.d[0])});
+    }
+  return {lamps, names, fittings};
+}
+
+/**
+ * The City's stop signs on the street graph. stops: [[east, north, heading, yield], ...] in feet and radians: a junction
+ * and the way the traffic it stops is heading. Returns [{x, y, h, edge, node, back, yield}]: the sign at the right-hand
+ * kerb before the cross street (x null where no spot is `clear`), and how far short of the junction that traffic stands.
+ */
+export function stopPlan(g, stops, clear = () => true) {
+  const index = grid(150), out = [], seen = new Set();
+  g.nodes.forEach((n, i) => n.edges.length >= 3 && index.add(i, n.x, n.y));
+  for (const [x, y, h, give] of stops) {
+    let node = -1, bd = 40;
+    index.near(x, y, 40, i => {
+      const d = Math.hypot(g.nodes[i].x - x, g.nodes[i].y - y);
+      if (d < bd) [bd, node] = [d, i];
+    });
+    if (node < 0) continue;
+    const n = g.nodes[node], ux = Math.sin(h), uy = Math.cos(h);
+    let edge = null, best = 0.75, cross = 0;
+    const ways = n.edges.map(id => [g.edges[id], ...leaving(g, g.edges[id], node)]);
+    for (const [e, lx, ly] of ways) {
+      const along = -(lx * ux + ly * uy);
+      if (along > best && !(e.oneway && (e.oneway === 1) !== (e.b === node))) [best, edge] = [along, e];
+    }
+    if (!edge || seen.has(edge.id * 2 + (edge.b === node ? 1 : 0))) continue;
+    seen.add(edge.id * 2 + (edge.b === node ? 1 : 0));
+    for (const [e, lx, ly] of ways) if (e !== edge && Math.abs(lx * uy - ly * ux) > 0.5) cross = Math.max(cross, e.width);
+    // Behind the kerb at the stop line, or as near to there as is off the road: a wide corner's kerb swings back.
+    const back = (cross || 26) / 2 + 16;
+    let at = null;
+    find: for (let b = 0; b <= 32; b += 4) for (let r = 3; r <= 15; r += 1.5) {
+      const px = n.x - ux * (back + b) + uy * (edge.width / 2 + r), py = n.y - uy * (back + b) - ux * (edge.width / 2 + r);
+      if (!clear(px, py)) continue;
+      at = [px, py];
+      break find;
+    }
+    out.push({x: at && at[0], y: at && at[1], h, edge: edge.id, node, back: back - 2, yield: !!give});
+  }
+  return out;
 }
 
 /**
  * Parked cars in the parking stalls the City paints. `ticks` are the City's short road-paint lines
  * ([x0, y0, x1, y1] feet): a stall line runs square to the kerb, about 7 ft long, and the stalls of a
  * block side are the gaps between consecutive lines. A car (illustration) stands in most stalls, facing
- * the traffic on its side. Returns [{x, y, h, seed}] like furniturePlan's parked list.
+ * the traffic on its side. Returns [{x, y, h, seed}], h the heading in radians clockwise from north.
  */
 export function stallPlan(g, ticks, {fill = 0.85} = {}) {
   const marks = [], angled = [];

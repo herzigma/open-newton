@@ -1,5 +1,6 @@
 // The round minimap, after the Cambridge walk: about 700 ft across, north up, centred on the walker,
-// with MassGIS parcels and structures from the loaded walk tiles, the mapped street centrelines
+// with MassGIS parcels and structures from the loaded walk tiles, the City's courts, fields and playgrounds in their own
+// colors, the mapped street centrelines
 // (data.streets.paths), the town line, the named places and an arrow for the heading. Everything on
 // it is a record; nothing is illustration. A click or tap moves the walker to the nearest street there.
 //
@@ -10,7 +11,7 @@ const REACH = 560; // ft gathered around the anchor
 export function createMinimap(ctx, canvas) {
   const g = canvas.getContext("2d");
   canvas.width = canvas.height = SIZE;
-  let lots = [], shapes = [], roads = [], anchor = null, tilesSeen = -1, pathsSeen = null, shown = "";
+  let lots = [], shapes = [], roads = [], play = [], anchor = null, tilesSeen = -1, pathsSeen = null, shown = "";
   const near = (box, x, y) => box[0] < x + REACH && box[2] > x - REACH && box[1] < y + REACH && box[3] > y - REACH;
   const boxOf = (rings, out) => {
     for (const r of rings) for (let k = 0; k < r.length; k += 2) {
@@ -40,6 +41,8 @@ export function createMinimap(ctx, canvas) {
       for (const p of t.data.p || []) if (near(box(p, p[3]), x, y)) lots.push(p[3]);
       for (const b of t.data.b || []) if (near(box(b, b[5]), x, y)) shapes.push(b[5]);
     }
+    const d = ctx.data.layers.play;
+    play = d ? d.surfaces.filter(s => near(box(s, [s.slice(2)]), x, y)).map(s => [d.colors[s[0]], s.slice(2)]) : [];
     const paths = (ctx.data.streets && ctx.data.streets.paths) || [];
     pathsSeen = ctx.data.streets && ctx.data.streets.paths;
     roads = paths.filter(p => near(box(p, [[p[1]]]), x, y)).map(p => p[1]);
@@ -70,6 +73,12 @@ export function createMinimap(ctx, canvas) {
     o.strokeStyle = "#bccbbd";
     o.lineWidth = 10;
     o.stroke();
+    for (const [color, rings] of play) {
+      o.beginPath();
+      for (const r of rings) ring(r, true);
+      o.fillStyle = color;
+      o.fill("evenodd");
+    }
     o.beginPath();
     for (const p of shapes) for (const poly of p) for (const r of poly) ring(r, true);
     o.fillStyle = "#9faeac";

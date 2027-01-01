@@ -15,17 +15,18 @@
 // the actors are viewer/vehicles.js and viewer/fleet-detail.mjs.
 //
 // Interface: createLife(ctx) -> {tile(t), frame(dt, now), mode()}; public: stats(), setCarDetail(mode), carState(),
-// parkedAround(x, y, r), setLive(on), liveUpdate(vehicles), liveHold(), livePose(id), liveDrawn(), audible(x, y, range)
+// setHour(h), streetAt(x, y, name), parkedAround(x, y, r), setLive(on), liveUpdate(vehicles), liveHold(), livePose(id), liveDrawn(), audible(x, y, range)
 import {createActor, poseActor} from "../../../viewer/vehicles.js";
 import {createNPC, npcSpeed} from "../../../viewer/street-people.mjs";
 import {busGeometry, railGeometry} from "../../../viewer/fleet-detail.mjs";
 import {loadCars, pick} from "./cars.mjs";
 import {inRings, tileKey, tileOf, tilesNear} from "./geo.mjs";
-import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, levelAlong, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, hash, kerbsidePlan, measure,
-  lampPlanner, recordedPoles, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, lotPlan, parkingLines, clearance, trailAxle, busLane} from "./life-streets.mjs";
+import {BODY_CLEAR, LIFE_ILLUSTRATIONS, along, levelAlong, bodyGap, byTile, driveGraph, drivewayIndex, frontage, furniturePlan, grid, hash, kerbsidePlan, measure,
+  lampPlanner, recordedPoles, nearestEdge, onRoad, polygonIndex, signalPhase, signalPlan, stallPlan, lotPlan, parkingLines, clearance, leaving, stopPlan, trailAxle, busLane} from "./life-streets.mjs";
+import {atHour, clockAt, hourly, overnightBan, taken} from "./traffic.mjs";
 import {clearOf, nearestClear, polygonTest} from "./green-plan.mjs";
 import {MAX_AGE_MS, retarget, stepVehicle} from "./vehicles.mjs";
-import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
+import {TRACK, createHider, fittingMeshes, stationSigns, label, lampMeshes, nameMeshes, setNight, signalMeshes, stopMeshes, stopSignMeshes, trackMeshes, vehicleLights, vertexLambert} from "./life-props.mjs";
 
 const FT = 3.28084;
 // Fleet dimensions follow viewer/walk-trains.js (Railwayback fleet records); the Orange Line cars are
@@ -79,9 +80,10 @@ function kerbAt(g, x, y, walks = null) {
   return {x: hit.x - u * back, y: hit.y - v * back, u, v, rank: hit.e.rank, walk};
 }
 
-// Foreground traffic (illustration): cars kept within `within` ft of the walker, arriving from `min` to
-// `spawn` ft away on a main street; [desktop, phone].
-const NEAR_TRAFFIC = {within: 220, min: 140, spawn: 320, cars: [6, 4]};
+// Moving traffic: how far from the walker it is drawn, in feet, and the most vehicles at once. [desktop, phone].
+const TRAFFIC = {reach: [620, 440], most: [44, 16]};
+// One vehicle in a hundred the 2015 count saw was a bicycle (233 of 22,360).
+const BIKES = 0.0104;
 // People kept within `within` ft of the walker, arriving at least `min` ft away; [desktop, phone].
 // Detailed car models (cars.mjs) are 75,000 to 110,000 triangles each, about a hundred times a simple car:
 // they are drawn only within `ft` of the walker, at most `moving` driving and `parked` per model type at
@@ -106,7 +108,7 @@ export function slowStep(strikes, ms, rule = SLOW_FRAMES) {
 const NEAR_PEOPLE = {within: 200, min: 70, people: [14, 7]};
 // Light menu looks (light.mjs look()) at dusk or night, when lamps and vehicle lights are lit.
 const DUSK_LOOKS = new Set(["blueHourEmber"]);
-let lit = false, fgTries = 0, fgMade = 0, hiddenNow = 0, laneSeen = 0;
+let lit = false, hiddenNow = 0, laneSeen = 0;
 
 export function createLife(ctx) {
   const {THREE, data} = ctx;
@@ -251,28 +253,30 @@ export function createLife(ctx) {
     const offStreet = (x, y) => clearOf([asphalt], x, y, 1);
     const clear = (x, y) => (!data.nav || !data.nav.nearest(x, y, {maxDist: 4})) && !inCrossing(x, y) && offStreet(x, y);
     const walks = layers["osm:sidewalk-areas"] ? polygonIndex(layers["osm:sidewalk-areas"]) : null;
-    const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
+    const curbs = layers.curbs || {spaces: [], rules: [], fill: [], hydrants: [], stops: []};
+    const signals = signalPlan(g, (layers["osm:signals"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks,
+      lights: (curbs.lights || []).map(([a, b]) => [a / 10, b / 10])});
     const drives = layers["city:driveways"] ? drivewayIndex(layers["city:driveways"]) : null;
     const stops = features("mbta:stops").map(f => f.stop);
     const avoid = [
       ...(layers["osm:crossings"] || []).filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10, 14]),
       ...stops.map(s => [s.point[0], s.point[1], 40]),
     ];
-    const f = furniturePlan(g, {avoid, drives, signals, walks, clear, paved: (x, y) => !offStreet(x, y), lamps: false});
+    const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
     const lamper = layers["city:poles"] ? recordedPoles(g, layers["city:poles"], {paved, deck: (x, y) => !!(data.terrain.deckAt(x, y) || data.terrain.deckBeside(x, y))})
       : lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear});
     const key = (x, y) => tileKey(...tileOf(x, y));
-    // Signal centres near each node, so a car can find the intersection it is approaching.
-    const signalOf = new Map();
-    for (const s of signals)
-      g.nodes.forEach((n, i) => {
-        if (Math.hypot(n.x - s.x, n.y - s.y) < 75) signalOf.set(i, s);
-      });
+    // Signals by place, as far out as a car might have to stop for one.
+    const signalIndex = grid(250);
+    for (const s of signals) signalIndex.add(s, s.x - 300, s.y - 300, s.x + 300, s.y + 300);
+    const stopSigns = stopPlan(g, curbs.stops.map(([a, b, h, give]) => [a / 10, b / 10, h / 1000, give]), (x, y) => offStreet(x, y) && clear(x, y));
     // Cars in the stalls the City paints come first; a kerbside car planned on top of one gives way.
     const painted = parkingLines(layers["city:asphalt-paint"] || [], layers["city:parking-lots"] || []);
-    const stalls = stallPlan(g, painted.street);
+    const wet = clearance(curbs.hydrants.map(h => [h[0] / 10, h[1] / 10, 9]));
+    // A few painted lines have a crosswalk or a hydrant between them now.
+    const stalls = stallPlan(g, painted.street).filter(p => !wet(p.x, p.y) && ![-7, 0, 7].some(d => inCrossing(p.x + Math.sin(p.h) * d, p.y + Math.cos(p.h) * d)));
     const poleAt = clearance((layers["city:poles"] || []).map(p => [p.g[0][0] / 10, p.g[0][1] / 10, 5]));
     const inLots = lotPlan(painted.lot, {clear: poleAt});
     const stallAt = clearance(stalls.map(p => [p.x, p.y, 14]));
@@ -283,7 +287,8 @@ export function createLife(ctx) {
     let busLaneCleared = 0;
     const parked = [];
     const cells = new Map();
-    for (const p of [...stalls, ...inLots, ...f.parked.filter(p => !stallAt(p.x, p.y))]) {
+    const atCurb = curbs.spaces.map(c => ({x: c[0] / 10, y: c[1] / 10, h: c[2] / 1000 + (hash(c[0], c[1], 5) - 0.5) * 0.03, seed: Math.floor(hash(c[0], c[1], 9) * 1e6), space: c}));
+    for (const p of [...stalls, ...inLots, ...atCurb.filter(p => !stallAt(p.x, p.y))]) {
       if (inLane(p.x, p.y, BUS_LANE_CAR_FT)) {
         busLaneCleared++;
         continue;
@@ -349,6 +354,13 @@ export function createLife(ctx) {
       return {...st, ...k};
     });
     const fittings = [...f.fittings];
+    // The City's hydrants, each facing its street, and off the road where the point falls in it.
+    for (const [a, b] of curbs.hydrants) {
+      const [x, y] = offStreet(a / 10, b / 10) ? [a / 10, b / 10] : nearestClear(a / 10, b / 10, asphalt, 14) || [];
+      if (x === undefined) continue;
+      const e = nearestEdge(g, x, y, 70);
+      fittings.push({kind: "hydrant", x, y, axis: e ? Math.atan2(e.y - y, e.x - x) : 0});
+    }
     for (const st of placed) {
       if (!(st.rank >= 2)) continue;
       // Beside the pole, on the City sidewalk: both ends of the seat off every carriageway (a corner pole
@@ -378,11 +390,13 @@ export function createLife(ctx) {
       ...placed.map(o => [o.x, o.y, 10]),
       ...signals.flatMap(sg => sg.approaches.map(a => [a.post[0], a.post[1], 9]))];
     return {
-      g, signals, signalOf, stops, walks, drives, clear, offStreet, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
+      g, signals, signalIndex, stops, walks, drives, clear, offStreet, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
+      curbs, volumes: layers.traffic || null, holds: new Map(stopSigns.map(o => [o.edge * 2 + (g.edges[o.edge].b === o.node ? 1 : 0), o])),
+      stopSignsByTile: byTile(stopSigns.filter(o => o.x !== null), key),
       parked, parkedCells: cells, busLines, railLines, tracks,
-      counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, inLots: inLots.length, names: f.names.length, kerbside: 0},
+      counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, inLots: inLots.length, curb: parked.filter(p => p.space).length, hydrants: fittings.filter(o => o.kind === "hydrant").length, stopSigns: stopSigns.length, names: f.names.length, kerbside: 0},
     };
   }
 
@@ -534,6 +548,8 @@ export function createLife(ctx) {
     if (names) group.add(names);
     const stops = stopMeshes(THREE, plan.stopsByTile.get(t.key) || [], ground);
     if (stops) group.add(stops);
+    const holds = stopSignMeshes(THREE, plan.stopSignsByTile.get(t.key) || [], ground);
+    if (holds) group.add(holds);
     const fittings = fittingMeshes(THREE, plan.fittingsByTile.get(t.key) || [], ground, phone);
     if (fittings) group.add(fittings);
     hider.register("tile " + t.key, fittings);
@@ -635,6 +651,13 @@ export function createLife(ctx) {
         mesh.instanceMatrix.needsUpdate = true;
       }};
   }
+  // Whether a space holds a car at this hour: by its curb's rules, or, in a painted one, by whether anyone is about.
+  function parkedNow(c) {
+    const w = when();
+    if (c.space) return taken(c.space, plan.curbs, w);
+    if (c.stall && overnightBan(w)) return false;
+    return (c.seed % 997) / 997 < (w.hour >= 7 && w.hour < 20 ? 1 : w.hour >= 20 && w.hour < 23 ? 0.5 : 0.15);
+  }
   function buildParked(x, y) {
     const r = ctx.phone() ? 330 : 560, variants = ctx.phone() ? 6 : 12;
     if (!parkedMeshes) {
@@ -657,7 +680,7 @@ export function createLife(ctx) {
         for (const c of plan.parkedCells.get(i + "," + j) || []) {
           const d = Math.hypot(c.x - x, c.y - y);
           // Never park on the walker.
-          if (d > r || bodyGap(c, x, y) < BODY_CLEAR) continue;
+          if (d > r || bodyGap(c, x, y) < BODY_CLEAR || !parkedNow(c)) continue;
           // Only a hit is kept: a miss may mean the records there are not loaded yet.
           if (!c.blocked && blockedByStructure(c)) c.blocked = true;
           if (c.blocked) continue;
@@ -786,6 +809,21 @@ export function createLife(ctx) {
     return null;
   }
 
+  // The clock the street runs on: Newton's own time, or the hour picked in Display.
+  let hour = null, clockWas = null, clockRead = -Infinity;
+  function when() {
+    if (hour !== null) return atHour(hour);
+    const now = performance.now();
+    if (now - clockRead > 20000) {
+      clockWas = clockAt();
+      clockRead = now;
+    }
+    return clockWas;
+  }
+  // Vehicles a day on an edge, as the state estimates them. A street it has no line for is taken as uncounted.
+  const UNCOUNTED = [1154, 0, 0, 30, 1];
+  const volume = e => (plan.volumes && plan.volumes.ways[e.way]) || UNCOUNTED;
+
   function nextEdge(e, n, accept, from) {
     const node = plan.g.nodes[n];
     const options = node.edges.map(id => plan.g.edges[id]).filter(o => o !== e && accept(o, n));
@@ -796,7 +834,7 @@ export function createLife(ctx) {
       const p = along(o, o.a === n ? Math.min(30, o.len) : Math.max(0, o.len - 30));
       const dx = p.x - node.x, dy = p.y - node.y, dl = Math.hypot(dx, dy) || 1;
       const straight = (dx * from[0] + dy * from[1]) / dl;
-      const score = straight * 1.2 + (o.name && o.name === e.name ? 0.8 : 0) + o.rank * 0.15 + Math.random() * 1.6;
+      const score = straight * 1.2 + (o.name && o.name === e.name ? 0.8 : 0) + Math.log10(volume(o)[0]) * 0.8 + Math.random() * 1.6;
       if (score > bestScore) {
         bestScore = score;
         best = o;
@@ -940,7 +978,7 @@ export function createLife(ctx) {
         before.y += a.blend[1];
       }
       const from = [Math.sin(before.heading), Math.cos(before.heading)];
-      const next = nextEdge(a.e, n, accept, from);
+      const next = a.plan && a.plan.from === a.e ? a.plan.next : nextEdge(a.e, n, accept, from);
       a.s -= end;
       if (next) {
         a.e = next;
@@ -957,7 +995,15 @@ export function createLife(ctx) {
     }
   }
 
-  function laneFor(e) {
+  // Lanes each way: as mapped, where the road is wide enough for them.
+  const lanesOn = e => Math.max(1, e.oneway ? Math.min(e.lanes || 9, Math.floor(e.width / 11)) : Math.min(Math.floor((e.lanes || 2) / 2), Math.floor((e.width / 2 - 1) / 10)));
+  // How far right of the centreline a car drives; pick, 0 to 1, chooses among the lanes.
+  function laneFor(e, pick = 0.99) {
+    const n = lanesOn(e);
+    if (n > 1) {
+      const wide = Math.min(12, (e.oneway ? e.width - 3 : e.width / 2 - 1) / n), k = Math.floor(pick * n) + 0.5;
+      return (e.oneway ? k - n / 2 : k) * wide;
+    }
     if (e.oneway) return Math.min(4, e.width / 6);
     return Math.max(2.8, Math.min(6.5, e.width / 4 - (e.width >= 22 && e.width < 30 ? 0.8 : 0)));
   }
@@ -965,52 +1011,121 @@ export function createLife(ctx) {
   // A rider keeps to the right edge of the street.
   const bikeLane = e => Math.max(2, e.width / 2 - 2.8) * (e.oneway ? 0.9 : 1);
 
-  // `foreground`: a car for the street in view, out of sight now (behind the walker or well up the street) and
-  // headed toward the walker, so traffic keeps passing through the foreground.
-  let carUid = 0;
-  function addCar(x, y, min, bike = false, foreground = false) {
-    const r = foreground ? NEAR_TRAFFIC.spawn : ctx.phone() ? 440 : 620;
-    let at = null, dir = Math.random() < 0.5 ? 1 : -1;
-    for (let tries = 0; tries < (foreground ? 8 : 1) && !at; tries++) {
-      at = spawnEdge(x, y, r, min, e => e.rank >= (foreground ? 2 : 1) && e.len > 30 && (!bike || e.rank <= 4), min < 100);
-      if (!at) break;
-      // Never on top of a car or bus already there.
-      {
-        const p = along(at.e, at.s);
-        // (A car added this frame has no drawn place yet: where it stands on its street.)
-        if (cars.some(c => { const q = c.at || place(c, {}); return Math.hypot(q.x - p.x, q.y - p.y) < 30; }) || buses.some(b => b.at && Math.hypot(b.at[0] - p.x, b.at[1] - p.y) < 40)) {
-          at = null;
-          continue;
+  // The vehicles that should be within r ft of the walker now: on each stretch and each way along it, as many as pass in
+  // an hour, spread out at the speed they go.
+  function trafficWithin(x, y, r) {
+    const list = [], w = when(), q = {};
+    let sum = 0;
+    plan.g.index.near(x, y, r, e => {
+      if (e.rank < 1 || e.len < 12) return;
+      let a = Infinity, b = -Infinity;
+      for (let s = 0; ; s = Math.min(e.len, s + 30)) {
+        along(e, s, q);
+        if (Math.hypot(q.x - x, q.y - y) < r) {
+          a = Math.min(a, s);
+          b = Math.max(b, s);
+        }
+        if (s >= e.len) break;
+      }
+      if (!(b > a)) return;
+      const n = e.pts.length, dx = (e.pts[n - 2] - e.pts[0]) / (Math.hypot(e.pts[n - 2] - e.pts[0], e.pts[n - 1] - e.pts[1]) || 1);
+      const row = volume(e), table = plan.volumes || {hours: EVEN, lean: EVEN};
+      const both = e.oneway ? [[e.oneway, hourly(row, table, w, dx, e.oneway)[0]]] : hourly(row, table, w, dx).map((v, k) => [k ? -1 : 1, v]);
+      for (const [dir, v] of both) {
+        const count = v / 3600 / (e.mph * MPH * 0.9) * (b - a);
+        sum += count;
+        list.push({e, dir, a, b, count});
+      }
+    });
+    return {list, sum};
+  }
+  const EVEN = Array(24).fill(417), MPH = 5280 / 3600;
+  // So many cars come along by chance that are `mean` on average.
+  function chance(mean) {
+    if (mean > 30) return Math.max(0, Math.round(mean + Math.sqrt(mean) * (Math.random() + Math.random() + Math.random() - 1.5) * 2));
+    let n = 0;
+    for (let p = Math.random(), stop = Math.exp(-mean); p > stop; p *= Math.random()) n++;
+    return n;
+  }
+  let fresh = false;
+  let carUid = 0, flow = {list: [], sum: 0}, flowTimer = 0, wanted = 0, wantedTimer = 0;
+  // One vehicle for a stretch of street, the busier the likelier. At the start anywhere in reach; later where it would
+  // come from: out of near view and headed this way.
+  function addCar(x, y, first) {
+    const r = TRAFFIC.reach[ctx.phone() ? 1 : 0], f = ctx.camera.getWorldDirection(new THREE.Vector3());
+    for (let tries = 0; tries < 14; tries++) {
+      let k = Math.random() * flow.sum, at = flow.list[0];
+      for (const q of flow.list) if ((k -= q.count) <= 0) {
+        at = q;
+        break;
+      }
+      if (!at) return;
+      const {e, dir} = at, s = at.a + Math.random() * (at.b - at.a), p = along(e, s), dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
+      if (d > r || d < 60) continue;
+      if (!first) {
+        const ahead = (dx * f.x - dy * f.z) / d > 0.2, coming = -(dx * p.dx + dy * p.dy) * dir / d;
+        if (d < r * (ahead ? 0.72 : 0.4) || (coming < 0.1 && tries < 10)) continue;
+      }
+      const bike = e.rank <= 4 && Math.random() < BIKES, lane = bike ? bikeLane : (u => o => laneFor(o, u))(Math.random());
+      const c = {e, dir, s: dir > 0 ? s : e.len - s, off: lane(e), lane, bike, kind: bike ? "bike" : Math.random() < volume(e)[3] / 1000 ? "truck" : "car"};
+      // Never on top of a car or bus already there, nor right behind one.
+      const here = place(c, {});
+      if (busesAt.some(b => Math.hypot(b[0] - here.x, b[1] - here.y) < 45) || cars.some(o => {
+        const q = o.at || place(o, {});
+        return Math.hypot(q.x - here.x, q.y - here.y) < (Math.abs(o.off - c.off) > 8 && o.e === e ? 10 : 34);
+      })) continue;
+      const id = Math.floor(Math.random() * 1e6);
+      // A cyclist is a rigged street person on a bicycle (viewer/street-people.mjs).
+      c.npc = bike ? createNPC("bike", id) : null;
+      c.actor = dress(bike ? c.npc.object : createActor(c.kind, id), c.kind);
+      c.pace = bike ? 0 : 0.82 + Math.random() * 0.26;
+      c.ride = 14 + Math.random() * 5;
+      c.v = topSpeed(c) * 0.85;
+      cars.push(Object.assign(c, {blend: null, uid: ++carUid, len: c.kind === "truck" ? 25 : bike ? 6 : 15.5, id, model: null, travelled: 0}));
+      return;
+    }
+  }
+  const topSpeed = c => (c.bike ? c.ride : c.e.mph * MPH * c.pace);
+
+  // What the road ahead asks of a car: the speed it may have now so as to take the next bend or corner gently, and how
+  // far it is to a stop sign it has not yet stopped at.
+  function roadAhead(c, dt) {
+    const left = c.e.len - c.s, n = c.dir > 0 ? c.e.b : c.e.a;
+    const dirAt = s => {
+      const p = along(c.e, c.dir > 0 ? s : c.e.len - s, c.tmp2 || (c.tmp2 = {}));
+      return Math.atan2(p.dx * c.dir, p.dy * c.dir);
+    };
+    const now = dirAt(c.s);
+    let v = Infinity;
+    if (left < 240 && !(c.plan && c.plan.from === c.e)) {
+      const end = dirAt(c.e.len), from = [Math.sin(end), Math.cos(end)], next = nextEdge(c.e, n, drivable, from);
+      let turn = Math.PI;
+      if (next) {
+        const [lx, ly] = leaving(plan.g, next, n, 25);
+        turn = Math.abs(wrap(Math.atan2(lx, ly) - end));
+      }
+      c.plan = {from: c.e, next, turn};
+    }
+    // A bend of the street itself, and the turn at its end, each at a quarter of a g or less.
+    const bend = Math.abs(wrap(dirAt(Math.min(c.e.len, c.s + 50)) - now));
+    if (bend > 0.08) v = Math.sqrt(8 * 50 / bend);
+    if (c.plan && c.plan.turn > 0.35) v = Math.min(v, Math.sqrt(320 / c.plan.turn + 2 * 8 * Math.max(0, left - 12)));
+    let stop = Infinity;
+    const sign = !c.bike && plan.holds.get(c.e.id * 2 + (c.dir > 0 ? 1 : 0));
+    if (sign && c.stopped !== c.e) {
+      const line = left - sign.back - c.len / 2;
+      if (sign.yield) v = Math.min(v, Math.sqrt(144 + 2 * 8 * Math.max(0, line)));
+      else if (line < -12) c.stopped = c.e;
+      else {
+        stop = Math.max(0, line);
+        if (c.v < 0.6 && line < 9) c.paused = (c.paused || 0) + dt;
+        if (c.paused > 1.2) {
+          c.stopped = c.e;
+          c.paused = 0;
         }
       }
-      if (!foreground) break;
-      // The way along the edge that closes on the walker, not on top of a car already there.
-      const p0 = along(at.e, Math.max(0, at.s - 10)), p1 = along(at.e, Math.min(at.e.len, at.s + 10)), p = along(at.e, at.s);
-      dir = Math.hypot(p1.x - x, p1.y - y) < Math.hypot(p0.x - x, p0.y - y) ? 1 : -1;
-      if ((at.e.oneway && at.e.oneway !== dir) || cars.some(c => c.at && Math.hypot(c.at.x - p.x, c.at.y - p.y) < 30)
-        || busesAt.some(b => Math.hypot(b[0] - p.x, b[1] - p.y) < 45)) at = null;
     }
-    if (foreground) fgTries++;
-    // No car appears on top of a bus, or on top of (or right behind) a car or rider already there.
-    if (at) {
-      const p = along(at.e, at.s);
-      if (busesAt.some(b => Math.hypot(b[0] - p.x, b[1] - p.y) < 45) ||
-        cars.some(c => c.at && Math.hypot(c.at.x - p.x, c.at.y - p.y) < 30)) at = null;
-    }
-    if (!at) return;
-    if (foreground) fgMade++;
-    const e = at.e;
-    if (e.oneway) dir = e.oneway;
-    const id = Math.floor(Math.random() * 1e6);
-    const kind = bike ? "bike" : Math.random() < 0.02 ? "truck" : "car";
-    // A cyclist is a rigged street person on a bicycle (viewer/street-people.mjs).
-    const npc = bike ? createNPC("bike", id) : null;
-    const actor = dress(npc ? npc.object : createActor(kind, id), kind);
-    const vmax = bike ? 14 + Math.random() * 5 : (e.rank >= 3 ? 34 : e.rank >= 2 ? 30 : 24) * (0.85 + Math.random() * 0.3);
-    const lane = bike ? bikeLane : laneFor;
-    cars.push({actor, npc, e, dir, s: dir > 0 ? at.s : e.len - at.s, off: lane(e), lane, v: vmax * 0.7, vmax, kind, blend: null,
-      uid: ++carUid,
-      len: kind === "truck" ? 25 : bike ? 6 : 15.5, bike, id, model: null, travelled: 0});
+    return {v, stop};
   }
   function dress(actor, kind) {
     if (kind !== "bike") actor.add(vehicleLights(THREE, kind === "truck" ? 25 : 15.5, kind === "truck" ? 8 : 6.4, kind === "truck" ? 3 : 2.4));
@@ -1108,28 +1223,24 @@ export function createLife(ctx) {
     list.splice(i, 1);
   }
 
+  // Distance to the stop line of a red or yellow signal within `ahead` ft up the road, or Infinity.
   function signalStop(car, ahead) {
-    // Distance to the stop line of a red or yellow signal at the end of this edge, or Infinity.
-    const n = car.dir > 0 ? car.e.b : car.e.a, s = plan.signalOf.get(n);
-    if (!s) return Infinity;
-    const node = plan.g.nodes[n];
-    const p = place(car, {});
-    const dx = p.x - s.x, dy = p.y - s.y, dl = Math.hypot(dx, dy) || 1;
-    let best = null, dot = -2;
-    for (const ap of s.approaches) {
-      const d = (dx * ap.d[0] + dy * ap.d[1]) / dl;
-      if (d > dot) {
-        dot = d;
-        best = ap;
+    const p = place(car, {}), hx = Math.sin(p.heading), hy = Math.cos(p.heading);
+    let stop = Infinity;
+    plan.signalIndex.near(p.x, p.y, 10, s => {
+      const dx = p.x - s.x, dy = p.y - s.y;
+      for (const ap of s.approaches) {
+        // Coming in along this leg: on it, and headed for the middle.
+        const out = dx * ap.d[0] + dy * ap.d[1], off = Math.abs(dx * ap.d[1] - dy * ap.d[0]);
+        if (ap.nearSide || out < ap.stop - 4 || off > ap.half + 6 + out * 0.3 || hx * ap.d[0] + hy * ap.d[1] > -0.6) continue;
+        const line = out - ap.stop - car.len / 2;
+        if (line < -1 || line > ahead) continue;
+        const phase = signalPhase(ap.group, clock, (s.x * 7.3 + s.y * 3.1) % 56, s.phases);
+        if (phase === "green" || (phase === "yellow" && line < car.v * 1.1)) continue; // too close to stop: go through
+        stop = Math.min(stop, Math.max(0, line));
       }
-    }
-    if (!best) return Infinity;
-    const phase = signalPhase(best.group, clock, (s.x * 7.3 + s.y * 3.1) % 56);
-    const toNode = car.e.len - car.s;
-    const line = toNode - Math.max(2, best.stop - Math.hypot(node.x - s.x, node.y - s.y)) - car.len / 2;
-    if (phase === "green" || line < -1) return Infinity;
-    if (phase === "yellow" && line < car.v * 1.1) return Infinity; // too close to stop: go through
-    return line < ahead ? line : Infinity;
+    });
+    return stop;
   }
 
   // A car (pose a, length la) about to run into another (pose b, length lb) that is not simply ahead in
@@ -1192,6 +1303,8 @@ export function createLife(ctx) {
     // The live buses drawn, which cannot wait for a car (overlapsBus).
     const liveBoxes = [];
     if (liveOn) for (const o of liveNow.values()) if (o.kind === "bus" && o.at) liveBoxes.push(o.at);
+    // People and turkeys in the road.
+    const flock = ctx.get("turkeys"), crossing = [...people.filter(b => b.inRoad && b.at), ...(flock ? flock.inRoad() : [])];
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
       let waitFor = 0;
@@ -1206,8 +1319,16 @@ export function createLife(ctx) {
         const side = Math.abs(dx * Math.cos(pos[i].heading) - dy * Math.sin(pos[i].heading));
         // Cars pass riders who keep to the edge.
         // On a bend the car ahead is off to one side of this car's heading: allow for that further out.
+        // In another lane of the same road.
+        if (Math.abs(o.off - c.off) > 7 && Math.cos(pos[j].heading - pos[i].heading) > 0.9 && lanesOn(c.e) > 1 && lanesOn(o.e) > 1) continue;
         const width = o.bike !== c.bike ? 2.6 : Math.max(5.8, 4.5 + Math.min(90, Math.max(0, fwd)) * 0.15);
-        if (fwd > 0 && side < width && Math.cos(pos[j].heading - pos[i].heading) > 0.5) gap = Math.min(gap, fwd - (c.len + o.len) / 2);
+        if (fwd > 0 && side < width && Math.cos(pos[j].heading - pos[i].heading) > 0.5) {
+          // Two streets that meet at a slant: each car may have the other ahead of it. The earlier one goes, and a
+          // car held up for long goes round what is not in its own street.
+          const ahead = -dx * Math.sin(pos[j].heading) - dy * Math.cos(pos[j].heading), aside = Math.abs(dx * Math.cos(pos[j].heading) - dy * Math.sin(pos[j].heading));
+          if (o.e !== c.e && ((ahead > 0 && aside < 8 && c.uid < o.uid) || (c.held > 7 + (c.uid % 5) && o.v < 1))) continue;
+          gap = Math.min(gap, fwd - (c.len + o.len) / 2);
+        }
         // A car and a rider going the same way along a street pass each other; crossing, turning across or
         // merging at a junction (on different streets), they give way to each other as two cars do.
         else if (Math.cos(pos[j].heading - pos[i].heading) > ONCOMING
@@ -1220,7 +1341,8 @@ export function createLife(ctx) {
           if (g < Infinity) {
             const mutual = carWay(pos[j], o, pos[i], c) < Infinity;
             const standing = o.v < 0.5 && g < 6;
-            const stuck = mutual && o.waitFor === c.uid && (c.stall || 0) > 4 && (o.stall || 0) > 4 && c.uid < o.uid;
+            // And a car held up for long, by a ring of cars each waiting for the next, goes round the one in its way.
+            const stuck = (mutual && o.waitFor === c.uid && (c.stall || 0) > 4 && (o.stall || 0) > 4 && c.uid < o.uid) || c.held > 7 + (c.uid % 5);
             if (!stuck && (!mutual || c.uid > o.uid || standing)) {
               if (g < gap) waitFor = o.uid;
               gap = Math.min(gap, g);
@@ -1262,8 +1384,7 @@ export function createLife(ctx) {
           }
         }
         // Someone crossing in front: stop short of them.
-        for (const b of people) {
-          if (!b.inRoad || !b.at) continue;
+        for (const b of crossing) {
           const bx = b.at.x - pos[i].x, by = b.at.y - pos[i].y;
           if (Math.abs(bx) > 90 || Math.abs(by) > 90) continue;
           const bf = bx * Math.sin(pos[i].heading) + by * Math.cos(pos[i].heading);
@@ -1303,10 +1424,12 @@ export function createLife(ctx) {
         // Still too close in passing: hold back.
         if (fwd > 0 && Math.abs(lat) < 6.5) gap = Math.min(gap, fwd - c.len / 2 - 34);
       }
-      const stop = signalStop(c, 160);
+      const road = roadAhead(c, dt), stop = Math.min(signalStop(c, 60 + (c.v * c.v) / 20), road.stop);
       const room = Math.min(gap - 6, stop);
-      const target = room < Infinity ? Math.max(0, Math.min(c.vmax, Math.sqrt(Math.max(0, 2 * 9 * room)))) : c.vmax;
+      const top = Math.min(topSpeed(c), road.v), target = room < Infinity ? Math.max(0, Math.min(top, Math.sqrt(Math.max(0, 2 * 9 * room)))) : top;
       // A comfortable 20 ft/s² braking; hard braking (45) when the way ahead is nearly gone.
+      // How long it has stood with no signal or sign to hold it; a car stuck for good drives off out of sight.
+      c.held = c.v < 0.5 && stop > 30 ? (c.held || 0) + dt : Math.max(0, (c.held || 0) - dt * 2);
       c.v += Math.max(-(room < 12 ? 45 : 20) * dt, Math.min(7 * dt, target - c.v));
       if (c.v < 0.05 && target < 0.05) c.v = 0;
       advance(c, c.v * dt, drivable);
@@ -1346,7 +1469,11 @@ export function createLife(ctx) {
       if (body.visible && liveBoxes.some(b => overlapsBus(b, p.x, p.y, c.len))) body.visible = false;
       c.at = p;
     }
-    for (let i = cars.length - 1; i >= 0; i--) if (Math.hypot(cars[i].at.x - x, cars[i].at.y - y) > (ctx.phone() ? 560 : 780)) drop(cars, i);
+    const f = ctx.camera.getWorldDirection(new THREE.Vector3());
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const dx = cars[i].at.x - x, dy = cars[i].at.y - y, d = Math.hypot(dx, dy);
+      if (d > (ctx.phone() ? 500 : 700) || (cars[i].held > 25 && (d > 320 || dx * f.x - dy * f.z < 0))) drop(cars, i);
+    }
   }
 
   function walkPeople(dt) {
@@ -2060,7 +2187,6 @@ export function createLife(ctx) {
   }
 
   let spawnTimer = 0, liners = 0, frontsTimer = 0;
-  const riders = () => cars.reduce((n, c) => n + (c.bike ? 1 : 0), 0);
   function frame(dt, now = performance.now()) {
     timeFrame(now);
     const start = performance.now();
@@ -2101,13 +2227,23 @@ export function createLife(ctx) {
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnTimer = 0.25;
-      const first = cars.length === 0 && people.length === 0;
+      const first = fresh || (cars.length === 0 && people.length === 0);
+      fresh = false;
       // At the start fill the street at once; later, new arrivals appear out of the near view.
-      const want = phone ? [10, 16] : [22, 34];
-      for (let k = 0; k < (first ? want[0] : 1) && cars.length < want[0]; k++) addCar(x, y, first ? 80 : 260, riders() < (phone ? 1 : 3));
-      // The street in view keeps its own traffic: a few cars always within reach of the walker.
-      const close = cars.reduce((n, c) => n + (c.at && Math.hypot(c.at.x - x, c.at.y - y) < NEAR_TRAFFIC.within ? 1 : 0), 0);
-      for (let k = 0; k < (first ? 8 : 3) && close + k < NEAR_TRAFFIC.cars[phone ? 1 : 0] && cars.length < want[0] + NEAR_TRAFFIC.cars[0]; k++) addCar(x, y, first ? 60 : NEAR_TRAFFIC.min, false, true);
+      const want = phone ? [0, 16] : [0, 34];
+      // As many vehicles as the street carries at this hour, drawn again every so often: some minutes are busier.
+      flowTimer -= 0.25;
+      if (flowTimer <= 0) {
+        flowTimer = 1;
+        flow = trafficWithin(x, y, TRAFFIC.reach[phone ? 1 : 0]);
+      }
+      wantedTimer -= 0.25;
+      if (wantedTimer <= 0 || first) {
+        wantedTimer = 9 + Math.random() * 9;
+        wanted = Math.min(chance(flow.sum), TRAFFIC.most[phone ? 1 : 0]);
+      }
+      const about = cars.reduce((n, c) => n + (!c.at || Math.hypot(c.at.x - x, c.at.y - y) < TRAFFIC.reach[phone ? 1 : 0] ? 1 : 0), 0);
+      for (let k = about; k < wanted && k < about + (first ? 99 : 2); k++) addCar(x, y, first);
       for (let k = 0; k < (first ? want[1] : 2) && people.length < want[1]; k++) addPerson(x, y, first ? 15 : 120, first);
       // The sidewalks in view keep their people too: arrivals just out of the near view, on the shop
       // frontage first.
@@ -2185,6 +2321,28 @@ export function createLife(ctx) {
       near.visible = illustrated();
       liveGroup.visible = illustrated();
     },
+    // The hour the traffic and the parking run on, 0 to 24, or null for Newton's own clock.
+    setHour(h) {
+      hour = h;
+      parkedAt = null;
+      flowTimer = wantedTimer = 0;
+      while (cars.length) drop(cars, 0);
+      fresh = true;
+    },
+    /** Side streets within r ft that carry fewer than a thousand vehicles a day, or too few for the state to have counted. */
+    quietStreets(x, y, r) {
+      const list = [];
+      if (plan) plan.g.index.near(x, y, r, e => e.rank === 1 && e.name && !e.deck && (volume(e)[0] < 1000 || volume(e)[4] === 1) && !plan.shops.has(e.id * 2) && !plan.shops.has(e.id * 2 + 1) && list.push(e));
+      return list;
+    },
+    /** The street at (x, y): {name, aday, now (vehicles this hour), basis, hour}, or null. */
+    streetAt(x, y, name) {
+      if (!plan || !plan.volumes) return null;
+      const hit = nearestEdge(plan.g, x, y, 60, e => e.rank >= 0 && e.name === name) || nearestEdge(plan.g, x, y, 60, e => e.rank >= 0);
+      if (!hit) return null;
+      const row = volume(hit.e), w = when(), one = hit.e.oneway && row[2] < 100;
+      return {name: hit.e.name, aday: row[0], now: hourly(row, plan.volumes, w)[0] * (hit.e.oneway ? (one ? 2 : 1) : 1) + (hit.e.oneway ? 0 : hourly(row, plan.volumes, w)[1]), basis: row[4], hour: w.hour, live: w.now, quiet: row[0] < 1000};
+    },
     setLive,
     liveUpdate,
     liveHold,
@@ -2192,7 +2350,7 @@ export function createLife(ctx) {
     liveDrawn,
     audible,
     stopAt,
-    stats:() => ({fg: [fgTries, fgMade], hidden: hiddenNow, laneSeen, ms: timing.length ? [0, 1, 2].map(k => +(timing.reduce((a, t) => a + t[k], 0) / timing.length).toFixed(2)) : null,
+    stats:() => ({flow: +(flow.sum || 0).toFixed(1), wanted, hour: plan ? +when().hour.toFixed(2) : null, hidden: hiddenNow, laneSeen, ms: timing.length ? [0, 1, 2].map(k => +(timing.reduce((a, t) => a + t[k], 0) / timing.length).toFixed(2)) : null,
       live: {on: liveOn, buses: [...liveNow.values()].filter(o => o.kind === "bus").length, trains: [...liveNow.values()].filter(o => o.kind === "rail").length,
         ids: [...liveNow.keys()]},
       plan: plan && plan.counts, cars: cars.length, people: people.length, buses: buses.length, busRoutes: buses.map(b => b.line.route), trains: trains.length,
@@ -2200,7 +2358,7 @@ export function createLife(ctx) {
     // For probes and tests: the planned furniture within r feet of (x, y).
     near: (x, y, r) => plan ? {
       lamps: plan.lamper.box(x - r, y - r, x + r, y + r),
-      ...Object.fromEntries(["names", "stops", "fittings"].map(k => [k, [...plan[k + "ByTile"].values()].flat().filter(o => Math.hypot(o.x - x, o.y - y) < r)])),
+      ...Object.fromEntries(["names", "stops", "fittings", "stopSigns"].map(k => [k, [...plan[k + "ByTile"].values()].flat().filter(o => Math.hypot(o.x - x, o.y - y) < r)])),
       signals: plan.signals.filter(s => Math.hypot(s.x - x, s.y - y) < r),
       cars: cars.filter(c => c.at && Math.hypot(c.at.x - x, c.at.y - y) < r).map(c => ({x: Math.round(c.at.x), y: Math.round(c.at.y), v: Math.round(c.v), kind: c.kind,
         h: +(c.shown ?? 0).toFixed(3), fx: +c.at.x.toFixed(1), fy: +c.at.y.toFixed(1)})),

@@ -12,7 +12,10 @@ walls stand far back under their roofs, so data/newton/landmark-stations.csv giv
 platform canopies, read from the same returns, and its walls and chimneys, placed by photographs: points as "east north" in feet,
 heights above sea level.
 
-landmarks  row: the structure's source_row. at, turn, ground: the frame its parts are given in, turned `turn` radians from east;
+Where one outline holds several unlike buildings, as at the hospital, a row can name the parts of it that it means, as the
+state's outline is cut at lot lines (newton_walk/attached.py): "220920_897893:2+4".
+
+landmarks  row: the structure's source_row; rows: the parts it is drawn for, if not all. at, turn, ground: the frame its parts are given in, turned `turn` radians from east;
            heights are above `ground`. faces: the roof, as rings of [u, v, height]. runs: the upright walls, [u0, v0, u1, v1, kind,
            slope of the roof over it x 10, then feet along, foot and top for each reading]; kind 1 is an outer wall, 0 a step
            between two roofs, 2 the open edge of a porch, 3 the wall behind a porch. towers: [u, v, width, height of
@@ -49,14 +52,16 @@ def points_of(text):
 
 
 def outlines(want):
-    """{source_row: outline in local feet} from the Walk's tiles, the parts of an outline put together again."""
+    """{source_row: outline in local feet} from the Walk's tiles, the parts of an outline put together again. want: {the
+    structure's row, or a part's: the row it goes by}."""
     import numpy as np
     import shapely
-    out = {k: [] for k in want}
+    out = {k: [] for k in want.values()}
     for path in sorted((OUT / "tiles").glob("*.gz")):
         for b in common.read_gz(path)["b"]:
-            if b[0] % STEP in want:
-                out[b[0] % STEP].append(shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(p[0], (-1, 2)) / 10, [np.reshape(h, (-1, 2)) / 10 for h in p[1:]])) for p in b[5]]))
+            k = want.get(b[0], want.get(b[0] % STEP))
+            if k is not None:
+                out[k].append(shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(p[0], (-1, 2)) / 10, [np.reshape(h, (-1, 2)) / 10 for h in p[1:]])) for p in b[5]]))
     return {k: shapely.union_all(v).buffer(0.3, join_style="mitre").buffer(-0.3, join_style="mitre") for k, v in out.items()}
 
 
@@ -112,10 +117,16 @@ def build():
     for path in (PARTS, HEIGHTS):
         with path.open(encoding="utf-8", newline="") as f:
             by_struct |= {r["struct_id"]: int(r["source_row"]) % STEP for r in csv.DictReader(f)}
+    only = {}                           # the parts a row means, when not all of its outline
+    for r in table:
+        whole, _, some = r["struct_id"].partition(":")
+        if some and whole in by_struct:
+            only[r["struct_id"]] = [by_struct[whole] + STEP * int(n) for n in some.split("+")]
+            by_struct[r["struct_id"]] = only[r["struct_id"]][0]
     missing = [r["name"] for r in table if r["struct_id"] not in by_struct]
     if missing:
         raise SystemExit(f"data/newton/landmark-buildings.csv names structures that are not there: {missing}")
-    foot = outlines({by_struct[r["struct_id"]] for r in table})
+    foot = outlines({q: by_struct[r["struct_id"]] for r in table for q in only.get(r["struct_id"], [by_struct[r["struct_id"]]])})
     stations = {by_struct[r["struct_id"]]: r for r in rows(STATIONS)}
     foot |= {k: shapely.Polygon(points_of(r["roof"])) for k, r in stations.items()}
     points = lidar.returns({k: g.buffer(14).bounds for k, g in foot.items()})
@@ -170,6 +181,8 @@ def build():
         item = dict(row=k, struct=r["struct_id"], name=r["name"], kind=r["kind"], look=r["look"], wall=r["wall"], tower=form, source=r["source"], url=r["source_url"],
                     at=[t(v) for v in m["centre"]], turn=round(m["turn"], 5), ground=t(m["ground"]), top=round(m["top"]), front=front(m["parts"], (m["centre"], m["turn"]), streets, own_street(k, m["centre"]) if r["kind"] == "house" else None, float(r["faces"]) if r["faces"] else None),
                     faces=faces, runs=runs, towers=towers)
+        if r["struct_id"] in only:
+            item["rows"] = only[r["struct_id"]]
         if station:
             (cx, cy), c, s = m["centre"], math.cos(m["turn"]), math.sin(m["turn"])
             here = lambda x, y: [t((x - cx) * c + (y - cy) * s), t((y - cy) * c - (x - cx) * s)]  # noqa: E731, B023

@@ -31,7 +31,8 @@ class Data(unittest.TestCase):
     def test_every_builder_check_passes(self):
         for args in (["-m", "newton_streets.check"], ["-m", "newton_walk.check"], ["-m", "newton_walk.pavement", "--check"],
                      ["-m", "newton_walk.cards", "--check"], ["-m", "newton_walk.fronts", "--check"], ["-m", "newton_walk.ground", "--check"], ["-m", "newton_walk.feel", "--check"],
-                     ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"], ["-m", "newton_walk.historic", "--check"],
+                     ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"],
+                     ["-m", "newton_walk.curbs", "--check"], ["-m", "newton_walk.traffic", "--check"], ["-m", "newton_walk.play", "--check"], ["-m", "newton_walk.places", "--check"], ["-m", "newton_walk.historic", "--check"],
                      ["-m", "newton_lidar.measure", "--check"]):
             with self.subTest(check=args[1]):
                 r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
@@ -102,6 +103,53 @@ class Data(unittest.TestCase):
     def test_openstreetmap_derivatives_carry_the_odbl(self):
         for path in ("walk/ground/sidewalks.json.gz", "walk/ground/centrelines.json.gz", "walk/fronts/walls.json.gz"):
             self.assertIn("ODbL", load(path)["license"], path)
+
+    def test_no_car_is_parked_where_the_city_forbids_it(self):
+        """A space's car stands 0.6 ft off a curb; the rule on the stretch of curb beside it has to allow it."""
+        from newton_walk.curbs import HALF, NEVER
+        curbs = load("walk/ground/curbs.json.gz")
+        cells = {}
+        for f in load("city/pavement-edges.json.gz")["features"]:
+            if NEVER.match(f["p"].get("PARKING") or ""):
+                for g in f["g"]:
+                    for k in range(0, len(g) - 3, 2):
+                        ax, ay, bx, by = (v / 10 for v in g[k:k + 4])
+                        for i in range(int(min(ax, bx) // 50) - 1, int(max(ax, bx) // 50) + 2):
+                            for j in range(int(min(ay, by) // 50) - 1, int(max(ay, by) // 50) + 2):
+                                cells.setdefault((i, j), []).append((ax, ay, bx, by))
+        metered = {k for k, (text, _) in enumerate(curbs["rules"]) if "Meter" in text}
+
+        def gap(x, y, s):
+            ax, ay, bx, by = s
+            d = (bx - ax) ** 2 + (by - ay) ** 2 or 1
+            t = max(0, min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / d))
+            return math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y)
+        for x, y, h, _, rule, _ in curbs["spaces"]:
+            if rule in metered:
+                continue                        # the City maps these spaces one by one
+            x, y = x / 10, y / 10
+            self.assertGreater(min((gap(x, y, s) for s in cells.get((int(x // 50), int(y // 50)), [])), default=99), 3.4, (x, y))
+        hydrants = [(a / 10, b / 10) for a, b in curbs["hydrants"]]
+        for x, y, *_ in curbs["spaces"][::7]:
+            self.assertGreater(min(math.hypot(x / 10 - a, y / 10 - b) for a, b in hydrants), HALF + 9.9)
+
+    def test_traffic_has_the_shape_of_the_count(self):
+        d = load("walk/traffic.json.gz")
+        names = {}
+        for f in load("osm/streets.json.gz")["features"]:
+            if f["id"] in d["ways"]:
+                names.setdefault(f["tags"].get("name"), []).append(d["ways"][f["id"]][0])
+        self.assertEqual(d["hours"].index(max(d["hours"])), 17)
+        self.assertGreater(min(names["Massachusetts Turnpike"]), 90000)
+        self.assertTrue(10000 < sorted(names["Walnut Street"])[len(names["Walnut Street"]) // 2] < 12000)
+        self.assertLess(max(names["Carver Road"]), 400)
+
+    def test_places_to_search_for(self):
+        places = load("walk/places.json.gz")["places"]
+        names = " ".join(p[0] for p in places)
+        for name in ("Whole Foods Market", "Newton-Wellesley Hospital", "Newton Free Library", "Johnny's Luncheonette", "Crystal Lake", "Tennis courts (4), Newton Centre Playground"):
+            self.assertIn(name, names)
+        self.assertGreater(len(places), 2000)
 
     def test_transit(self):
         shapes = load("layers/service-shapes.json")

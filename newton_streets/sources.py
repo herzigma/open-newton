@@ -33,6 +33,11 @@ STATE_SERVER = "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/RoadI
 STATE_WHERE = "City=207"
 STATE_FIELDS = "St_Name,Facility,Lt_Sidewlk,Rt_Sidewlk"
 STATE_ROADS = ROOT / "sources/newton/streets/massdot-roads.json"
+# The 2024 Traffic Inventory: vehicles a day on every road (AADT), and the share of them in the busiest hour (K) and in
+# the busier direction then (D).
+TRAFFIC_SERVER = "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/TrafficInventoryYearEnd/MapServer/1"
+TRAFFIC_FIELDS = "St_Name,Route_System,Route_Direction,Facility,F_F_Class,Num_Lanes,AADT,AADT_Year,AADT_Deriv,K_Factor,D_Factor,Av_Pct_SUT,Av_Pct_CT"
+TRAFFIC = ROOT / "sources/newton/streets/massdot-traffic.json"
 # Sidewalk shapes MassDOT traced from aerial photos by machine, in the box around Newton (EPSG 2249).
 TRACED_SERVER = "https://gis.massdot.state.ma.us/arcgis/rest/services/Multimodal/Sidewalk_Polygons_Full_State_Coverage/FeatureServer/0"
 TRACED_BOX = "721500,2932500,750500,2960000"
@@ -101,6 +106,18 @@ CITY_LAYERS = (
               {"Name": "NAME", "Type": "TYPE", "NumSpaces": "SPACES"}),
     CityLayer("asphalt-paint", "parking", "Parking lot stripes", "line", "Parking Lots/ParkingLines.geojson",
               const={"Type": "PARKING"}),
+    CityLayer("parking-spaces", "parking", "Metered and reserved parking spaces", "point", "Parking Spaces/ParkingSpaces.geojson",
+              {"Location": "LOCATION", "LocType": "KIND", "HourLimit": "HOURS", "Permit": "PERMIT"},
+              lambda p: p["LocType"] in ("Street", "Lot", "Park Entrance")),
+    CityLayer("hydrants", "streets", "Fire hydrants", "point", "Fire Hydrants/FireHydrants.geojson"),
+    CityLayer("traffic-signs", "streets", "Stop and yield signs", "point", "Traffic Signs & Signals/TrafficSigns.geojson",
+              {"Intersecti": "NAME", "Sign": "SIGN"}),
+    CityLayer("traffic-signals", "streets", "Traffic signals and beacons", "point",
+              "Traffic Signs & Signals/TrafficSignals.geojson", {"Intersection": "NAME", "Type": "TYPE"}),
+    CityLayer("facilities", "places", "City buildings", "point", "City Facilities/CityFacilities.geojson",
+              {"Name": "NAME", "Type": "TYPE"}),
+    CityLayer("schools", "places", "Schools", "point", "Schools/Schools.geojson",
+              {"NAME": "NAME", "Type": "TYPE", "ADDRESS": "ADDRESS"}),
     CityLayer("poles", "poles", "Utility poles and streetlights", "point", "Utility Poles/UtilityPoles.geojson",
               {"POINT_SUBT": "TYPE", "LUMENSIZE": "LUMENS"}, lambda p: p["POINT_SUBT"] in ("P", "RP", "SL", "HS")),
     CityLayer("pavement-edges", "pavement", "Street pavement edges", "line",

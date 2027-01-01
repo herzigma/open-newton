@@ -13,9 +13,9 @@
   const RAMP = [[0, "#f2c48d"], [25, "#ec9b62"], [40, "#d9713f"], [70, "#b4502c"], [120, "#7f3a2a"]];
   const heightColor = (h) => RAMP.reduce((c, [at, col]) => (h >= at ? col : c), RAMP[0][1]);
 
-  let M, P, B, line, list;
+  let M, P, B, R, line, list;
   let W = 1, H = 1, ratio = 1, cx = 0, cy = 0, k = 0.05;
-  let selected = null, showHeights = true, pending = false;
+  let selected = null, showHeights = true, showPlay = true, pending = false;
   let paths = null, grid = null;
   const GRID = 400; // feet per cell of the pick index
 
@@ -52,7 +52,12 @@
     const all = new Path2D();
     B.forEach((b) => addPath(all, b[7]));
     addPath(boundary, line);
-    paths = { fill, edge, flat, bins, all, boundary };
+    const play = R.areas.map(([c, poly]) => {
+      const path = new Path2D();
+      addPath(path, [poly]);
+      return [R.colors[c], path];
+    });
+    paths = { fill, edge, flat, bins, all, boundary, play };
   }
   function buildGrid() {
     grid = new Map();
@@ -85,6 +90,11 @@
     ctx.lineWidth = Math.min(1.2, 0.35 + k * 0.6) / k;
     ctx.strokeStyle = "#9a948a";
     ctx.stroke(paths.edge);
+    if (showPlay)
+      for (const [color, path] of paths.play) {
+        ctx.fillStyle = color;
+        ctx.fill(path, "evenodd");
+      }
     if (showHeights && M.heights) {
       ctx.fillStyle = FLAT;
       ctx.fill(paths.flat, "evenodd");
@@ -116,9 +126,33 @@
       ctx.strokeStyle = "#c4521f";
       ctx.stroke(sel);
     }
+    if (showPlay && k > 0.12) playNames();
     const target = 110 / k, steps = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
     const ft = steps.find((s) => s >= target) || 5000;
     $("dist").textContent = `Scale: ${fmt(ft)} ft ≈ ${Math.round(ft * k)} px`;
+  }
+  // The name of each court, field and playground in view, where there is room for it.
+  function playNames() {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.font = "600 12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineJoin = "round";
+    const taken = [];
+    for (const [place, kind, x, y, n] of R.places) {
+      const px = W / 2 + (x - cx) * k, py = H / 2 - (y - cy) * k;
+      if (px < 0 || px > W || py < 0 || py > H) continue;
+      const rows = k > 0.3 ? [n > 1 ? kind + " (" + n + ")" : kind, place] : [n > 1 ? kind + " (" + n + ")" : kind];
+      const w = Math.max(...rows.map((t) => ctx.measureText(t).width)) / 2 + 4, box = [px - w, py - 14, px + w, py + 14 * (rows.length - 1) + 4];
+      if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      taken.push(box);
+      rows.forEach((t, j) => {
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = "#fffdf4";
+        ctx.strokeText(t, px, py + 14 * j);
+        ctx.fillStyle = j ? "#3d5a55" : "#173f35";
+        ctx.fillText(t, px, py + 14 * j);
+      });
+    }
   }
   function schedule() {
     if (!pending) {
@@ -402,7 +436,7 @@
       src + hs +
       `<p>Assessor fields shown: ${esc(M.assessor_fields.join(", "))}. The table holds no owner names, values or sales.</p>` +
       `<p>Coordinates are ${esc(M.crs)} ${esc(M.unit)} from a local origin, rounded to the nearest foot for drawing. Areas come from the tables, not from the drawing. Structure outlines date mostly from 2011 imagery, so newer buildings may be missing and removed ones may remain.</p>`;
-    $("credit").textContent = "Parcels and structures: MassGIS" + (M.heights ? ` · Heights: USGS 3DEP LiDAR, 2021` : "");
+    $("credit").textContent = "Parcels and structures: MassGIS · Courts, fields and playgrounds: City of Newton and \u00a9 OpenStreetMap contributors" + (M.heights ? ` · Heights: USGS 3DEP LiDAR, 2021` : "");
     const lg = $("legend");
     lg.textContent = "";
     const item = (color, label) => {
@@ -425,6 +459,16 @@
       item(FLAT, "No height");
       RAMP.forEach(([at, col], j) => item(col, j + 1 < RAMP.length ? `${at}–${RAMP[j + 1][0]} ft` : `${at}+ ft`));
     } else item(FLAT, "Structure");
+    const pl = document.createElement("label"), on = document.createElement("input");
+    on.type = "checkbox";
+    on.checked = true;
+    on.id = "play";
+    on.onchange = () => {
+      showPlay = on.checked;
+      schedule();
+    };
+    pl.append(on, "Courts, fields and playgrounds");
+    lg.append(pl);
     item(PARCEL.FEE, "Parcel");
     item(PARCEL.ROW, "Right of way");
     item(PARCEL.WATER, "Water");
@@ -437,6 +481,7 @@
     P = data.p.map((p) => ((p[9] = L.decode(p[9])), p));
     B = data.b.map((b) => ((b[7] = L.decode(b[7])), b));
     line = L.decode(data.line);
+    R = { ...data.play, areas: data.play.areas.map(([c, poly]) => [c, L.decode([poly])[0]]) };
     list = L.entries(P, B);
     buildPaths();
     buildGrid();

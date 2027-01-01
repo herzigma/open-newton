@@ -980,6 +980,18 @@ export function streetSection(layers, trees = []) {
     trees: trees.filter(t => t.kind === "tree").map(t => [Math.round(t.x * 10), Math.round(t.y * 10), t.dbh || 0]),
     illustration,
   };
+  // Courts, fields and playgrounds (data/newton/walk/ground/play.json.gz): outlines, and painted lines as strips.
+  lazy(out, "play", () => {
+    const d = layers.play;
+    if (!d) return null;
+    const strip = ([, x0, y0, x1, y1, w]) => {
+      const L = Math.hypot(x1 - x0, y1 - y0) || 1, u = ((y0 - y1) / L) * (w / 2), v = ((x1 - x0) / L) * (w / 2);
+      return [[x0 + u, y0 + v, x1 + u, y1 + v, x1 - u, y1 - v, x0 - u, y0 - v]];
+    };
+    return {areas: d.surfaces.map(s => s.slice(2)), kinds: d.surfaces.map(s => s[0]), levels: d.surfaces.map(s => s[1]), lines: d.lines.map(strip), colors: d.colors,
+      // by index in newton_walk/play.py COLORS: grass and turf; dirt, sand and mulch; the rest is paint or concrete.
+      grassy: [6, 10, 11], loose: [4, 5, 7], hard: [0, 1, 2, 3, 8, 9]};
+  });
   lazy(out, "walkKinds", kindsOfWalks);
   lazy(out, "markings", () => painted().polys);
   lazy(out, "markingPaint", () => painted().paint);

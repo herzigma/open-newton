@@ -282,6 +282,37 @@ export function createMovement(ctx) {
     place();
     ctx.emit("moved");
   }
+  // A place in the search box. Near a street, stand there and face it; in the middle of a park, stand beside it.
+  let arriving = null;
+  // `beside`: at a court or a playground, 60 ft off however near the street is.
+  function goSpot(x, y, beside = false) {
+    const n = nav(), road = n ? n.nearest(x, y) : null;
+    if (road && road.dist <= 170 && !(beside && road.dist > 75)) {
+      goAddress(x, y);
+      const a = at();
+      arriving = {x, y, from: [a.x, a.y], until: performance.now() + 9000};
+      return stepBack();
+    }
+    const a = road ? n.sample(road) : {x, y: y - 70}, d = Math.hypot(a.x - x, a.y - y) || 1, back = Math.min(beside ? 62 : 70, d / 2);
+    const px = x + ((a.x - x) / d) * back, py = y + ((a.y - y) / d) * back;
+    goTo(px, py, (ang(x - px, y - py) / RAD + 360) % 360);
+  }
+  // The way in to a shop may run along its wall. Once the buildings there are in, stand far enough back to see the front.
+  function stepBack() {
+    if (!arriving) return;
+    const {x, y, from, until} = arriving, a = at();
+    if (performance.now() > until || Math.hypot(a.x - from[0], a.y - from[1]) > 2) return void (arriving = null);
+    const d = Math.hypot(a.x - x, a.y - y) || 1, ux = (a.x - x) / d, uy = (a.y - y) / d, walls = wallsAt(a.x, a.y);
+    let wall = d;
+    while (wall > 0 && !walls.inside(x + ux * wall, y + uy * wall)) wall -= 3;
+    if (wall <= 0) return;
+    arriving = null;
+    if (d - wall > 30) return;
+    let back = d;
+    while (back < wall + 55 && !walls.inside(x + ux * (back + 6), y + uy * (back + 6))) back += 3;
+    goTo(x + ux * back, y + uy * back, (ang(-ux, -uy) / RAD + 360) % 360);
+  }
+  ctx.on("tile", stepBack);
   // An address: the nearest street, turned to face the parcel's label point.
   function goAddress(x, y) {
     clearTurn();
@@ -464,7 +495,7 @@ export function createMovement(ctx) {
   }
 
   const api = {
-    goTo, goStreet, goPlace, goAddress, setWalking, setPace,
+    goTo, goStreet, goPlace, goAddress, goSpot, setWalking, setPace,
     walking: () => auto,
     riding: () => riding,
     setRiding,

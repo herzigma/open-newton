@@ -126,6 +126,8 @@ def main():
                live={k: live(k, new, old.get("live", {}).get(k)) for k in sources.LIVE},
                state_roads=state(new, old.get("state_roads"), sources.STATE_ROADS, sources.STATE_SERVER, 1000,
                                  where=sources.STATE_WHERE, outFields=sources.STATE_FIELDS),
+               state_traffic=state(new, old.get("state_traffic"), sources.TRAFFIC, sources.TRAFFIC_SERVER, 1000,
+                                   where=sources.STATE_WHERE, outFields=sources.TRAFFIC_FIELDS),
                state_sidewalks=state(new, old.get("state_sidewalks"), sources.TRACED, sources.TRACED_SERVER, 500, where="1=1",
                                      outFields="OBJECTID", geometry=sources.TRACED_BOX, geometryType="esriGeometryEnvelope", inSR=2249),
                state_bridges=state(new, old.get("state_bridges"), sources.BRIDGES, sources.BRIDGE_SERVER, 500, where="1=1",

@@ -45,6 +45,10 @@ def read_gz(path):
         return json.load(f)
 
 
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def write_json(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")

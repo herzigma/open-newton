@@ -11,7 +11,12 @@ import {gradesTable, heightTable, inRings, terrain} from "../newton/walk/src/geo
 import {clearOf, polygonTest, settle} from "../newton/walk/src/green-plan.mjs";
 import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
 import {shellMeshes} from "../newton/walk/src/shell.mjs";
-import {along, driveGraph, furniturePlan, levelAlong, lotPlan, measure, parkingLines, polygonIndex, recordedPoles, signalPlan, stallPlan} from "../newton/walk/src/life-streets.mjs";
+import {along, driveGraph, furniturePlan, levelAlong, lotPlan, measure, onRoad, parkingLines, polygonIndex, recordedPoles, signalPhase, signalPlan, stallPlan, stopPlan} from "../newton/walk/src/life-streets.mjs";
+import {thingModel} from "../newton/walk/src/play.mjs";
+import {norm, rankSpots} from "../newton/walk/src/search.mjs";
+import {atHour, clockAt, hourly, hourShare, overnightBan, taken} from "../newton/walk/src/traffic.mjs";
+import {turkeyParts} from "../newton/walk/src/turkeys.mjs";
+import {crossIndex, trafficLine, whereAt} from "../newton/walk/src/where.mjs";
 import {streetSection} from "../newton/walk/src/streets.mjs";
 import {roadWidth} from "../newton/walk/src/style.mjs";
 import {project, unproject} from "../newton/walk/src/vehicles.mjs";
@@ -123,10 +128,15 @@ test("no pole, signal post, sign or hydrant stands in the road", () => {
   const g = driveGraph(ways), walks = polygonIndex(areas), records = load("city/poles.json.gz").features;
   const poles = recordedPoles(g, records, {paved}).box(-2e4, -2e4, 2e4, 2e4);
   assert.ok(poles.length > 0.99 * records.length, `only ${poles.length} poles are left`);
-  const signals = signalPlan(g, load("osm/signals.json.gz").features.filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks});
-  const plan = furniturePlan(g, {signals, walks, clear, paved, lamps: false});
-  assert.ok(signals.length > 150 && plan.names.length > 1500 && plan.fittings.length > 2000, `${signals.length} signals, ${plan.names.length} signs, ${plan.fittings.length} fittings`);
-  const posts = {poles, names: plan.names, fittings: plan.fittings, signals: signals.flatMap(s => s.approaches.map(a => ({x: a.post[0], y: a.post[1]})))};
+  const curbs = load("walk/ground/curbs.json.gz"), ft = v => v / 10;
+  const signals = signalPlan(g, load("osm/signals.json.gz").features.filter(f => f.kind === "point").map(f => [f.g[0] / 10, f.g[1] / 10]), {clear, walks, lights: curbs.lights.map(l => l.map(ft))});
+  const plan = furniturePlan(g, {signals, walks, clear, lamps: false});
+  assert.ok(signals.length > 130 && plan.names.length > 1500 && plan.fittings.length > 250, `${signals.length} signals, ${plan.names.length} signs, ${plan.fittings.length} bins`);
+  // The City's stop signs: nearly all have a spot behind the kerb of the street they hold.
+  const stops = stopPlan(g, curbs.stops.map(([x, y, h, give]) => [x / 10, y / 10, h / 1000, give]), clear).filter(o => o.x !== null);
+  assert.ok(stops.length > 0.95 * curbs.stops.length, `${stops.length} of ${curbs.stops.length} stop signs`);
+  assert.ok(stops.every(o => o.back > 15 && o.back < 120));
+  const posts = {poles, names: plan.names, fittings: plan.fittings, stops, signals: signals.flatMap(s => s.approaches.map(a => ({x: a.post[0], y: a.post[1]})))};
   for (const [kind, list] of Object.entries(posts)) assert.deepEqual(list.filter(o => paved(o.x, o.y)).slice(0, 3), [], `${kind} in the road`);
   // A street's planted island is a hole in its pavement: it is not the road.
   const island = polygonTest([[[0, 0, 1000, 0, 1000, 1000, 0, 1000], [400, 400, 600, 400, 600, 600, 400, 600]]]);
@@ -289,6 +299,55 @@ test("the City's painted spaces hold parked cars, on the street and in the lots"
   const here = cars.filter(c => Math.hypot(c.x - 4050, c.y + 2310) < 300);
   assert.ok(here.length > 60, `${here.length} at Newton Centre`);
   for (const c of here) for (const o of here) if (o !== c) assert.ok(Math.hypot(o.x - c.x, o.y - c.y) >= 7);
+});
+
+test("cars park and drive by the hour and by the City's signs", () => {
+  const curbs = load("walk/ground/curbs.json.gz"), full = w => curbs.spaces.filter(s => taken(s, curbs, w)).length;
+  const noon = full(atHour(12)), night = full(atHour(3));
+  assert.ok(noon > 2000 && noon < 3500, `${noon} cars at the curb at noon`);
+  assert.ok(night < 0.8 * noon, `${night} at 3 in the morning`);
+  // The winter ban of 2027: January 2 to March 15, from 2 to 6.
+  const at = iso => clockAt(new Date(iso));
+  assert.ok(overnightBan(at("2027-01-20T08:30:00Z")) && full(at("2027-01-20T08:30:00Z")) === 0);
+  for (const iso of ["2027-01-20T12:30:00Z", "2026-12-31T08:30:00Z", "2027-03-16T08:30:00Z"]) assert.ok(!overnightBan(at(iso)), iso);
+  const t = load("walk/traffic.json.gz");
+  for (const k of [7, 9, 13]) assert.ok(Math.abs(Math.max(...Array.from({length: 24}, (_, h) => hourShare(t.hours, k, h + 0.5))) - k / 100) < 0.002, `K ${k}`);
+  const row = [12000, 9, 60, 40, 0], sum = h => hourly(row, t, atHour(h), 1).reduce((a, b) => a + b);
+  assert.ok(sum(17.5) > 1000 && sum(3.5) < 60, `${sum(17.5)} and ${sum(3.5)} an hour`);
+  const [east, west] = hourly(row, t, atHour(8.5), 1);
+  assert.ok(east > 1.3 * west, "toward Boston in the morning");
+  assert.ok(Math.abs(hourly(row, t, atHour(8.5), 1, 1)[0] - east) < 1, "one side of a divided road has its own half");
+  // No two groups of a signal are ever green together.
+  for (const n of [2, 3]) for (let s = 0; s < 28 * n; s += 0.5) assert.ok(Array.from({length: n}, (_, g) => signalPhase(g, s, 0, n)).filter(p => p !== "red").length <= 1);
+});
+
+test("the box finds a shop by name, by kind and with a slip of the finger, and the sign says where you are", () => {
+  const spots = load("walk/places.json.gz").places.map(([name, kind, x, y, rank]) => ({name, kind, key: norm(name), words: norm(name).split(" "), sort: norm(kind), x: x / 10, y: y / 10, rank}));
+  const first = (q, at = {x: 4250, y: -2400}) => rankSpots(spots, norm(q), at, 5).map(r => r[1]);
+  assert.equal(first("whole foods")[0].name, "Whole Foods Market");
+  assert.equal(first("nwh")[0].name, "Newton-Wellesley Hospital");
+  assert.match(first("jonnys luncheonette")[0].name, /Johnny.s Luncheonette/);
+  const near = first("playground");
+  assert.ok(near.every((s, i) => /playground/i.test(s.name) && (!i || s.far >= near[i - 1].far - 1)), "the nearest playground first");
+  const paths = streetSection({"osm:streets": streets}).paths, index = crossIndex(paths);
+  const line = paths.filter(p => p[0] === "Langley Road").sort((a, b) => b[1].length - a[1].length)[0][1], k = Math.floor(line.length / 4) * 2;
+  const w = whereAt(index, paths, "Langley Road", line[k] / 10, line[k + 1] / 10, 0);
+  assert.match(w.where, /^(between .+ and .+|at .+|near .+)$/);
+  assert.match(trafficLine({aday: 13003, now: 1170, basis: 0, hour: 17.5, live: false}, () => "5:30 pm"), /13,000 vehicles a day, 1,200 an hour at 5:30 pm/);
+});
+
+test("every net, hoop and swing can be drawn, and so can a turkey", async t => {
+  const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
+  if (!THREE) return t.skip("needs npm ci --prefix viewer");
+  const play = load("walk/ground/play.json.gz"), kinds = new Set(play.things.map(q => q[0]));
+  const sound = g => assert.ok(g.attributes.position.array.every(Number.isFinite) && g.attributes.position.count > 2);
+  for (const kind of kinds) {
+    const {solid, mesh} = thingModel(THREE, kind, 24, 8);
+    assert.ok(solid.length, `nothing to a ${kind}`);
+    [...solid, ...mesh].forEach(sound);
+  }
+  for (const tom of [false, true]) for (const [name, g] of Object.entries(turkeyParts(THREE, tom))) if (name !== "size") sound(g);
+  assert.ok(play.things.filter(q => q[0] === "net").length > 110 && play.things.filter(q => q[0] === "hoop").length > 50);
 });
 
 // ---- roads, tracks and bridges at their own heights ----
