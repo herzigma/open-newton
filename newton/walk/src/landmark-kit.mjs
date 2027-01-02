@@ -4,13 +4,14 @@
 //
 // Pure geometry but for the pictures, which need a canvas; without one (Node tests) they are left blank.
 
-/** Where each picture lies on the sheet: [column, row, columns, rows] of 256 px, on a sheet 8 by 6. */
+/** Where each picture lies on the sheet: [column, row, columns, rows] of 256 px, on a sheet 8 by 8. */
 const CELLS = {
   arched: [0, 0, 1, 2], sash: [1, 0, 1, 2], lancet: [2, 0, 1, 2], tracery: [3, 0, 2, 2], round: [5, 0, 1, 2], tudor: [6, 0, 1, 2], strip: [7, 0, 1, 2],
   door: [0, 2, 1, 2], pointdoor: [1, 2, 1, 2], rounddoor: [2, 2, 1, 2], rose: [3, 2, 2, 2], clock: [5, 2, 1, 1], lunette: [6, 2, 2, 1], oculus: [5, 3, 1, 1], louver: [6, 3, 1, 1],
   star: [7, 3, 1, 1], opening: [0, 4, 1, 2], palladian: [1, 4, 2, 2], memorial: [3, 4, 5, 1], relief: [3, 5, 3, 1], glasswall: [6, 5, 2, 1],
+  pane: [0, 6, 1, 2], shopglass: [1, 6, 1, 2], shopdoor: [2, 6, 1, 2], steeldoor: [3, 6, 1, 2],
 };
-const COLS = 8, ROWS = 6, PX = 256;
+const COLS = 8, ROWS = 8, PX = 256;
 
 function sheet(THREE, anisotropy = 8) {
   if (typeof document === "undefined") return null;
@@ -200,13 +201,50 @@ function sheet(THREE, anisotropy = 8) {
   at("glasswall", (w, h) => {
     g.fillStyle = "#565a5c"; g.fillRect(0, 0, w, h); g.fillStyle = glass(w, h); g.fillRect(8, 8, w - 16, h - 16); muntins(8, w - 8, 8, h - 8, 6, 2, 10, "#565a5c");
   });
+  // ---- for commercial buildings (commerce.mjs) ----
+  at("pane", (w, h) => { // one light of a glass wall, pale, to be tinted: sky above, the street below
+    g.fillStyle = "#dfe4e6"; g.fillRect(0, 0, w, h);
+    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, "#f2f7fa"); s.addColorStop(0.45, "#cbd7de"); s.addColorStop(0.62, "#a9b8c1"); s.addColorStop(1, "#8d9ca6");
+    g.fillStyle = s; g.fillRect(9, 9, w - 18, h - 18);
+    g.save(); g.beginPath(); g.rect(9, 9, w - 18, h - 18); g.clip();
+    g.fillStyle = "rgba(255,255,255,.2)"; g.beginPath(); g.moveTo(w * 0.1, h); g.lineTo(w * 0.62, 0); g.lineTo(w * 0.9, 0); g.lineTo(w * 0.38, h); g.fill();
+    g.fillStyle = "rgba(20,28,34,.16)"; g.fillRect(0, h * 0.78, w, h);
+    g.restore();
+  });
+  const room = (x0, x1, y0, y1) => { // plate glass by day: the sky and the street in it, and a lit shop behind
+    const s = g.createLinearGradient(0, y0, 0, y1); s.addColorStop(0, "#9fb0b8"); s.addColorStop(0.3, "#76848b"); s.addColorStop(0.62, "#565f63"); s.addColorStop(1, "#6b6a64");
+    g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
+    g.fillStyle = s; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    if (y1 - y0 > 120) {
+      for (const q of [0.3, 0.72]) { g.fillStyle = "rgba(255,238,200,.55)"; g.beginPath(); g.ellipse(x0 + (x1 - x0) * q, y0 + (y1 - y0) * 0.3, 13, 5, 0, 0, 7); g.fill(); }
+      g.fillStyle = "rgba(214,190,150,.28)"; g.fillRect(x0, y0 + (y1 - y0) * 0.6, x1 - x0, (y1 - y0) * 0.4);
+    }
+    g.fillStyle = "rgba(226,238,246,.2)"; g.beginPath(); g.moveTo(x0, y1); g.lineTo(x0 + (x1 - x0) * 0.5, y0); g.lineTo(x0 + (x1 - x0) * 1.1, y0); g.lineTo(x0 + (x1 - x0) * 0.55, y1); g.fill();
+    g.restore();
+  };
+  at("shopglass", (w, h) => {
+    g.fillStyle = "#4a4f52"; g.fillRect(0, 0, w, h);
+    room(5, w - 5, 8, h * 0.2); room(5, w - 5, h * 0.2 + 8, h - 40);
+    g.fillStyle = "#6a6c6a"; g.fillRect(0, h - 34, w, 34);
+  });
+  at("shopdoor", (w, h) => {
+    g.fillStyle = "#4a4f52"; g.fillRect(0, 0, w, h);
+    room(5, w - 5, 8, h * 0.2);
+    for (const x of [8, w / 2 + 5]) room(x, x + w / 2 - 13, h * 0.2 + 10, h - 22);
+    g.fillStyle = "#c9ced0"; for (const x of [w / 2 - 20, w / 2 + 14]) g.fillRect(x, h * 0.5, 6, h * 0.22);
+  });
+  at("steeldoor", (w, h) => {
+    g.fillStyle = "#5b5f60"; g.fillRect(0, 0, w, h); g.fillStyle = "#8a8f90"; g.fillRect(16, 16, w - 32, h - 16);
+    g.fillStyle = "#3b4045"; g.fillRect(w * 0.34, h * 0.14, w * 0.32, h * 0.18); g.fillStyle = "#d2d6d7"; g.fillRect(w - 56, h * 0.52, 18, 8);
+  });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = anisotropy;
   return t;
 }
 
-/** Coursed stone: "ashlar" in level courses, "rubble" in broken ones; "buff" is pale brick. A tile is 8 by 8 ft. */
+/** Coursed stone: "ashlar" in level courses, "rubble" in broken ones; "buff" is pale brick and "panels" are flat sheets with open
+ * joints. A tile is 8 by 8 ft. */
 export function stonework(THREE, kind, anisotropy = 8) {
   if (typeof document === "undefined") return null;
   const c = document.createElement("canvas"), g = (c.width = c.height = 512, c.getContext("2d"));
@@ -226,7 +264,12 @@ export function stonework(THREE, kind, anisotropy = 8) {
       g.fillRect(x + 1, i * 14.22 + 1, 40.6, 12.2);
     }
   }
-  const rows = kind === "buff" ? [] : kind === "ashlar" ? [64, 64, 64, 64, 64, 64, 64, 64] : [48, 72, 40, 64, 56, 80, 44, 60, 48];
+  if (kind === "panels") {
+    g.fillStyle = "#f4f4f2"; g.fillRect(0, 0, 512, 512);
+    for (const [x, y, v] of [[0, 0, 245], [256, 0, 243], [0, 256, 243], [256, 256, 246]]) { g.fillStyle = `rgb(${v},${v},${v - 1})`; g.fillRect(x + 2, y + 2, 252, 252); }
+    g.fillStyle = "#a5a7a6"; for (const q of [0, 256]) { g.fillRect(q, 0, 2.4, 512); g.fillRect(0, q, 512, 2.4); }
+  }
+  const rows = kind === "buff" || kind === "panels" ? [] : kind === "ashlar" ? [64, 64, 64, 64, 64, 64, 64, 64] : [48, 72, 40, 64, 56, 80, 44, 60, 48];
   let y = 0;
   for (const h of rows) {
     for (let x = -r() * 60; x < 512;) {
@@ -256,10 +299,10 @@ export function landmarkMaterials(THREE, mats, shade, anisotropy = 8) {
   picture.polygonOffset = true;
   picture.polygonOffsetFactor = picture.polygonOffsetUnits = -2;
   return {brick: mats.plain("brick"), boards: mats.plain("boards"), shingle: mats.plain("shingle"), stucco: mats.plain("stucco"),
-    tan: mats.plain("tan"), ashlar: make(stonework(THREE, "ashlar", anisotropy)), rubble: make(stonework(THREE, "rubble", anisotropy)), buff: make(stonework(THREE, "buff", anisotropy)), plain: mats.trim, slate: mats.roof, flat: mats.flat, picture};
+    tan: mats.plain("tan"), ashlar: make(stonework(THREE, "ashlar", anisotropy)), rubble: make(stonework(THREE, "rubble", anisotropy)), buff: make(stonework(THREE, "buff", anisotropy)), panels: make(stonework(THREE, "panels", anisotropy)), plain: mats.trim, slate: mats.roof, flat: mats.flat, picture};
 }
 
-const TILE = {brick: [8.1, 10.5], tan: [8.1, 10.5], boards: [8.1, 10.5], shingle: [8.1, 10.5], stucco: [8, 8], ashlar: [8, 8], rubble: [8, 8], buff: [8, 8], plain: [8, 8], slate: [10, 8], flat: [12, 12]};
+const TILE = {brick: [8.1, 10.5], tan: [8.1, 10.5], boards: [8.1, 10.5], shingle: [8.1, 10.5], stucco: [8, 8], ashlar: [8, 8], rubble: [8, 8], buff: [8, 8], panels: [8, 8], plain: [8, 8], slate: [10, 8], flat: [12, 12]};
 
 /**
  * Collects a landmark's faces. origin [x, y] and turn (radians, counter-clockwise from east) place its frame; `level` is
@@ -424,6 +467,13 @@ export function kit(THREE, {origin, turn, level, foot = 0}, land = null) {
       face("plain", trim, q([F[3], F[2], B[2], B[3]]));
     }
   }
+  /** A name on the wall line a to b: its middle s ft along at height z, on a board w by h (lettering.mjs). */
+  const labels = [];
+  function sign(a, b, s, z, w, h, text, fg, out = 0.3) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [e[1], -e[0]];
+    const [X, Y, H] = world([a[0] + e[0] * s + n[0] * out, a[1] + e[1] * s + n[1] * out, z]);
+    labels.push({X, Y, H, nx: n[0] * cu - n[1] * su, ny: n[0] * su + n[1] * cu, w, h, text, fg, face: 1});
+  }
   function finish(name) {
     const out = [];
     for (const [mat, b] of buckets) {
@@ -438,5 +488,5 @@ export function kit(THREE, {origin, turn, level, foot = 0}, land = null) {
     }
     return out;
   }
-  return {ground, put, face, wall, upright, rake, walls, rect, box, along, beam, picture, row, prism, dome, column, balustrade, quoins, gable, hip, pediment, finish};
+  return {ground, labels, sign, put, face, wall, upright, rake, walls, rect, box, along, beam, picture, row, prism, dome, column, balustrade, quoins, gable, hip, pediment, finish};
 }

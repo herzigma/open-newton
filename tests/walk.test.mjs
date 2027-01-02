@@ -6,6 +6,7 @@ import {gunzipSync} from "node:zlib";
 import {COMMERCIAL, frontSegments, frontsTable, frontWall, gambrelAt, joinedTo, photoTint, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
 import {bridgeMeshes, design, openings} from "../newton/walk/src/bridges.mjs";
 import {landmarkMeshes, landmarkOf, setLandmarks} from "../newton/walk/src/landmarks.mjs";
+import {setCommercial} from "../newton/walk/src/commerce.mjs";
 import {joinCells} from "../newton/walk/src/data.mjs";
 import {gradesTable, heightTable, inRings, terrain} from "../newton/walk/src/geo.mjs";
 import {clearOf, lidarForm, polygonTest, settle} from "../newton/walk/src/green-plan.mjs";
@@ -579,5 +580,32 @@ test("every measured landmark can be drawn inside its own outline", async t => {
     const high = Math.max(...m.faces.flatMap(f => f.filter((_, i) => i % 3 === 2)), ...m.towers.map(w => w[4])) / 10;
     assert.ok(high < 215 && box.max.y - m.level < high + 16, `${m.name} is ${high} ft high and drawn ${(box.max.y - m.level).toFixed(0)}`);
     assert.ok(m.front !== null, `${m.name} has no front`);
+  }
+});
+
+test("malls, plazas and offices are drawn inside their outlines, with windows where their photographs show them", async t => {
+  const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
+  if (!THREE) return t.skip("needs npm ci --prefix viewer");
+  const doc = load("walk/fronts/commercial.json.gz"), table = setCommercial(doc);
+  assert.ok(doc.buildings.length > 90, `${doc.buildings.length} buildings`);
+  for (const b of doc.buildings) {
+    const m = table.get((b.rows || [b.row])[0]), box = new THREE.Box3();
+    let triangles = 0, windows = 0;
+    landmarkMeshes(THREE, m, {}, {}, land.surface).traverse(q => {
+      if (!q.geometry) return;
+      const p = q.geometry.attributes.position.array;
+      assert.ok(p.every(Number.isFinite), `${b.name}: a corner without a place`);
+      triangles += p.length / 9;
+      if (/picture/.test(q.name)) windows += p.length / 18;
+      box.union(new THREE.Box3().setFromBufferAttribute(q.geometry.attributes.position));
+    });
+    assert.equal(m.kind, "commercial", b.name);
+    assert.ok(triangles > 20 && triangles < 40000, `${b.name}: ${triangles} triangles`);
+    const looks = [b, ...(b.sides || []).flatMap(s => [s, ...(s.fronts || [])])];
+    if (!looks.every(l => /blank|decks|box/.test(l.draw || b.draw))) assert.ok(windows > 2, `${b.name} has no windows`);
+    const high = Math.max(...b.faces.flatMap(f => f.filter((_, i) => i % 3 === 2))) / 10;
+    assert.ok(box.max.y - m.level < high + 16, `${b.name} is ${high} ft high and drawn ${(box.max.y - m.level).toFixed(0)}`);
+    const wide = Math.max(...b.runs.flatMap(r => [Math.hypot(r[0], r[1]), Math.hypot(r[2], r[3])])) / 10 + 14;
+    for (const x of [box.min.x, box.max.x]) assert.ok(Math.abs(x - m.origin[0]) < wide, `${b.name} runs past its outline`);
   }
 });

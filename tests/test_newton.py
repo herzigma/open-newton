@@ -31,7 +31,7 @@ class Data(unittest.TestCase):
     def test_every_builder_check_passes(self):
         for args in (["-m", "newton_streets.check"], ["-m", "newton_walk.check"], ["-m", "newton_walk.pavement", "--check"],
                      ["-m", "newton_walk.cards", "--check"], ["-m", "newton_walk.fronts", "--check"], ["-m", "newton_walk.ground", "--check"], ["-m", "newton_walk.feel", "--check"],
-                     ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"],
+                     ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"], ["-m", "newton_walk.commercial", "--check"],
                      ["-m", "newton_walk.curbs", "--check"], ["-m", "newton_walk.traffic", "--check"], ["-m", "newton_walk.play", "--check"], ["-m", "newton_walk.places", "--check"], ["-m", "newton_walk.historic", "--check"],
                      ["-m", "newton_walk.details", "--check"], ["-m", "newton_walk.wildlife", "--check"], ["-m", "newton_aerial.colors", "--check"], ["-m", "newton_aerial.driveways", "--check"],
                      ["-m", "newton_aerial.newer", "--check"], ["-m", "newton_aerial.shrubs", "--check"],

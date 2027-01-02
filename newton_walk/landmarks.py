@@ -65,6 +65,35 @@ def outlines(want):
     return {k: shapely.union_all(v).buffer(0.3, join_style="mitre").buffer(-0.3, join_style="mitre") for k, v in out.items()}
 
 
+def structures(names, table):
+    """{a name in a table: the row it goes by}, and {name: the rows of the parts it means} where it is not all of its outline."""
+    by_struct, only = {}, {}
+    for path in (PARTS, HEIGHTS):
+        with path.open(encoding="utf-8", newline="") as f:
+            by_struct |= {r["struct_id"]: int(r["source_row"]) % STEP for r in csv.DictReader(f)}
+    for name in names:
+        whole, _, some = name.partition(":")
+        if some and whole in by_struct:
+            only[name] = [by_struct[whole] + STEP * int(n) for n in some.split("+")]
+            by_struct[name] = only[name][0]
+    missing = [name for name in names if name not in by_struct]
+    if missing:
+        raise SystemExit(f"data/newton/{table} names structures that are not there: {missing}")
+    return by_struct, only
+
+
+def tenths(v):
+    return round(float(v) * 10)
+
+
+def flat(q):
+    """An upright wall as it is written to the file."""
+    out = [tenths(v) for v in (*q["a"], *q["b"])] + [q.get("kind", int(q["outer"])), round(q["slope"] * 10)]
+    for s, low, high in q["rows"]:
+        out += [tenths(s), 0 if low is None else tenths(low), tenths(high)]
+    return out
+
+
 def street_name(text):
     """A street's name without its number and its kind: "524 CALIFORNIA ST" and "California Street" are both CALIFORNIA."""
     words = re.sub(r"[^A-Z0-9 ]", "", (text or "").upper()).split()
@@ -113,19 +142,7 @@ def build():
 
     from newton_lidar import landmarks as lidar
     table = rows()
-    by_struct = {}
-    for path in (PARTS, HEIGHTS):
-        with path.open(encoding="utf-8", newline="") as f:
-            by_struct |= {r["struct_id"]: int(r["source_row"]) % STEP for r in csv.DictReader(f)}
-    only = {}                           # the parts a row means, when not all of its outline
-    for r in table:
-        whole, _, some = r["struct_id"].partition(":")
-        if some and whole in by_struct:
-            only[r["struct_id"]] = [by_struct[whole] + STEP * int(n) for n in some.split("+")]
-            by_struct[r["struct_id"]] = only[r["struct_id"]][0]
-    missing = [r["name"] for r in table if r["struct_id"] not in by_struct]
-    if missing:
-        raise SystemExit(f"data/newton/landmark-buildings.csv names structures that are not there: {missing}")
+    by_struct, only = structures([r["struct_id"] for r in table], TABLE.name)
     foot = outlines({q: by_struct[r["struct_id"]] for r in table for q in only.get(r["struct_id"], [by_struct[r["struct_id"]]])})
     stations = {by_struct[r["struct_id"]]: r for r in rows(STATIONS)}
     foot |= {k: shapely.Polygon(points_of(r["roof"])) for k, r in stations.items()}
@@ -150,14 +167,7 @@ def build():
         near = [g for g, n in zip(lines, names) if n and n == name and g.distance(shapely.Point(middle)) < 500]
         return shapely.union_all(near) if near else None
 
-    t = lambda v: round(float(v) * 10)  # noqa: E731
-
-    def flat(q):
-        out = [t(v) for v in (*q["a"], *q["b"])] + [q.get("kind", int(q["outer"])), round(q["slope"] * 10)]
-        for s, low, high in q["rows"]:
-            out += [t(s), 0 if low is None else t(low), t(high)]
-        return out
-
+    t = tenths
     jobs = []
     for r in table:
         k = by_struct[r["struct_id"]]

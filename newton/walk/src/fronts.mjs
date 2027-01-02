@@ -222,10 +222,10 @@ export function lookOf(row, cls, info, measured = null) {
   const card = cls !== "outbuilding" && cardWalls(info), timber = f => f === "boards" || f === "shingle";
   if (card) finish = card;
   const known = {wood: (record?.walls ? finish === "shingle" || record.walls[1] > 80 : r >= 80) ? "shingle" : "boards", brick: "brick", stone: "tan", plaster: "stucco", stucco: "stucco", concrete: "stucco",
-    cement_block: "block"}[measured?.material];
+    cement_block: "block", "tan brick": "block", "composition stone": "stucco", "metal panels": "stucco"}[measured?.material];
   if (known && cls !== "outbuilding" && !(card && timber(card) && timber(known))) finish = known;
   const masonry = finish === "brick" || finish === "tan";
-  const wall = finish === "tan" ? FIELDSTONE[(seed >>> 4) % FIELDSTONE.length] : masonry ? BRICK[(seed >>> 4) % BRICK.length] :
+  const wall = measured?.tone && !masonry ? measured.tone : finish === "tan" ? FIELDSTONE[(seed >>> 4) % FIELDSTONE.length] : masonry ? BRICK[(seed >>> 4) % BRICK.length] :
     finish === "stucco" || finish === "block" ? (record?.paint ? PLASTER[(seed >>> 4) % PLASTER.length] : STUCCO[(seed >>> 4) % STUCCO.length]) :
     record?.paint ? AGES[record.paint][(seed >>> 10) % AGES[record.paint].length] : PAINT[(seed >>> 10) % PAINT.length];
   // An older masonry block (before 1950, or of no recorded year) keeps punched windows with stone sills

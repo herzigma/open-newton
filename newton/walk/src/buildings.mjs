@@ -26,6 +26,7 @@ import {createWallMaterials} from "./walls.mjs";
 import {reliefSteps} from "./relief.mjs";
 import {landmarkMaterials} from "./landmark-kit.mjs";
 import {landmarkMeshes, landmarkOf, setLandmarks} from "./landmarks.mjs";
+import {setCommercial} from "./commerce.mjs";
 import {art, shadeArchitecture} from "../../../viewer/architecture.js";
 
 const FRONTS = "../../data/newton/walk/fronts/fronts.json.gz";
@@ -40,6 +41,8 @@ const COLORS = "../../data/newton/walk/fronts/roof-colors.json.gz";
 const SIGNS = "../../data/newton/walk/fronts/signs.json.gz";
 // Churches, synagogues and other landmarks, measured face by face (newton_walk/landmarks.py).
 const LANDMARKS = "../../data/newton/walk/fronts/landmarks.json.gz";
+// Malls, plazas, offices and warehouses, measured the same way and dressed from street photographs (newton_walk/commercial.py).
+const COMMERCE = "../../data/newton/walk/fronts/commercial.json.gz";
 
 export function createBuildings(ctx) {
   const {THREE, data} = ctx;
@@ -72,19 +75,23 @@ export function createBuildings(ctx) {
     if (!res.ok) throw new Error(res.url + " " + res.status);
     return gzJSON(res);
   };
+  const commerce = fetch(COMMERCE).then(gunzip).catch(err => console.warn("Newton's large commercial buildings not loaded; they are drawn by the general rules.", err));
   const frontsReady = Promise.all([
     Promise.all([fetch(FRONTS).then(gunzip), data.newerReady]).then(([doc, newer]) => (fronts = frontsTable(newer ? {...doc, structures: [...doc.structures, ...newer.structures]} : doc)))
       .catch(err => console.warn("Newton fronts not loaded; drawing plain structures.", err)),
-    Promise.all([fetch(ROOFS).then(gunzip), fetch(WALLS).then(gunzip), fetch(HISTORIC).then(gunzip).catch(() => null), fetch(COLORS).then(gunzip).catch(() => null), data.newerReady]).then(([r, w, h, c, newer]) => {
+    Promise.all([fetch(ROOFS).then(gunzip), fetch(WALLS).then(gunzip), fetch(HISTORIC).then(gunzip).catch(() => null), fetch(COLORS).then(gunzip).catch(() => null), data.newerReady, commerce]).then(([r, w, h, c, newer, shops]) => {
       shapes = shapeTable(r, w, h, c);
       // What is known of a new building that no record above holds: its stories and walls, with the source.
       for (const [row, stories, material, source] of newer ? newer.walls : []) shapes.set(row, {...shapes.get(row), stories, material, cite: source});
+      // The walls of a village's row of shops, where a street photograph shows them to be something other than brick.
+      for (const [row, material, tone, cite] of shops ? shops.walls : []) shapes.set(row, {...shapes.get(row), material, tone, cite});
     })
       .catch(err => console.warn("Newton roof shapes not loaded; roofs are drawn from the assessor style.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Newton sign names not loaded; sign boards stay plain.", err)),
     fetch(LANDMARKS).then(gunzip).then(setLandmarks)
       .catch(err => console.warn("Newton landmarks not loaded; they are drawn by the general rules.", err)),
+    commerce.then(doc => doc && setCommercial(doc)),
   ]);
 
   // ---------- relief near the walker ----------
@@ -256,7 +263,8 @@ export function createBuildings(ctx) {
         p.mark = landmarkOf(b[0], info?.loc, info?.main);
         if (p.mark) {
           const m = p.mark, wall = m.wall && m.wall[0].toUpperCase() + m.wall.slice(1);
-          p.record.illustration = (!m.runs ? `Its parts are placed and sized from the laser survey. What they are comes from its ${m.source}. `
+          p.record.illustration = m.kind === "commercial" ? `Its roof and walls are shaped from the laser survey. What its fronts are made of, their windows, colors and names: ${m.source}. ` +
+            "The spacing of windows, the size of letters and the exact place of a door are illustration." : (!m.runs ? `Its parts are placed and sized from the laser survey. What they are comes from its ${m.source}. `
             : "Its roof, walls and towers are shaped from the laser survey. " + (wall ? `${wall} walls: ${m.source}. ` : "No source found names its walls, so they are drawn in brick. ") +
               (m.style ? `Style on record: ${m.style}${m.built ? ", " + m.built : ""} (Massachusetts Historical Commission). ` : "")) +
             (m.photo_url ? "Colors are read from a photograph on Wikimedia Commons. Windows, doors and moldings are illustration."
@@ -269,7 +277,7 @@ export function createBuildings(ctx) {
       if (signs.length) {
         matchSigns(planned, signs, (x, y) => tileKey(...tileOf(x, y)) === t.key);
         for (const p of planned)
-          if (p.signs.size) {
+          if (p.signs.size && !p.mark) {
             const names = [...new Set([...p.signs.values()].map(v => v.name))];
             p.record.signs = names;
             p.record.illustration += ` Sign lettering (${names.join(", ")}) shows business names recorded in ` +
@@ -339,6 +347,8 @@ export function createBuildings(ctx) {
     // of one pale stucco. Masonry is tinted brick or tan; null until the fronts file is in.
     wallTone(row, area) {
       if (!fronts) return null;
+      const mark = landmarkOf(row, null, false);
+      if (mark?.kind === "commercial" && mark.color) return mark.color;
       const info = fronts.get(row), look = lookOf(row, classOf(info, area), info);
       return look.finish === "brick" ? "#93503d" : look.finish === "tan" ? "#a1988a" : look.wall;
     },

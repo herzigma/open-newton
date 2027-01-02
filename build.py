@@ -63,6 +63,7 @@ def main():
     run("-m", "newton_walk.historic", *(["--fetch"] if a.fetch else []))
     if a.lidar:
         run("-m", "newton_walk.landmarks")
+        run("-m", "newton_walk.commercial")
     run("newton/map/build.py")
     run("newton/old-maps/build.py")
     run("newton/home/build.py")

@@ -10,6 +10,7 @@
 // Interface: setLandmarks(json); landmarkOf(row, loc, main) -> {name, source, build(kit)} or null; landmarkMeshes(THREE, mark, materials, record) -> Group
 import {STEP} from "./fronts.mjs";
 import {kit} from "./landmark-kit.mjs";
+import {letteringMesh} from "./lettering.mjs";
 
 const BRICK = "#c9b3a9", STONE = "#cfc4ab", WHITE = "#f1eee4", SLATE = "#6b727b", LEAD = "#8d959b", GRASS = -14;
 
@@ -247,7 +248,7 @@ function cityHall(k) {
 // ---------- landmarks measured face by face (newton_walk/landmarks.py) ----------
 
 /** What each kind of wall is drawn with: material, color, color of its trim. */
-const WALLS = {
+export const WALLS = {
   granite: ["rubble", "#c3bfb6", "#d8d0bf"], puddingstone: ["rubble", "#a6958a", "#cdbfa9"], fieldstone: ["rubble", "#b3a894", "#d3c9b4"], "mixed stone": ["rubble", "#b7a998", "#cdbda6"],
   brownstone: ["ashlar", "#94705a", "#a98a72"], limestone: ["ashlar", "#ddd4c0", "#e6dfcf"], concrete: ["stucco", "#cfcabf", "#dcd7cb"], stucco: ["stucco", "#e4dccb", "#8a7a66"],
   brick: ["brick", "#d9c4b9", "#d6cbb6"], "yellow brick": ["buff", "#e9d6ae", "#e2d8c2"], "pale brick": ["buff", "#dcb6a2", "#e6dccb"], "composition stone": ["ashlar", "#d3c8b6", "#e6dfcf"], "tan brick": ["buff", "#cdb591", "#e2d8c2"], "white panels": ["plain", "#eceae4", "#d6d4ce"], "metal panels": ["plain", "#8b9094", "#c9ccce"],
@@ -766,15 +767,17 @@ const HAND = {
     source: "National Register form", url: FORM + "783b09e3-880d-4fae-b3aa-de31f1ce78ed"},
 };
 
-let table = new Map();
-/** Take in data/newton/walk/fronts/landmarks.json.gz: the landmarks measured face by face, by structure row. */
-export function setLandmarks(json) {
-  table = new Map(json.landmarks.flatMap(m => {
-    const mark = {...m, origin: m.at.map(v => v / 10), turn: m.turn, level: m.ground / 10, foot: 0, top: m.top, source: m.source, url: m.url, build: measured(m)};
-    return (m.rows || [m.row]).map(row => [row, mark]);
-  }));
+const table = new Map();
+/** Add buildings measured face by face, by structure row; build(mark) gives the function that puts one together. */
+export function addMarks(marks, build) {
+  for (const m of marks) {
+    const mark = {...m, origin: m.at.map(v => v / 10), turn: m.turn, level: m.ground / 10, foot: 0, top: m.top, source: m.source, url: m.url, build: build(m)};
+    for (const row of m.rows || [m.row]) table.set(row, mark);
+  }
   return table;
 }
+/** Take in data/newton/walk/fronts/landmarks.json.gz. */
+export const setLandmarks = json => addMarks(json.landmarks, measured);
 
 /** The landmark a structure is, or is a part of (its parts are numbered row + STEP, + 2 STEP), or null. */
 export const landmarkOf = (row, loc, main = true) => (main && HAND[loc]) || table.get(row) || table.get(row % STEP) || null;
@@ -790,5 +793,7 @@ export function landmarkMeshes(THREE, mark, materials, record, land = null) {
     mesh.userData = {kind: "structures", source: "MassGIS", starts: [0], records: [record], illustration: "window panes, moldings and colors of a landmark, on parts of measured size"};
     group.add(mesh);
   }
+  const letters = letteringMesh(THREE, k.labels); // names on a commercial building
+  if (letters) group.add(letters);
   return group;
 }
