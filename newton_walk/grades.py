@@ -9,7 +9,8 @@ bare-earth raster at 10 ft. The raster is measured with the bridges taken off, s
 track or river below.
 
 cells   125 ft squares of fine ground. Within a road's pavement or a track's ballast a post takes the height of that road
-        or track along its middle, so neither is tilted by the wall beside it. The squares fade into the coarse grid.
+        or track along its middle, so neither is tilted by the wall beside it, and the ground eases from there to the raster's
+        over the next 30 ft. The squares fade into the coarse grid.
 decks   bridge decks measured from the LiDAR (newton_lidar.decks), as a second surface over the ground: the outline, the
         heights on the same posts, and the part that is carriageway.
 tracks  the MBTA line shapes with a height at every point.
@@ -41,6 +42,7 @@ FT = 3937 / 1200
 CELL, POST, N = 125, 12.5, 10               # ft: coarse grid, fine posts; posts to a coarse side
 NEAR_LINE, NEAR_DECK, NEAR_WATER = 230, 190, 100    # ft of fine ground beside a line, a deck and a shore
 FADE = 75                                   # ft over which the fine ground eases into the coarse grid at its rim
+EASE = 30.0                                 # ft beside a road over which the ground eases from its height to the raster's
 RAIL_HALF, STEP = 14.0, 10.0                # ft: half a two-track bed; between readings along a line
 FAST = {"motorway", "motorway_link", "trunk", "trunk_link"}
 STREET = {"primary", "secondary", "tertiary", "residential", "unclassified", "living_street"}
@@ -205,6 +207,14 @@ class Ground:
         at = lambda i, k: self.coarse[np.clip(-k, 0, g["rows"] - 1), np.clip(i, 0, g["cols"] - 1)]  # noqa: E731
         za, zb, zc, zd = at(c, s), at(c + 1, s), at(c, s + 1), at(c + 1, s + 1)
         return np.where(u + w <= 1, za + u * (zb - za) + w * (zc - za), zd + (1 - u) * (zc - zd) + (1 - w) * (zb - zd))
+
+
+def groups(key):
+    """(value, where it stands) for each value of an array."""
+    import numpy as np
+    order = np.argsort(key, kind="stable")
+    values, first = np.unique(key[order], return_index=True)
+    return zip(values.tolist(), np.split(order, first[1:]))
 
 
 def smooth(v, reach):
@@ -784,6 +794,8 @@ def build():
     span_tree = shapely.STRtree([f.buffer(-2) for f in feet if any(spanning.geometries[h].intersection(f).length > 15
                                                                     for h in spanning.query(f, predicate="intersects"))])
 
+    span_ways = shapely.STRtree([shapely.LineString(xy) for _, t, xy, *_ in ways if t.get("bridge") and (t.get("highway") or t.get("railway"))])
+
     def fine(x, y):
         """The height of the ground at points of the fine squares."""
         pts, box = shapely.points(x, y), shapely.box(np.min(x), np.min(y), np.max(x), np.max(y))
@@ -795,26 +807,55 @@ def build():
         up, down = ground.at(x + gx / g * 12, y + gy / g * 12), ground.at(x - gx / g * 12, y - gy / g * 12)
         steep = np.clip((g - 0.55) / 0.3, 0, 1)
         z = z * (1 - steep) + np.where(up - z < z - down, up, down) * steep
-        # On a road or a track, its own height.
+        # On a road or a track, its own height: the one it is nearest the middle of, eased into any other at that level, so
+        # that the ground does not step where two meet.
         held, street = np.full(len(x), np.inf), np.zeros(len(x), bool)
-        post, which = tree.query(pts, predicate="dwithin", distance=60.0)
-        dist = shapely.distance(pts[post], tree.geometries[which])
-        keep = dist <= half[which]
-        for k in np.unique(which[keep]):
-            ln, m = every[k], keep & (which == k)
-            i, share = post[m], dist[m] / half[which][m]
+        post, which = tree.query(pts, predicate="dwithin", distance=60.0 + EASE)
+        dist, reach, level = shapely.distance(pts[post], tree.geometries[which]), half[which].copy(), np.empty(len(post))
+        free, beside = np.ones(len(post), bool), np.zeros(len(x), bool)
+        beside[deck_tree.query(pts, predicate="dwithin", distance=45.0)[0]] = True
+        approach = beside.copy()                # OpenStreetMap's bridges reach further than the survey's decks
+        approach[span_ways.query(pts, predicate="dwithin", distance=45.0)[0]] = True
+        for k, m in groups(which):
+            ln = every[k]
+            level[m] = ln.height(pts[post[m]])
             if ln.kind == "rail":               # nothing is held up where the track is on its own bridge
-                free = np.interp(shapely.line_locate_point(ln.geom, pts[i]), ln.s, ln.deck.astype(float)) < 0.5
-                i, share = i[free], share[free]
-            better = share < held[i]
-            i, share = i[better], share[better]
-            if len(i):
-                z[i], held[i], street[i] = ln.height(pts[i]), share, ln.kind == "street"
+                free[m] = np.interp(shapely.line_locate_point(ln.geom, pts[post[m]]), ln.s, ln.deck.astype(float)) < 0.5
+            elif ln.kind == "fast":             # as far as its pavement runs, turning lanes and all, but for the banks by a bridge
+                reach[m] = np.where(approach[post[m]], reach[m], np.maximum(reach[m], ln.room(pts[post[m]]) + 2))
+        post, which, dist, reach, level = (v[free] for v in (post, which, dist, reach, level))
+        # Pavement and ballast come before the ground kept level beside them: a street along a cut keeps its curb.
+        core = np.minimum(bare[which], reach)
+        share = np.where(dist <= core, 0.5 * dist / core, 0.5 + 0.5 * (dist - core) / np.maximum(reach - core, 0.1))
+        on = share <= 1
+        order = np.lexsort((share[on], post[on]))
+        i, first = np.unique(post[on][order], return_index=True)
+        best = np.full(len(x), np.nan)
+        best[i], held[i] = level[on][order][first], share[on][order][first]
+        street[i] = np.asarray([every[k].kind == "street" for k in which[on][order][first]], bool)
+        like = on & (np.abs(level - best[post]) < 2)
+        w = ((1 - share[like]) / (share[like] + 0.04)) ** 2 + 1e-4      # along its middle a road keeps its own height
+        sums = np.bincount(post[like], w * level[like], len(x)) / np.maximum(np.bincount(post[like], w, len(x)), 1e-9)
+        z[i] = sums[i]
+        # Beside it the ground eases from that height to the raster's. A step there would fall on whichever posts happen to
+        # lie outside the curb, and a road that runs askew with the posts would get an edge like a wave.
+        by = ~(held[post] <= 1) & (dist - reach < EASE) & ~approach[post]
+        post, which, dist, reach, level = (v[by] for v in (post, which, dist, reach, level))
+        foot = shapely.line_interpolate_point(tree.geometries[which], shapely.line_locate_point(tree.geometries[which], pts[post]))
+        across = shapely.linestrings(np.stack([shapely.get_coordinates(pts[post]), shapely.get_coordinates(foot)], axis=1))
+        open_ = np.ones(len(post), bool)
+        open_[front_tree.query(across, predicate="intersects")[0]] = False      # not through a retaining wall
+        post, dist, reach, level = (v[open_] for v in (post, dist, reach, level))
+        t = np.clip((dist - reach) / EASE, 0, 1)
+        w = 1 - t * t * (3 - 2 * t)
+        near, pull = np.zeros(len(x)), w / (1.0001 - w)
+        np.maximum.at(near, post, w)
+        beside_road = np.bincount(post, pull * level, len(x)) / np.maximum(np.bincount(post, pull, len(x)), 1e-9)
+        z = np.where(near > 0, z + near * (beside_road - z), z)
         # By a bridge the raster leaves the bank lying over the edge of the road below. That road keeps its level as far
         # as its pavement runs, and to the next post, so that the curb does not climb the bank. Nor does the street that ends at
         # the bridge reach out over it, where the deck covers it.
-        beside, covered = np.zeros(len(x), bool), np.zeros(len(x), bool)
-        beside[deck_tree.query(pts, predicate="dwithin", distance=45.0)[0]] = True
+        covered = np.zeros(len(x), bool)
         covered[inner_tree.query(pts, predicate="intersects")[0]] = True
         post, which = below_tree.query(pts, predicate="dwithin", distance=74.0)
         for k in np.unique(which):
