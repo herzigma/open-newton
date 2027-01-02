@@ -33,6 +33,8 @@ class Data(unittest.TestCase):
                      ["-m", "newton_walk.cards", "--check"], ["-m", "newton_walk.fronts", "--check"], ["-m", "newton_walk.ground", "--check"], ["-m", "newton_walk.feel", "--check"],
                      ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"],
                      ["-m", "newton_walk.curbs", "--check"], ["-m", "newton_walk.traffic", "--check"], ["-m", "newton_walk.play", "--check"], ["-m", "newton_walk.places", "--check"], ["-m", "newton_walk.historic", "--check"],
+                     ["-m", "newton_walk.details", "--check"], ["-m", "newton_walk.wildlife", "--check"], ["-m", "newton_aerial.colors", "--check"], ["-m", "newton_aerial.driveways", "--check"],
+                     ["-m", "newton_aerial.newer", "--check"], ["-m", "newton_aerial.shrubs", "--check"],
                      ["-m", "newton_lidar.measure", "--check"]):
             with self.subTest(check=args[1]):
                 r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
@@ -143,6 +145,29 @@ class Data(unittest.TestCase):
         self.assertGreater(min(names["Massachusetts Turnpike"]), 90000)
         self.assertTrue(10000 < sorted(names["Walnut Street"])[len(names["Walnut Street"]) // 2] < 12000)
         self.assertLess(max(names["Carver Road"]), 400)
+
+    def test_fences_take_their_heights_from_the_survey(self):
+        from newton_walk.details import assign, classes
+        self.assertEqual(classes(["1810' of 4' fence #9", "800' of 42' fence #9", "1 5/8 rails"]), [[4, 0, 1810], [3.5, 0, 800]])
+        self.assertEqual(classes(["T court 450' of 10' black #6", "80' - 8' fence #6  80'-8' fence #9"]), [[10, 1, 450], [8, 0, 160]])
+        # The long line takes the long entry, and the one round a court the tall one.
+        self.assertEqual(assign([300, 100, 120], [False, False, True], ["310' of 4' fence #9", "110' of 6' fence #9", "130' of 10' fence #9"]), [(0, 4), (0, 6), (0, 10)])
+        d = load("walk/ground/details.json.gz")
+        miles = sum(math.dist(f[k:k + 2], f[k + 2:k + 4]) for f in d["fences"] for k in range(2, len(f) - 2, 2)) / 52800
+        self.assertTrue(25 < miles < 40, miles)
+
+    def test_weekends_at_the_counters(self):
+        days = load("walk/traffic.json.gz")["days"]
+        for road, by in days.items():
+            total = {d: sum(v["share"]) for d, v in by.items()}
+            self.assertTrue(total["weekday"] > total["saturday"] > total["sunday"], road)
+            self.assertAlmostEqual((5 * total["weekday"] + total["saturday"] + total["sunday"]) / 70000, 1, places=1)
+
+    def test_wildlife_is_counted_and_nobody_is_named(self):
+        d = load("walk/wildlife.json.gz")
+        self.assertEqual(set(d), {"schema", "what", "credit", "retrieved", "cell_ft", "cells", "hours"})
+        self.assertTrue(all(isinstance(v, int) for cells in d["cells"].values() for v in cells))
+        self.assertGreater(sum(d["cells"]["turkey"][2::3]), 150)
 
     def test_places_to_search_for(self):
         places = load("walk/places.json.gz")["places"]

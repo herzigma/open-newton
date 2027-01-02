@@ -38,7 +38,7 @@ export function boxOf(b, heights, ground, over = null) {
   if (!h) return {base, top: hi + SLAB_FT, height: null};
   // The roof's own elevation: on a slope the ground in the middle of an outline is not the ground it was measured from.
   const top = Math.max((h.base ?? ground(sx / n / 10, sy / n / 10)) + h.ft, base + 2);
-  return {base, top, height: h.ft};
+  return {base, top, height: h.ft, ...(h.guess && {guess: true})};
 }
 
 /**

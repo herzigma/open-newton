@@ -1,0 +1,181 @@
+{
+ "title": "Massachusetts 2025 aerial imagery, 15 cm, red, green, blue and near infrared",
+ "credit": "MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS, 2025 aerial imagery",
+ "taken": [
+  "2025-03-18",
+  "2025-04-23"
+ ],
+ "index": "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Color_2025_Aerial_Imagery_Index/FeatureServer/0",
+ "tiles": [
+  {
+   "name": "19TCG120875",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG120875.zip",
+   "sha256": "1c416fbcc153c8e0f11d097e00f2bb45a646fa6d9de7dc39b1a3fe8bf00b72ba"
+  },
+  {
+   "name": "19TCG135875",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG135875.zip",
+   "sha256": "df226545476a7fe6e0bd25ff63817d0468774f9e867a766da838eada764b3e03"
+  },
+  {
+   "name": "19TCG135890",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG135890.zip",
+   "sha256": "b0cdbeec41c8490ed05a9338b63060a5d3725d61389871486493d5172385b787"
+  },
+  {
+   "name": "19TCG135905",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG135905.zip",
+   "sha256": "a64e994f5e1fd021a03536767ce08ae3da6022dcb09c5854ff8d38cb05b12fbc"
+  },
+  {
+   "name": "19TCG150860",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG150860.zip",
+   "sha256": "ba6edd57130afa45867dfb1ad88e84b002c3aa8cb28b80683991f59ec3d97eb3"
+  },
+  {
+   "name": "19TCG150875",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG150875.zip",
+   "sha256": "b20dc27256665cacf301ad86eff41fe466998fbb801da12d73f0e906acefd20d"
+  },
+  {
+   "name": "19TCG150890",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG150890.zip",
+   "sha256": "e247d53b42c044c4c40532189b312e6a849ad21b8d0af7c045d7d43fec9886e0"
+  },
+  {
+   "name": "19TCG150905",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG150905.zip",
+   "sha256": "f48fee2ce0758fcc95ba5d4742535eaf0b0d5197e97004736da7c142a78a063d"
+  },
+  {
+   "name": "19TCG150920",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG150920.zip",
+   "sha256": "d919a336092a4bb1452eca6d05f9e62cd3e4d35e4c3d17940238af06f49ae589"
+  },
+  {
+   "name": "19TCG165845",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG165845.zip",
+   "sha256": "7f567bac25ae9c60c6051049fd5bdf6810f129cbdce2c150c84b833973a4b9c1"
+  },
+  {
+   "name": "19TCG165860",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG165860.zip",
+   "sha256": "b7db6d231b009dcece3fa02ed63973d9dace1221e3323643647bfec875487119"
+  },
+  {
+   "name": "19TCG165875",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG165875.zip",
+   "sha256": "4d4598830686b538b3de296db13a381a6f6e8a84c5faf12e06b2fabfdbeb5cb4"
+  },
+  {
+   "name": "19TCG165890",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG165890.zip",
+   "sha256": "35ec79a7cb116800da08559e3c58a5542f89b4dd733d3b9d87b3d5c39a64c3d7"
+  },
+  {
+   "name": "19TCG165905",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG165905.zip",
+   "sha256": "40c71c65331cc3773011eae80c19bda63dff46ef12c21968158d2a9fe42a4c41"
+  },
+  {
+   "name": "19TCG165920",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG165920.zip",
+   "sha256": "5a99cae7afa2548294baaa8932dbe5fc7b1d178edf71f568744f7d8fd0ad90b1"
+  },
+  {
+   "name": "19TCG180830",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG180830.zip",
+   "sha256": "8b7ee4dd20e266cc94a8d0d044585f9add3a87dd0690efa6f0898b2d930bd108"
+  },
+  {
+   "name": "19TCG180845",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG180845.zip",
+   "sha256": "5e41df6f70af03292ad89bcb92a23ad72aa796042dac73277e8296940cdaab92"
+  },
+  {
+   "name": "19TCG180860",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG180860.zip",
+   "sha256": "f5d84cdf9ed9f0a6d350853f41ef2901ffb5e292294f1f02597a583e2b37e970"
+  },
+  {
+   "name": "19TCG180875",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG180875.zip",
+   "sha256": "12199094170d922f6a9f6be476f9ccc4714eceb7f289f76cf5e2341d227ee947"
+  },
+  {
+   "name": "19TCG180890",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG180890.zip",
+   "sha256": "36cecce21d0f5fb3a0a417a0c873d8cf7c96023e44d4229bed8f4a8559722992"
+  },
+  {
+   "name": "19TCG180905",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG180905.zip",
+   "sha256": "2a3cce7f05c52d237890f5fc1bf5448234b8b8e9dd23cb90aa9c0f629985b193"
+  },
+  {
+   "name": "19TCG180920",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG180920.zip",
+   "sha256": "d6db9854d34c5cbf19bfec0b3a41360671e12b713a484b064894620c3f8965f0"
+  },
+  {
+   "name": "19TCG195830",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG195830.zip",
+   "sha256": "ce6dba8cc4bb06d1bd9ac669ee95e945cd466b5f203afa1724fd57d2fd77f2e5"
+  },
+  {
+   "name": "19TCG195845",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG195845.zip",
+   "sha256": "799d8b0dba74e33523eb7ab141aa18140ccd0b64bc6a78c04c1427bdc8964e76"
+  },
+  {
+   "name": "19TCG195860",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG195860.zip",
+   "sha256": "b290968c51b8c0a308d7c3001b6f87e003260e9bc5594c821d44c12673841a8f"
+  },
+  {
+   "name": "19TCG195875",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG195875.zip",
+   "sha256": "e68a33bd0b39ca9d84f76588acf18a88f29ffea5f1f15ffb5d7d9f986a85ead2"
+  },
+  {
+   "name": "19TCG195890",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG195890.zip",
+   "sha256": "a922ced51a2d550cb70ac9335e6e68258526505de4058c678c8e404939ce2199"
+  },
+  {
+   "name": "19TCG195905",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG195905.zip",
+   "sha256": "272ec599dfb6d4d6a40ad4d5a61cb87ec4dc93cee7ffe4d4a87e1355c41f4a44"
+  },
+  {
+   "name": "19TCG195920",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG195920.zip",
+   "sha256": "6b1069067cded359d064f3fffa6fe2afb7d610854d167bee370bcc0c92c7645b"
+  },
+  {
+   "name": "19TCG210845",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG210845.zip",
+   "sha256": "f26064594be101e6679944374ea6da0952099398df132992e18863bcfab95756"
+  },
+  {
+   "name": "19TCG210860",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG210860.zip",
+   "sha256": "4ac5c5eea1ae3e0d22b998e2756cfd6ab09dc4ed3b42e37b7752cfd7b659753b"
+  },
+  {
+   "name": "19TCG210875",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG210875.zip",
+   "sha256": "9731d057fb142e837ed890b7bd0f510deeca5751a2ae4db064b8e15b25b75bdf"
+  },
+  {
+   "name": "19TCG210890",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG210890.zip",
+   "sha256": "4d7a89ff646ae13e6ca33ac703dc84eac90b5a8a3210cdb39ad2e575b3cd9535"
+  },
+  {
+   "name": "19TCG210905",
+   "url": "https://s3.dualstack.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/images/coq2025_jp2/oq25_19TCG210905.zip",
+   "sha256": "87546e1a5c95d1bd5ad30aeab4e9ce33546fc285ccfffd3a2eae51bf98e637bc"
+  }
+ ]
+}

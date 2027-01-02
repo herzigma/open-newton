@@ -27,9 +27,9 @@ import {generateTreeSteps, greenery} from "../../../viewer/green.js";
 import {gzJSON, tilesNear} from "./geo.mjs";
 import {canopyLight} from "../../../viewer/avenue-verge.mjs";
 import {finishNow} from "../../../viewer/slices.mjs";
-import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, settle, around, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
+import {BUDGET, FAR, STRIDE, canopyRows, chooseShrubs, clearOf, foundationShrubs, recordedShrubs, streetDistance, treeCard, dropReason, chooseTrees, farTrees, fit, gridOf, joinCanopy, mergeBatches, polygonGrid, polygonTest, seat, settle, around, segmentGrid, roadPits, treePits, treeTable, youngScale, UNRECORDED_DBH} from "./green-plan.mjs";
 
-const CANOPY = "../../data/newton/walk/green/canopy.json.gz";
+const CANOPY = "../../data/newton/walk/green/canopy.json.gz", EVERGREEN = "../../data/newton/walk/green/evergreen.json.gz", SHRUBS = "../../data/newton/walk/green/shrubs.json.gz";
 
 export const LABELS = {
   wood: "tree trunks and branches: City trunk diameter and lidar height as recorded; branching and the stem below the crown illustrated",
@@ -39,7 +39,7 @@ export const LABELS = {
   foot: "mulch rings and contact shade at the foot of trees outside pits, illustrated",
   marker: "tree crowns detected in the 2021 USGS lidar: position, height and width as recorded",
   shade: "ground shade under trees, illustrated",
-  shrubs: "shrubs along park edges and the street side of houses, illustrated (no record maps them)",
+  shrubs: "the look of hedges and evergreen shrubs (their places and sizes are measured from aerial photographs and laser survey)",
   pits: "planting pits where a recorded tree stands in a mapped sidewalk, illustrated",
 };
 
@@ -82,7 +82,7 @@ export function createGreen(ctx) {
   }
   let walkAt = null, driveAt = null, pathAt = null, plazaAt = null, railGrid = null;
   // Paths, courts, infields, pools and water: no LiDAR-only tree or shrub stands on them.
-  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.courts || []), ...(st.play ? st.play.areas.filter((_, k) => !st.play.grassy.includes(st.play.kinds[k])) : []), ...(st.sand || []), ...(st.pools || []), ...(st.water || [])] : []);
+  const hardGround = st => (st ? [...(st.footpaths || []), ...(st.drives || []), ...(st.paving || []), ...(st.courts || []), ...(st.play ? st.play.areas.filter((_, k) => !st.play.grassy.includes(st.play.kinds[k])) : []), ...(st.sand || []), ...(st.pools || []), ...(st.water || [])] : []);
   // The ballast of the two tracks (life-props.mjs trackMeshes) and a train's side clear of a trunk.
   const RAIL_CLEAR = 17;
   function onRail(x, y) {
@@ -224,13 +224,14 @@ export function createGreen(ctx) {
       for (const bl of t.data.b) if (planted(bl[0])) for (const poly of bl[5] || []) if (poly[0]) rings.push(poly[0]);
     }
     plazaAt ??= polygonTest((data.streets && data.streets.plazas) || []);
-    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.gravel) || [])]);
+    driveAt ??= polygonTest([...((data.streets && data.streets.drives) || []), ...((data.streets && data.streets.paving) || [])]);
     const front = (px, py, nx, ny) => {
       const d0 = streetDistance(streetGrid, px, py, 90);
       if (d0 === Infinity || !(streetDistance(streetGrid, px + nx * 12, py + ny * 12, 100) < d0 - 6)) return false;
       return !road(px, py) && !onWalk(px, py) && !driveAt(px, py) && !plazaAt(px, py);
     };
-    const shrubs = [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)]
+    // Measured ones where the aerial photographs are in; the made-up kind only without them.
+    const shrubs = (shrubDoc ? recordedShrubs(shrubDoc, x, y, b) : [...chooseShrubs(lawns, x, y, b, boxes), ...foundationShrubs(rings, x, y, b, front)])
       // No shrub on a carriageway, a sidewalk, a mapped path, a driveway, a shop front or a track, nor overhanging one.
       .filter(s => clearOf([road, onWalk, pathAt, driveAt, plazaAt, onRail], s[1], -s[2], s[3] / 2))
       .sort((p, q) => (p[1] - x) ** 2 + (p[2] + y) ** 2 - ((q[1] - x) ** 2 + (q[2] + y) ** 2)).slice(0, b.shrubs);
@@ -680,12 +681,20 @@ export function createGreen(ctx) {
   });
 
   // The lidar crowns load once; until they arrive (or if the file is missing) only City trees are drawn.
-  let canopyDoc = null, canopyDone = typeof fetch === "undefined";
+  let shrubDoc = null, canopyDoc = null, canopyDone = typeof fetch === "undefined";
+  if (!canopyDone) fetch(SHRUBS).then(r => (r.ok ? gzJSON(r) : null)).then(d => {
+    shrubDoc = d;
+    if (block) block.stale = true;
+  }).catch(() => {});
   if (!canopyDone)
     fetch(CANOPY).then(async res => {
       if (!res.ok) throw new Error(CANOPY + " " + res.status);
-      canopyDoc = await gzJSON(res);
-      canopy = canopyRows(canopyDoc);
+      // Which of them were green in the spring photographs; without that file every crown is a broadleaf.
+      const [doc, green] = await Promise.all([gzJSON(res), fetch(EVERGREEN).then(r => (r.ok ? gzJSON(r) : null)).catch(() => null)]);
+      canopyDoc = doc;
+      // Less the trees that made way for a building since the survey.
+      const newer = await data.newerReady, gone = new Set(newer ? newer.felled : []);
+      canopy = canopyRows(doc, green ? green.evergreen : "").filter((_, k) => !gone.has(k));
       drop();
       dropMarks();
       index();

@@ -35,6 +35,8 @@ const ROOFS = "../../data/newton/walk/fronts/roofs.json.gz";
 const WALLS = "../../data/newton/walk/fronts/walls.json.gz";
 // Style and date from the state's historic inventory (newton_walk/historic.py).
 const HISTORIC = "../../data/newton/walk/fronts/historic.json.gz";
+// Each roof's color in the 2025 aerial photographs (newton_aerial/colors.py).
+const COLORS = "../../data/newton/walk/fronts/roof-colors.json.gz";
 const SIGNS = "../../data/newton/walk/fronts/signs.json.gz";
 // Churches, synagogues and other landmarks, measured face by face (newton_walk/landmarks.py).
 const LANDMARKS = "../../data/newton/walk/fronts/landmarks.json.gz";
@@ -71,9 +73,13 @@ export function createBuildings(ctx) {
     return gzJSON(res);
   };
   const frontsReady = Promise.all([
-    fetch(FRONTS).then(gunzip).then(doc => (fronts = frontsTable(doc)))
+    Promise.all([fetch(FRONTS).then(gunzip), data.newerReady]).then(([doc, newer]) => (fronts = frontsTable(newer ? {...doc, structures: [...doc.structures, ...newer.structures]} : doc)))
       .catch(err => console.warn("Newton fronts not loaded; drawing plain structures.", err)),
-    Promise.all([fetch(ROOFS).then(gunzip), fetch(WALLS).then(gunzip), fetch(HISTORIC).then(gunzip).catch(() => null)]).then(([r, w, h]) => (shapes = shapeTable(r, w, h)))
+    Promise.all([fetch(ROOFS).then(gunzip), fetch(WALLS).then(gunzip), fetch(HISTORIC).then(gunzip).catch(() => null), fetch(COLORS).then(gunzip).catch(() => null), data.newerReady]).then(([r, w, h, c, newer]) => {
+      shapes = shapeTable(r, w, h, c);
+      // What is known of a new building that no record above holds: its stories and walls, with the source.
+      for (const [row, stories, material, source] of newer ? newer.walls : []) shapes.set(row, {...shapes.get(row), stories, material, cite: source});
+    })
       .catch(err => console.warn("Newton roof shapes not loaded; roofs are drawn from the assessor style.", err)),
     fetch(SIGNS).then(gunzip).then(doc => (signs = doc.signs || []))
       .catch(err => console.warn("Newton sign names not loaded; sign boards stay plain.", err)),

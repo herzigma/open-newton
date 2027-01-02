@@ -10,12 +10,15 @@ trees and awnings. Where a traced sidewalk runs along at least two fifths of a s
 tracing has it. Elsewhere its place is an estimate: along the curb in front of shops and offices, and behind 3 ft of
 grass, or less where the lot line leaves less room, on other streets. The width is always the Road Inventory's.
 
-A side is left alone where OpenStreetMap maps a sidewalk already or its street tag says there is none.
+A side is left alone where OpenStreetMap maps a sidewalk already or its street tag says there is none. The City has walked
+its streets and listed each sidewalk, what it is made of, and whether grass lies between it and the curb. Where its survey
+has a line, that decides whether a sidewalk is drawn, with 3 ft of grass or against the curb.
 
 `fronts` is the ground between the curb and a shop's lot line, which the Walk paves. That is illustration.
 """
 import json
 import math
+from collections import Counter
 
 import numpy as np
 import shapely
@@ -23,6 +26,7 @@ import shapely
 from newton_streets import OSM_OUT, common, sources
 from newton_walk import OUT
 
+SURVEY = sources.LIVE_DIR / "sidewalk-survey.geojson"
 STEP, REACH = 200, 900                      # tenths of a foot: between casts, and how far one looks
 LOT_REACH, GRASS, IN = 400, 30, 10          # how far past the curb a lot line is looked for; the strip of grass; clear of the lot line
 NEAR, TURN = 400, math.cos(math.radians(30))  # a state road this close and this parallel is the same street
@@ -156,8 +160,36 @@ def runs(on, least=3):
     return out
 
 
-def build(pavement, mapped):
-    """pavement: polygons. mapped: the OpenStreetMap sidewalk strips, uncut.
+def survey():
+    """The City's survey of its sidewalks: (lines a foot wide in tenths, there or missing, grass strip or not, material)."""
+    proj, lines, there, grass, made = common.Projector(), [], [], [], []
+    for f in json.loads(SURVEY.read_text(encoding="utf-8"))["features"]:
+        p, g = f["properties"], f["geometry"]
+        for part in [] if not g else [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]:
+            flat = proj.flat([tuple(q[:2]) for q in part])
+            if len(flat) >= 4:
+                lines.append(shapely.LineString(np.reshape(flat, (-1, 2))).buffer(5, cap_style="flat"))
+                there.append(p["condition"] != "Missing" and p["sdwlk_mat"] != "Gravel")
+                grass.append(p["grass_strp"] == "Yes")
+                made.append({"Asphalt": "asphalt", "Brick": "bricks", "Pavers": "paving_stones", "Concrete": "concrete"}.get(p["sdwlk_mat"], ""))
+    return np.asarray(lines, dtype=object), np.asarray(there), np.asarray(grass), made
+
+
+def surfaces(strips, looked):
+    """The material the survey gives for most of the length beside each strip, or ''."""
+    lines, there, _, made = looked
+    tree, out = shapely.STRtree(lines), []
+    for g in strips:
+        votes = Counter()
+        for k in tree.query(g.buffer(50), predicate="intersects"):
+            if there[k]:
+                votes[made[k]] += lines[k].intersection(g.buffer(50)).area
+        out.append(votes.most_common(1)[0][0] if votes else "")
+    return out
+
+
+def build(pavement, mapped, looked):
+    """pavement: polygons. mapped: the OpenStreetMap sidewalk strips, uncut. looked: what `survey` returns.
     Returns (walks, fronts, tally): walks [[way id and side, width ft, strip]], fronts [polygon]."""
     pave = shapely.STRtree(pavement)
     roads, widths = state_roads()
@@ -169,10 +201,12 @@ def build(pavement, mapped):
              and f["tags"].get("highway") in ("footway", "path", "cycleway") for g in f["g"] if len(g) >= 4]
     known = np.asarray(list(mapped) + paths, dtype=object)
     known_tree = shapely.STRtree(known)
+    lines, there, grass, _ = looked
+    line_tree = shapely.STRtree(lines)
     seen = traced()
     seen_tree = shapely.STRtree(seen)
     centres = common.read_gz(OUT / "ground/centrelines.json.gz")["ways"]
-    walks, fronts, tally = [], [], dict(traced=0.0, estimated=0.0, mapped=0.0, none=0.0, unknown=0.0)
+    walks, fronts, tally = [], [], dict(traced=0.0, estimated=0.0, mapped=0.0, none=0.0, unknown=0.0, city_says_no=0.0, city_says_yes=0.0)
     for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"]:
         if f["kind"] != "line" or f["tags"].get("highway") not in STREETS or f["tags"].get("tunnel") == "yes" \
                 or f["tags"].get("bridge", "no") != "no":          # a bridge's sidewalks are part of its deck
@@ -227,6 +261,19 @@ def build(pavement, mapped):
                 elif says[side] == 1:
                     wide[wide <= 0] = 5
                 step = line.length / (len(at) - 1) / 52800
+                # The City walked its sidewalks: where its survey has a line, it decides whether there is one.
+                close = np.zeros(len(at), bool)
+                for i, s in enumerate(spans(line_tree, lines, rays)):
+                    hit = next((q for q in s if c[i] - 60 < q[0] < c[i] + 200), None) if ok[i] else None
+                    if hit is None:
+                        continue
+                    if not there[hit[2]]:
+                        tally["city_says_no"] += (wide[i] > 0 and not held[i]) * step
+                        wide[i] = 0
+                    elif wide[i] <= 0 and says[side] != 0:
+                        tally["city_says_yes"] += (not held[i]) * step
+                        wide[i] = 5
+                    close[i] = there[hit[2]] and not grass[hit[2]]
                 tally["mapped"] += held.sum() * step
                 tally["none"] += (~held & (wide == 0)).sum() * step
                 tally["unknown"] += (~held & (wide < 0)).sum() * step
@@ -242,7 +289,7 @@ def build(pavement, mapped):
                 for i, j in runs([bool(o and w > 0 and not h) for o, w, h in zip(ok, wide, held)]):
                     w = min(10.0, max(3.0, float(np.median(wide[i:j + 1][wide[i:j + 1] > 0]))))
                     found = np.isfinite(middle[i:j + 1]).mean() >= 0.4
-                    lead = np.where(shops, 0, np.clip(gap - IN - w * 10, 0, GRASS))
+                    lead = np.where(shops | close, 0, np.clip(gap - IN - w * 10, 0, GRASS))
                     if found:
                         here = steady(middle[i:j + 1], 4)
                         lead[i:j + 1] = np.maximum(0, np.where(np.isfinite(here), here, np.nanmedian(here)) - w * 5)

@@ -592,12 +592,12 @@ function kerbOffset(walks, e, x, y, nx, ny) {
  * the lot was rebuilt, or the lamp hangs on a bridge over the road, `deck`), and it is left out.
  */
 export const POLE_OFF = 15;
-export function recordedPoles(g, features, {paved = null, deck = () => false} = {}) {
+export function recordedPoles(g, features, {paved = null, deck = () => false, drive = null} = {}) {
   const cells = new Map(), at = v => Math.floor(v / 200);
   for (const f of features) {
     const x = f.g[0][0] / 10, y = f.g[0][1] / 10, key = at(x) + "," + at(y);
     if (!cells.has(key)) cells.set(key, []);
-    cells.get(key).push({x, y, u: 0, v: 0, kind: f.p.TYPE === "SL" ? "davit" : "utility", lit: f.p.LUMENS > 0 || f.p.TYPE === "SL", edge: null});
+    cells.get(key).push({x, y, u: 0, v: 0, kind: {SL: "davit", GAS: "gas", POST: "post"}[f.p.TYPE] || "utility", lit: f.p.LUMENS > 0 || f.p.TYPE === "SL", edge: null});
   }
   const face = l => {
     if (l.u || l.v || l.gone) return l;
@@ -609,6 +609,8 @@ export function recordedPoles(g, features, {paved = null, deck = () => false} = 
       }
       [l.x, l.y] = spot;
     }
+    // A point a few feet into a driveway is a pole beside it.
+    if (drive && drive(l.x, l.y)) [l.x, l.y] = nearestClear(l.x, l.y, (x, y) => drive(x, y) || !!paved && paved(x, y), 9) || [l.x, l.y];
     const hit = nearestEdge(g, l.x, l.y, 90);
     const dx = hit ? hit.x - l.x : 1, dy = hit ? hit.y - l.y : 0, d = Math.hypot(dx, dy) || 1;
     l.u = dx / d;

@@ -7,7 +7,7 @@ stop signs.
 The City's pavement edges carry the parking rule posted on about 130 miles of curb: no parking, a time limit, a permit, a
 meter. Everywhere else the general rules hold (720 CMR 9.03 and M.G.L. c. 89): a car stands at the right-hand curb, or at
 either curb of a one-way street, and never within 20 ft of a corner or a crosswalk, 10 ft of a hydrant, 30 ft of a stop sign,
-at a bus stop, across a mapped driveway, or where it would leave less than 10 ft of road to drive in. The cars are
+at a bus stop, across a driveway, or where it would leave less than 10 ft of road to drive in. The cars are
 illustration. How many spaces hold one was counted by eye on the state's aerial photographs of spring 2025 (`FILL`).
 
 rules   the City's wording, with the hours each forbids parking: [text, [[days, from hour, to hour], ...]]. days: 0 every day,
@@ -31,7 +31,9 @@ from newton_walk import OUT, SCHEMA
 
 FILE = OUT / "ground/curbs.json.gz"
 KINDS = ("metered", "limited", "permit", "side street", "main street")
-FILL = (0.6, 0.1, 0.04, 0.04, 0.02)     # cars seen in about 750 spaces at 80 places
+# Cars seen in about 750 spaces at 80 places were 60, 10, 4, 4 and 2 in a hundred. A third of those spaces on side streets lay
+# across a driveway not mapped then, so the spaces that are left hold the same cars at these shares.
+FILL = (0.65, 0.13, 0.053, 0.061, 0.027)
 HALF, WIDE, GAP = 8.5, 3.3, 0.6         # ft: half a car's length and width, and from its side to the curb
 STEP = 22
 NEVER = re.compile(r"^(No Parking|No Parking on Street Corner|No Parking Here to Corner|No Standing|No Parking When .*|Private Way|Bus Parking.*"
@@ -125,6 +127,8 @@ def spaces(every=False):
     by_closed = shapely.STRtree(closed)
     metered = points(read("parking-spaces"), lambda f: f["p"]["KIND"] == "Street" and f["p"].get("PERMIT") != "Handicapped")
     by_meter = shapely.STRtree(metered)
+    drives = OUT / "ground/driveways.json.gz"                   # where driveways meet the curb (newton_aerial)
+    by_mouth = shapely.STRtree([shapely.LineString([(a / 10, b / 10), (c / 10, d / 10)]) for a, b, c, d in common.read_gz(drives)["mouths"]] if drives.is_file() else [])
     rows, rules, out = [], {}, Counter()
 
     def place(p, dx, dy, rule, n, meter=False):
@@ -173,7 +177,7 @@ def spaces(every=False):
                 return out.update([what])
             if meter:
                 break
-        if not meter and len(by_service.query(body.buffer(6), predicate="intersects")):
+        if not meter and (len(by_service.query(body.buffer(6), predicate="intersects")) or len(by_mouth.query(body.buffer(2), predicate="intersects"))):
             return out.update(["driveway"])
         if rule:
             rules.setdefault(rule, len(rules))

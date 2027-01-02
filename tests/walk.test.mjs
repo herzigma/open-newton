@@ -3,21 +3,23 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {gunzipSync} from "node:zlib";
-import {COMMERCIAL, frontSegments, frontsTable, frontWall, gambrelAt, joinedTo, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
+import {COMMERCIAL, frontSegments, frontsTable, frontWall, gambrelAt, joinedTo, photoTint, plan, shapeTable, streetIndex, streetWalls} from "../newton/walk/src/fronts.mjs";
 import {bridgeMeshes, design, openings} from "../newton/walk/src/bridges.mjs";
 import {landmarkMeshes, landmarkOf, setLandmarks} from "../newton/walk/src/landmarks.mjs";
 import {joinCells} from "../newton/walk/src/data.mjs";
 import {gradesTable, heightTable, inRings, terrain} from "../newton/walk/src/geo.mjs";
-import {clearOf, polygonTest, settle} from "../newton/walk/src/green-plan.mjs";
+import {clearOf, lidarForm, polygonTest, settle} from "../newton/walk/src/green-plan.mjs";
 import {boxOf, groundMesh} from "../newton/walk/src/meshes.mjs";
 import {shellMeshes} from "../newton/walk/src/shell.mjs";
 import {along, driveGraph, furniturePlan, levelAlong, lotPlan, measure, onRoad, parkingLines, polygonIndex, recordedPoles, signalPhase, signalPlan, stallPlan, stopPlan} from "../newton/walk/src/life-streets.mjs";
 import {thingModel} from "../newton/walk/src/play.mjs";
+import {bays, guardModel, thingModel as detailModel} from "../newton/walk/src/details.mjs";
+import {ANIMALS, animalParts} from "../newton/walk/src/wildlife.mjs";
 import {norm, rankSpots} from "../newton/walk/src/search.mjs";
-import {atHour, clockAt, hourly, hourShare, overnightBan, taken} from "../newton/walk/src/traffic.mjs";
+import {atHour, clockAt, hourly, hourName, hourShare, overnightBan, taken} from "../newton/walk/src/traffic.mjs";
 import {turkeyParts} from "../newton/walk/src/turkeys.mjs";
 import {crossIndex, trafficLine, whereAt} from "../newton/walk/src/where.mjs";
-import {streetSection} from "../newton/walk/src/streets.mjs";
+import {cutLine, streetSection} from "../newton/walk/src/streets.mjs";
 import {roadWidth} from "../newton/walk/src/style.mjs";
 import {project, unproject} from "../newton/walk/src/vehicles.mjs";
 import {VIEWS} from "../newton/walk/src/views.mjs";
@@ -317,6 +319,13 @@ test("cars park and drive by the hour and by the City's signs", () => {
   const [east, west] = hourly(row, t, atHour(8.5), 1);
   assert.ok(east > 1.3 * west, "toward Boston in the morning");
   assert.ok(Math.abs(hourly(row, t, atHour(8.5), 1, 1)[0] - east) < 1, "one side of a divided road has its own half");
+  // Weekends and the Turnpike follow the state's counters.
+  const day = (r, from) => Array.from({length: 24}, (_, h) => hourly(r, t, atHour(from + h + 0.5), 1).reduce((a, b) => a + b)).reduce((a, b) => a + b);
+  assert.ok(day(row, 48) < 0.85 * day(row, 0) && day(row, 24) < day(row, 0), "a Sunday is quieter than a weekday");
+  assert.ok(sum(24 + 8) < 0.6 * sum(8) && sum(24 + 12.5) > sum(12.5), "a Saturday starts late");
+  const pike = Object.values(t.ways).find(r => r[5] === 1);
+  assert.ok(hourly(pike, t, atHour(6), 1, 1)[0] > 1.5 * hourly(pike, t, atHour(6), -1, 1)[0], "the Turnpike runs toward Boston before seven");
+  assert.equal(hourName(36), "noon on a Saturday");
   // No two groups of a signal are ever green together.
   for (const n of [2, 3]) for (let s = 0; s < 28 * n; s += 0.5) assert.ok(Array.from({length: n}, (_, g) => signalPhase(g, s, 0, n)).filter(p => p !== "red").length <= 1);
 });
@@ -348,6 +357,35 @@ test("every net, hoop and swing can be drawn, and so can a turkey", async t => {
   }
   for (const tom of [false, true]) for (const [name, g] of Object.entries(turkeyParts(THREE, tom))) if (name !== "size") sound(g);
   assert.ok(play.things.filter(q => q[0] === "net").length > 110 && play.things.filter(q => q[0] === "hoop").length > 50);
+});
+
+test("fences, benches and animals can be drawn, and a curb stops at a driveway", async t => {
+  // cuts: pairs of distances along the line, in tenths.
+  const line = [0, 0, 1000, 0, 1000, 1000];
+  assert.deepEqual(cutLine(line, undefined), [line]);
+  assert.deepEqual(cutLine(line, [200, 300]), [[0, 0, 200, 0], [300, 0, 1000, 0, 1000, 1000]]);
+  assert.deepEqual(cutLine(line, [0, 100, 900, 1100]), [[100, 0, 900, 0], [1000, 100, 1000, 1000]]);
+  assert.deepEqual(cutLine(line, [1500, 2000]), [[0, 0, 1000, 0, 1000, 500]]);
+  // A roof keeps its hue, and the middling grey of the photographs is the middling grey drawn.
+  const [r, g, b] = photoTint([150, 90, 70]);
+  assert.ok(r > g && g > b && Math.abs(photoTint([112, 112, 112])[1] - 0.52) < 1e-9);
+  assert.equal(lidarForm({x: 0, y: 0, h: 60, w: 40, evergreen: true}), "cone");
+  const d = load("walk/ground/details.json.gz"), list = bays(d.fences.reduce((a, f) => (f.length > a.length ? f : a)).slice(2));
+  assert.ok(list.every((q, i) => Math.hypot(q[2] - q[0], q[3] - q[1]) < 16 && (!i || Math.hypot(q[0] - list[i - 1][2], q[1] - list[i - 1][3]) < 0.01)));
+  const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
+  if (!THREE) return t.skip("needs npm ci --prefix viewer");
+  const sound = g => assert.ok(g.attributes.position.array.every(Number.isFinite) && g.attributes.position.count > 2);
+  for (const kind of d.thing_kinds) if (kind !== "mural") {
+    const parts = detailModel(THREE, kind, 5, "15 Somewhere");
+    assert.ok(parts.length, `nothing to a ${kind}`);
+    parts.forEach(sound);
+  }
+  guardModel(THREE).forEach(sound);
+  for (const kind of Object.keys(ANIMALS)) {
+    const {body, head} = animalParts(THREE, kind);
+    sound(body), sound(head);
+  }
+  assert.deepEqual(Object.keys(load("walk/wildlife.json.gz").cells).filter(k => k !== "turkey").sort(), Object.keys(ANIMALS).sort());
 });
 
 // ---- roads, tracks and bridges at their own heights ----

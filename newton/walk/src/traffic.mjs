@@ -2,12 +2,12 @@
 // which curbs a car may stand at then. Pure rules; life.mjs draws from them.
 //
 // The volumes are MassDOT's 2024 estimates of vehicles a day, and the hours are a 24-hour count on two Newton streets
-// (newton_walk/traffic.py says which). The parking rules are the City's, curb by curb (newton_walk/curbs.py). Which
+// (newton_walk/traffic.py says which); weekends and the highways follow the state's permanent counters. The parking rules are the City's, curb by curb (newton_walk/curbs.py). Which
 // car passes, and which space is taken, is illustration.
 //
 // Interface:
 //   clockAt(date) -> {day, hour, month, date}   Newton's own time; day 0 is Sunday, hour runs 0 to 24
-//   atHour(hour) -> the same for a weekday in spring, when a visitor picks the hour
+//   atHour(hour) -> the same for a weekday in spring, when a visitor picks the hour; 24 to 48 is a Saturday, 48 to 72 a Sunday
 //   hourShare(hours, k, hour)                   the share of a day's vehicles in that hour on a street whose busiest has k %
 //   hourly(row, table, when, dx, oneway)        vehicles an hour [along the street, against it]
 //   mph(tags)                                   the speed limit, or the usual one for the kind of street
@@ -21,9 +21,10 @@ export function clockAt(now = new Date()) {
     hour: "numeric", minute: "numeric", hourCycle: "h23"}).formatToParts(now).map(q => [q.type, q.value]));
   return {day: DAYS.indexOf(p.weekday), hour: +p.hour + +p.minute / 60, month: +p.month, date: +p.day, now: true};
 }
-export const atHour = hour => ({day: 3, hour, month: 5, date: 12, now: false});
-/** "5:30 pm", "noon" */
+export const atHour = hour => ({day: [3, 6, 0][Math.floor(hour / 24)] ?? 3, hour: hour % 24, month: 5, date: 12, now: false});
+/** "5:30 pm", "noon", "noon on a Saturday" */
 export const hourName = h => {
+  if (h >= 24) return hourName(h % 24) + (h < 48 ? " on a Saturday" : " on a Sunday");
   if (h === 12 || h === 0) return h ? "noon" : "midnight";
   const m = Math.round((h % 1) * 60), t = Math.floor(h) % 24;
   return (t % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (t < 12 ? " am" : " pm");
@@ -50,17 +51,29 @@ function power(hours, k) {
 }
 export function hourShare(hours, k, hour) {
   const day = k ? power(hours, k) : power(hours, 9);
-  // Between the middles of two hours, a little of each.
-  const h = (((hour - 0.5) % 24) + 24) % 24, i = Math.floor(h), t = h - i;
-  return day[i] * (1 - t) + day[(i + 1) % 24] * t;
+  return between(day, hour);
 }
 
+/** A day's list of 24 at any time of day: between the middles of two hours, a little of each. */
+const between = (list, hour) => {
+  const h = (((hour - 0.5) % 24) + 24) % 24, i = Math.floor(h), t = h - i;
+  return list[i] * (1 - t) + list[(i + 1) % 24] * t;
+};
+
 /**
- * row: [vehicles a day, K, D, trucks, basis] of traffic.json.gz. dx: how far east the street runs, -1 to 1. The state
+ * row: [vehicles a day, K, D, trucks, basis, road] of traffic.json.gz. dx: how far east the street runs, -1 to 1. The state
  * counts both carriageways of a divided highway together, so one of them (oneway, with a D under 100) has its half.
  */
 export function hourly(row, table, when, dx = 0, oneway = 0) {
-  const all = row[0] * hourShare(table.hours, row[1], when.hour), d = row[2] || 55;
+  const d = row[2] || 55, kind = when.day === 6 ? "saturday" : when.day === 0 ? "sunday" : "weekday", road = table.roads && table.roads[row[5] || 0];
+  const own = road && (row[5] || kind !== "weekday") ? table.days[road][kind] : null;
+  // The Turnpike and Route 128 have counters of their own, and a city street's weekend is that of the state's main roads.
+  if (own) {
+    const all = row[0] * between(own.share, when.hour) / 10000, east = row[5] === 1 ? between(own.toward, when.hour) / 100 : 0.5;
+    if (oneway) return d >= 100 ? [all, 0] : [all * (row[5] === 1 ? (dx * oneway > 0 ? east : 1 - east) : 0.5), 0];
+    return [all / 2, all / 2];
+  }
+  const all = row[0] * hourShare(table.hours, row[1], when.hour) * (table.weekday || 1);
   const lean = (d >= 100 ? 0 : (d - 50) / 100) * (table.lean[Math.floor(when.hour) % 24] / 100) * dx;
   if (oneway) return d >= 100 ? [all, 0] : [all * (0.5 + lean * oneway), 0];
   return [all * (0.5 + lean), all * (0.5 - lean)];

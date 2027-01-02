@@ -8,7 +8,9 @@ pavement.json.gz   The City of Newton's street pavement polygons, cut into 500 f
 sidewalks.json.gz  walks: OpenStreetMap sidewalk lines as strips, with the part over the City pavement cut away.
                    The strip width is 5 ft unless OpenStreetMap gives one, which is illustration. state: strips
                    for street sides OpenStreetMap maps no sidewalk on, at the width the MassDOT Road Inventory
-                   records, placed where MassDOT traced one from aerial photos, else by estimate. fronts: the ground
+                   records, placed where MassDOT traced one from aerial photos, else by estimate. Where the City's own
+                   survey of its sidewalks has the street, it decides whether there is one, what it is made of (the last
+                   item) and whether grass lies between it and the curb. fronts: the ground
                    between the curb and a shop's lot, paved in the Walk, which is illustration. This file is
                    derived from OpenStreetMap, so it is offered under the ODbL.
 beyond.json.gz     cells: the streets past the city line, as OpenStreetMap maps them, widened (newton_walk.beyond) and cut
@@ -70,6 +72,15 @@ def unholed(geom):
         else:
             out.append(g)
     return out
+
+
+def tilted(mouth):
+    """The sloping ground at a driveway's mouth, in tenths: 3 ft in from the curb, on the left of it."""
+    import shapely
+    ax, ay, bx, by = mouth
+    n = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 or 1
+    u, v = -(by - ay) / n * 30, (bx - ax) / n * 30
+    return shapely.Polygon([(ax, ay), (bx, by), (bx + u, by + v), (ax + u, ay + v)])
 
 
 def banks(near):
@@ -163,9 +174,13 @@ def build():
         schema=SCHEMA, what=__doc__.split("pavement.json.gz   ")[1].split("sidewalks.json.gz")[0].replace("\n                  ", ""),
         credit=CITY_CREDIT, notice=CITY_NOTICE, url=f"{sources.CITY_REPO}/blob/{sources.CITY_COMMIT}/{SOURCE}",
         source_sha256=common.sha256_file(path), cell=CELL, count=len(cells), cells=cells))
+    # A sidewalk along the curb gives way to the first 3 ft of a driveway, which slope (newton_aerial/driveways.py).
+    drives = OUT / "ground/driveways.json.gz"
+    slopes = [s for m in common.read_gz(drives)["mouths"] for s in [tilted(m)]] if drives.is_file() else []
     parts = np.asarray([shapely.Polygon(*(lambda r: (r[0], r[1:]))([np.reshape(q, (-1, 2)) for q in p]))
                         for _, _, polys in cells for p in polys], dtype=object)
     parts = shapely.make_valid(parts)
+    bare, parts = parts, np.asarray([*parts, *slopes], dtype=object)
     tree = shapely.STRtree(parts)
     walks, whole = [], []
     for f in common.read_gz(OSM_OUT / "sidewalks.json.gz")["features"]:
@@ -192,7 +207,8 @@ def build():
         if polys:
             walks.append([f["id"], f["tags"].get("surface", ""), polys])
     # The sides OpenStreetMap leaves out, from the state's widths, each clear of the pavement and of the strips before it.
-    added, fronts, miles = unmapped.build(parts, whole)
+    looked = unmapped.survey()
+    added, fronts, miles = unmapped.build(bare, whole, looked)
     laid = np.asarray(whole + [g for _, _, g in added], dtype=object)
     spans = shapely.union_all([ring for kind, ring, _ in decks if kind in ("road", "fast")])
     shapely.prepare(spans)
@@ -204,11 +220,16 @@ def build():
         cut = [*parts[near], *laid[over[over < before]]]
         return shapely.make_valid(g.difference(shapely.union_all(cut)) if cut else g)
 
+    # What each is made of: OpenStreetMap's word, else the City survey's.
+    ids = {id_ for id_, _, _ in walks}
+    uncut = {f["id"]: g for f, g in zip((f for f in common.read_gz(OSM_OUT / "sidewalks.json.gz")["features"] if f["kind"] == "line"), whole) if f["id"] in ids}
+    for row, made in zip(walks, unmapped.surfaces([uncut[r[0]] for r in walks], looked)):
+        row[1] = row[1] or made
     state = []
     for k, (way, width, g) in enumerate(added):
         polys = polygons(shapely.MultiPolygon(unholed(clear(g, len(whole) + k))), 1000)
         if polys:
-            state.append([way, width, polys])
+            state.append([way, width, polys, unmapped.surfaces([g], looked)[0]])
     paved = polygons(shapely.MultiPolygon([q for g in shapely.get_parts(shapely.union_all(fronts)) for q in unholed(clear(g, len(laid)))]), 1000)
     common.write_gz(SIDEWALKS, common.header(
         schema=SCHEMA, what=__doc__.split("sidewalks.json.gz  ")[1].strip().replace("\n                  ", ""), notice=OSM_NOTICE,

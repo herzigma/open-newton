@@ -18,7 +18,7 @@ import {paintTile} from "./paint.mjs";
 import {groundMesh, overlayMeshes} from "./meshes.mjs";
 import {inRings, tileKey, tilesNear} from "./geo.mjs";
 import {viewerTerrain} from "./data.mjs";
-import {cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
+import {convex, cutterIndex, edgeGrid, offRoadSteps, ringArea} from "./streets.mjs";
 
 const STRIDE = 155; // ft the walker may move before the block is rebuilt, as in viewer/walk-visibility.mjs
 // ft the water lies below the surrounding ground behind its stone bank (illustration). The lidar
@@ -120,7 +120,7 @@ export function createGround(ctx) {
   // asphalt, concrete), and leaves out the parcel lines the block does not draw, so the ground does not
   // change colour where the block ends.
   const FAR = {"osm:parks": "#668748", "city:parks-rec": "#668748", "city:open-space": "#62834a", "city:cemeteries": "#6b8a4e",
-    "city:recreation": "#6f8d50", "osm:streets": "#5b5d61", "city:pavement": "#5b5d61", "osm:beyond": "#5b5d61", "city:parking-lots": "#5b5d61",
+    "city:recreation": "#6f8d50", "osm:streets": "#5b5d61", "city:pavement": "#5b5d61", "osm:beyond": "#5b5d61", "city:parking-lots": "#5b5d61", "city:driveways": "#63656a",
     "osm:sidewalk-areas": "#b7b1a4", "osm:paths": "#8f8a80", "osm:crossings-line": "#dcd8cc"};
   let far = null;
   const farStyle = st => {
@@ -280,7 +280,8 @@ export function createGround(ctx) {
     const roads = s.fitRoads ? s.fitRoads(x, y, r) : s.roads;
     const pads = nearOf(s.paintPads || []);
     yield;
-    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris]);
+    const slopes = nearOf(s.apronSlopes || []);
+    const cutters = yield* cutterIndex([...roads, ...pads, ...wetTris, ...poolTris, ...slopes]);
     // A slightly lower continuous lawn closes the gaps between the mapped pieces and the yards. It is
     // laid in 100 ft squares cut back from the carriageway and the water: the terrain drape samples
     // the lawn and the road at different points, and over a crowned or sloping street the lawn would
@@ -307,9 +308,10 @@ export function createGround(ctx) {
             if (len < 3) continue;
             // Shore beyond the block is left to the next block.
             if (Math.abs(ax / 10 - x) > a || Math.abs(ay / 10 - y) > a) continue;
-            // Outward (land side) normal; an edge with water on both sides is a seam between outlines.
+            // Outward (land side) normal; an edge with water on both sides is a seam between outlines, or a sliver of
+            // nothing between two that do not quite meet.
             const nx = ((ccw ? 1 : -1) * (by - ay)) / len, ny = ((ccw ? -1 : 1) * (bx - ax)) / len;
-            if (shore.within((ax + bx) / 2 + nx * 15, (ay + by) / 2 + ny * 15) >= 0) continue;
+            if ([15, 45, 80].some(q => shore.within((ax + bx) / 2 + nx * q, (ay + by) / 2 + ny * q) >= 0)) continue;
             const a0 = ax / 10, b0 = ay / 10, c0 = bx / 10, d0 = by / 10;
             solid.quad([a0, b0, -WATER_FT - 0.4], [c0, d0, -WATER_FT - 0.4], [c0, d0, 0.05], [a0, b0, 0.05], bank);
             curb(solid, [ax, ay, bx, by]);
@@ -358,10 +360,21 @@ export function createGround(ctx) {
       const pts = flat(ring), hs = holes.map(flat), all = [...pts, ...hs.flat()];
       return triangulate(pts, hs).map(([i, j, k]) => [all[i].x, all[i].y, all[j].x, all[j].y, all[k].x, all[k].y]);
     };
+    // The City's pavement comes in large pieces that are not convex, which `cutters` passes over. A street between lots
+    // does not need them, but a private road through one (a campus, a row of condominiums) would lie under its lawn.
+    const bends = [];
+    for (const p of roads) {
+      if (p.length === 1 && convex(p[0])) continue;
+      for (const t of toTriangles(p[0], p.slice(1))) bends.push([t]);
+      if (ctx.get("pace").due()) yield;
+    }
+    const through = yield* cutterIndex(bends);
     const trim = function* (items) {
       const src = nearOf(items);
       yield;
-      return {src, cut: yield* offRoadSteps(src, cutters, 500, 4000, toTriangles)};
+      const first = yield* offRoadSteps(src, cutters, 500, 4000, toTriangles);
+      const cut = yield* offRoadSteps(first.map(c => c.poly), through, 500, 4000, toTriangles);
+      return {src, cut: cut.map(c => ({poly: c.poly, from: first[c.from].from}))};
     };
     const yardCut = yield* trim(yards), lotCut = yield* trim(lots), lawnCut = yield* trim(s.lawns);
     // Each yard a slightly different green (mowing, shade, care), so lot lines read on the lawn.
@@ -375,6 +388,17 @@ export function createGround(ctx) {
     yield* lay(roads, road, 0);
     yield* lay(s.paintPads || [], road, 0);
     yield* lay(s.drives, road, 0.33);
+    yield* lay(s.paving || [], walk, 0.335, white, s.pavingKinds);
+    // Their edges down to the street, for where one runs beside a private road the City maps no curb on.
+    const side = new THREE.Color(0x55575b);
+    for (const poly of [...nearOf(s.drives), ...nearOf(s.paving || [])]) {
+      for (const ring of poly) for (let k = 0; k < ring.length; k += 2) {
+        const j = (k + 2) % ring.length, ax = ring[k] / 10, ay = ring[k + 1] / 10, bx = ring[j] / 10, by = ring[j + 1] / 10;
+        solid.quad([ax, ay, -0.3], [bx, by, -0.3], [bx, by, 0.33], [ax, ay, 0.33], side);
+        solid.quad([bx, by, -0.3], [ax, ay, -0.3], [ax, ay, 0.33], [bx, by, 0.33], side);
+      }
+      if (++n % 60 === 0 || ctx.get("pace").due()) yield;
+    }
     yield* lay(s.gravel || [], walk, 0.335, white, null, KIND.loose);
     yield* lay(s.plazas || [], walk, 0.36, white, null, KIND.concrete);
     yield* lay(decks, walk, 0.37, white, null, KIND.concrete);
@@ -389,7 +413,7 @@ export function createGround(ctx) {
     // [ground r4] Driveway flares: the apron's kerb-side strip slopes from the dropped kerb up to the walk.
     near(s.apronSlopes || [], x, y, r, poly => {
       const ring = poly[0], d = poly.d, h = k => DROP + (0.39 - DROP) * (d[k] / 30);
-      walk.kind = KIND.concrete;
+      walk.kind = poly.kind ?? KIND.concrete;
       const base = [];
       for (let k = 0; k < ring.length; k += 2) base.push(walk.point(ring[k] / 10, ring[k + 1] / 10, h(k / 2), white));
       for (let k = 1; k + 1 < base.length; k++) walk.ix.push(base[0], base[k], base[k + 1]);

@@ -9,7 +9,7 @@
 // What is a record and what is illustration:
 //   walks     City sidewalk outlines (record). Without City: OpenStreetMap sidewalk lines widened to
 //             5 ft (the width is illustration).
-//   drives    City driveway outlines (record).
+//   drives    the City's parking lots (record), and the asphalt driveways seen in aerial photographs.
 //   markings  City paint lines (record) widened to 6 in (the width is illustration).
 //   lawns     OpenStreetMap parks and City park, open space, cemetery and recreation outlines.
 //   water     OpenStreetMap water areas and City ponds and Charles River outlines.
@@ -30,7 +30,7 @@
 //             outline (record of the surface); concrete otherwise (illustration).
 //   pathKinds per footpath: as walkKinds, plus 5 for dirt, gravel and other unpaved surfaces (from the
 //             OpenStreetMap surface tag; untagged paths are drawn as asphalt, illustration).
-//   gravel    City driveways typed UNPAVED (record), drawn as gravel.
+//   paving    driveways of concrete, brick and gravel, with pavingKinds as walkKinds.
 //   plazas    OpenStreetMap parks and pitches tagged with a paved surface, and the ground between the curb and a
 //             shop's lot (newton_walk/walks.py), drawn as paving.
 //   wells     a 4 ft square tree pit at each City tree that stands in a City sidewalk (the pit is
@@ -902,7 +902,9 @@ export function streetSection(layers, trees = []) {
   if (city) illustration.curbs = ILLUSTRATION.curbs;
   else illustration.walks = ILLUSTRATION.walksFromLines;
   const sidewalkLines = get("osm:sidewalks").filter(f => f.kind === "line");
-  const kindsOfWalks = () => city ? walkKinds(walks, sidewalkLines, walkGrid())
+  // What a sidewalk is made of: OpenStreetMap's word, else the City survey's (data/newton/walk/ground/sidewalks.json.gz).
+  const madeOf = k => surfaceKind((get("osm:sidewalk-areas")[k].tags || {}).surface, 0);
+  const kindsOfWalks = () => city ? walkKinds(walks, sidewalkLines, walkGrid()).map((k, i) => (k === 1 && [2, 3].includes(madeOf(i)) ? madeOf(i) : k))
     : sidewalkLines.flatMap(f => lines(f.g).flatMap(l => widen(l, 5).map(() => surfaceKind(f.tags.surface === "asphalt" || BRICK.test(f.tags.surface || "") ? f.tags.surface : null))));
   const footpaths = [], pathKinds = [];
   for (const f of get("osm:paths")) {
@@ -933,8 +935,15 @@ export function streetSection(layers, trees = []) {
   // Driveway aprons carry the walk across City driveways; their end edges get no kerb.
   let apr;
   let driveGrid;
-  const drivesGrid = () => (driveGrid ??= edgeGrid([...out.drives, ...out.gravel]));
-  const apronsOf = () => (apr ??= {polys: [], kerbs: [], skip: null, slopes: []}); // Newton maps no driveways
+  const drivesGrid = () => (driveGrid ??= edgeGrid([...out.drives, ...out.paving]));
+  // Driveways come from aerial photographs (newton_aerial/driveways.py), already carried over the sidewalk. Their first 3 ft
+  // slope up from a dropped curb. Asphalt ones are laid with the roads; concrete, brick and gravel with the walks.
+  const own = layers.driveways || {areas: [], green: [], mouths: [], cuts: {}};
+  const PAVING = [3, 1, 2, 5]; // newton_aerial/driveways.py KINDS as surface kinds
+  const apronsOf = () => (apr ??= {polys: [], kerbs: own.mouths, skip: null, slopes: own.mouths.map(([ax, ay, bx, by]) => {
+    const n = Math.hypot(bx - ax, by - ay) || 1, u = (-(by - ay) / n) * 30, v = ((bx - ax) / n) * 30;
+    return Object.assign([[ax, ay, bx, by, bx + u, by + v, ax + u, ay + v].map(Math.round)], {d: [0, 0, 30, 30]});
+  })});
   const ramps = () => {
     const ends = [];
     for (const f of cityCrosswalks)
@@ -963,7 +972,9 @@ export function streetSection(layers, trees = []) {
     roads,
     fitRoads,
     walks,
-    drives: areas(["city:parking-lots"]),
+    drives: [...areas(["city:parking-lots"]), ...own.areas.filter(a => a[0] === 0).map(a => a.slice(1))],
+    paving: own.areas.filter(a => a[0] !== 0).map(a => a.slice(1)),
+    pavingKinds: own.areas.filter(a => a[0] !== 0).map(a => PAVING[a[0]]),
     gravel: [],
     parking: [],
     footpaths,
@@ -971,7 +982,7 @@ export function streetSection(layers, trees = []) {
     plazas: [...areas(["osm:parks"], f => paved(f) && !court(f)), ...get("shop-fronts")],
     courts: areas(["osm:parks"], court),
     sand: areas(["osm:sand"]),
-    lawns: [...areas(["osm:parks"], f => !paved(f) && !court(f)), ...areas(["city:parks-rec", "city:open-space", "city:cemeteries", "city:recreation"])],
+    lawns: [...own.green, ...areas(["osm:parks"], f => !paved(f) && !court(f)), ...areas(["city:parks-rec", "city:open-space", "city:cemeteries", "city:recreation"])],
     islands: [],
     paths: streetGraph(get("osm:streets")),
     lights: [],
@@ -1005,7 +1016,8 @@ export function streetSection(layers, trees = []) {
   lazy(out, "laneMarks", () => painted().lanes); // the last laneMarks markings are OpenStreetMap lane paint
   lazy(out, "wells", pits);
   // The City's pavement edges are the kerb lines, but for those of a street on a bridge: its deck has its own.
-  lazy(out, "curbs", () => get("city:pavement-edges").flatMap(f => lines(f.g)).flatMap(l => offDecks(l, get("decks"))));
+  // None is drawn across a driveway, nor along an edge that has no street beside it.
+  lazy(out, "curbs", () => get("city:pavement-edges").flatMap((f, i) => lines(f.g).flatMap((l, k) => cutLine(l, own.cuts[i + ":" + k]))).flatMap(l => offDecks(l, get("decks"))));
   out.bands = [];
   lazy(out, "aprons", () => apronsOf().polys);
   lazy(out, "apronKerbs", () => apronsOf().kerbs);
@@ -1058,6 +1070,31 @@ export function offDecks(line, decks) {
     }
   }
   return out;
+}
+
+/** A line without the stretches of it in `cuts`, pairs of distances along it in order: [from, to, from, to, ...]. */
+export function cutLine(line, cuts) {
+  if (!cuts || !cuts.length) return [line];
+  const out = [];
+  let run = [line[0], line[1]], s = 0, c = 0, off = cuts[0] <= 0;
+  if (off) run = null;
+  for (let k = 2; k < line.length; k += 2) {
+    const ax = line[k - 2], ay = line[k - 1], bx = line[k], by = line[k + 1], L = Math.hypot(bx - ax, by - ay);
+    while (c < cuts.length && cuts[c + (off ? 1 : 0)] <= s + L) {
+      const t = L ? Math.max(0, (cuts[c + (off ? 1 : 0)] - s) / L) : 0, x = Math.round(ax + (bx - ax) * t), y = Math.round(ay + (by - ay) * t);
+      if (off) (run = [x, y]), (c += 2);
+      else {
+        run.push(x, y);
+        if (run.length >= 4) out.push(run);
+        run = null;
+      }
+      off = !off;
+    }
+    if (run) run.push(bx, by);
+    s += L;
+  }
+  if (run && run.length >= 4) out.push(run);
+  return out.filter(r => r.some((v, k) => k > 1 && v !== r[k % 2]));
 }
 
 /** Unit direction of the longest edge of a flat ring. */

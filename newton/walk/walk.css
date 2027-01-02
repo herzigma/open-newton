@@ -112,7 +112,8 @@ body[data-mode=geometry] #lightBar{display:none}
 #streetSign strong{font:700 20px/1.2 "Arial Narrow",Arial,sans-serif;letter-spacing:.2px;overflow-wrap:anywhere}
 #streetSign span{font-size:12.5px;line-height:1.35}
 #streetSign small{font-size:11.5px;line-height:1.4;color:#d8ece1}
-#streetSign span:empty,#streetSign small:empty{display:none}
+#streetSign em{font-size:11.5px;line-height:1.4;color:#ffe9b0;margin-top:2px}
+#streetSign span:empty,#streetSign small:empty,#streetSign em:empty{display:none}
 #nextPlace{background:var(--warm);border-radius:11px;padding:8px 12px}
 #nextPlace:hover{background:#f0c870}
 /* notice */
@@ -226,7 +227,7 @@ body:has(#display[open]) #geoKey,body:has(#info:not([hidden])) #geoKey{display:n
   #streetSign{padding:5px 11px 6px;text-align:left}
   #streetSign strong{font-size:16.5px}
   #streetSign span{font-size:11.5px}
-  #streetSign small{font-size:10.5px}
+  #streetSign small,#streetSign em{font-size:10.5px}
   #nav{bottom:calc(var(--foot,24px) + 8px)}
   #map{left:11px;bottom:calc(var(--foot,24px) + 74px);width:104px;height:104px}
   #junction{bottom:calc(var(--foot,24px) + 74px);right:10px;max-width:min(250px,calc(100vw - 132px))}

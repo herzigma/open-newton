@@ -9,8 +9,8 @@ import {treeForm} from "../../../viewer/tree-records.mjs";
 
 /** Distance budgets, as the Cambridge walk uses them (viewer/walk.js blockTrees). */
 export const BUDGET = {
-  desktop: {near: 85, distant: 300, reach: 520, shrubs: 160, shrubReach: 300},
-  phone: {near: 50, distant: 150, reach: 460, shrubs: 80, shrubReach: 220},
+  desktop: {near: 85, distant: 300, reach: 520, shrubs: 260, shrubReach: 300},
+  phone: {near: 50, distant: 150, reach: 460, shrubs: 110, shrubReach: 220},
 };
 /** The walker moves this far from the last centre before the trees are chosen again. */
 export const STRIDE = 110;
@@ -175,6 +175,24 @@ export function foundationShrubs(rings, x, y, budget, front) {
   }
   out.sort((a, b) => (a[0] - x) ** 2 + (a[1] - y) ** 2 - ((b[0] - x) ** 2 + (b[1] - y) ** 2));
   return out.slice(0, budget.shrubs).map(([px, py, w, h]) => ["shrub", px, -py, w, h]);
+}
+
+/**
+ * The hedges and evergreen shrubs seen from the air near (x, y), nearest first, in the same form. `doc` is
+ * data/newton/walk/green/shrubs.json.gz (newton_aerial/shrubs.py): where each stands and its size are measured. None is drawn much taller than wide.
+ */
+export function recordedShrubs(doc, x, y, budget) {
+  const r = budget.shrubReach, c = doc.cell_ft, out = [];
+  doc.at ??= new Map(doc.rows.map(q => [q[0] + "," + q[1], q]));
+  for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++)
+    for (let j = Math.floor((y - r) / c); j <= Math.floor((y + r) / c); j++) {
+      const q = doc.at.get(i + "," + j) || [];
+      for (let k = 2; k < q.length; k += 4) {
+        const px = i * c + q[k], py = j * c + q[k + 1];
+        if ((px - x) ** 2 + (py - y) ** 2 < r * r) out.push(["shrub", px, -py, q[k + 2] / 2, Math.min(q[k + 3] / 2, 0.7 * q[k + 2] + 1)]);
+      }
+    }
+  return out.sort((a, b) => (a[1] - x) ** 2 + (a[2] + y) ** 2 - ((b[1] - x) ** 2 + (b[2] + y) ** 2));
 }
 
 /** Distance (ft) from (x, y) to the nearest street centre line within r, or Infinity. */
@@ -458,17 +476,18 @@ export function roadPits(trees, streets) {
 // ---------- lidar crowns (round 2) ----------
 
 /** Rows of data/newton/walk/green/canopy.json.gz in feet: {x, y, h, w, city}. */
-export function canopyRows(doc) {
+export function canopyRows(doc, evergreen = "") {
   if (!doc || !Array.isArray(doc.rows)) return [];
-  return doc.rows.map(([e, n, h, w, city, clear]) => ({x: e / 10, y: n / 10, h: h / 10, w: w / 10, city, clear: clear == null ? 60 : clear / 10}));
+  return doc.rows.map(([e, n, h, w, city, clear], k) => ({x: e / 10, y: n / 10, h: h / 10, w: w / 10, city, clear: clear == null ? 60 : clear / 10, evergreen: evergreen[k] === "1"}));
 }
 
 /**
- * The illustrative habit of a lidar crown, which carries no species: a crown much narrower than it is
+ * The illustrative habit of a lidar crown, which carries no species. One that was green before the leaves came out is a conifer: a crown much narrower than it is
  * tall is drawn as a spire, the rest as one of three broadleaf habits chosen by position (so a crown
  * keeps its habit as the walker comes and goes).
  */
 export function lidarForm(c) {
+  if (c.evergreen) return "cone"; // green in the aerial photographs of March and April (newton_aerial/colors.py)
   if (c.w < 0.42 * c.h) return "spire";
   return ["", "rounded", "spreading", "", "vase"][Math.floor(hash2(c.x, c.y) * 5)];
 }

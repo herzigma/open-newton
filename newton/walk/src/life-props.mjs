@@ -84,6 +84,20 @@ export function lampModel(THREE, kind, detail = true) {
     if (detail) for (const h of [0.95, 12, 21]) parts.push(rod(THREE, [0, h, 0], [0, h + 0.18, 0], 0.42, 0.4, light, s));
     return {geometry: mergeGeometries(THREE, parts), head: [8.25, 26, 0], wire: null};
   }
+  if (kind === "gas" || kind === "post") {
+    // A gas lamp: a slim fluted post with a ladder bar and a glass lantern under a cap. Else a post with a round head.
+    const iron = 0x1f2a26, h = kind === "gas" ? 9.5 : 13;
+    parts.push(rod(THREE, [0, 0, 0], [0, 1.6, 0], 0.5, 0.3, iron, s), rod(THREE, [0, 1.6, 0], [0, h, 0], 0.2, 0.13, iron, s));
+    if (kind === "gas") {
+      parts.push(rod(THREE, [0, h - 0.7, -0.9], [0, h - 0.7, 0.9], 0.05, 0.05, iron, 4));
+      parts.push(rod(THREE, [0, h, 0], [0, h + 1.5, 0], 0.36, 0.62, 0xfbeecb, 6), rod(THREE, [0, h + 1.5, 0], [0, h + 2, 0], 0.72, 0.16, iron, 6), rod(THREE, [0, h + 2, 0], [0, h + 2.4, 0], 0.16, 0.08, iron, 6));
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3, c = Math.cos(a), d = Math.sin(a);
+        parts.push(rod(THREE, [c * 0.38, h, d * 0.38], [c * 0.64, h + 1.5, d * 0.64], 0.035, 0.035, iron, 4));
+      }
+    } else parts.push(blob(THREE, [0, h + 0.7, 0], [0.75, 0.85, 0.75], 0xfdf3d9, s), rod(THREE, [0, h + 1.4, 0], [0, h + 1.8, 0], 0.5, 0.1, iron, s));
+    return {geometry: mergeGeometries(THREE, parts), head: [0, h + 0.9, 0], wire: null};
+  }
   // Utility pole: weathered wood, crossarm across the street, three insulators, a cobra arm.
   const wood = 0x6e5a46, dark = 0x3c3a36, porcelain = 0xc9cfc8, grey = 0x8e9799;
   parts.push(rod(THREE, [0, 0, 0], [0, 33, 0], 0.55, 0.38, wood, s));
@@ -155,7 +169,7 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
   const kindOf = l => (l.kind !== "utility" ? l.kind : l.lit === false ? "bare" : "utility");
   const kinds = lamps.map(kindOf);
   const heads = [];
-  for (const kind of ["davit", "utility", "bare"]) {
+  for (const kind of ["davit", "utility", "bare", "gas", "post"]) {
     const list = lamps.filter((l, i) => kinds[i] === kind);
     if (!list.length) continue;
     const model = lampGeometry(THREE, kind, !phone);
@@ -168,10 +182,10 @@ export function lampMeshes(THREE, lamps, ground, phone = false, around = null) {
     });
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.name = kind === "davit" ? "street lamps" : "utility poles";
+    mesh.name = kind === "utility" || kind === "bare" ? "utility poles" : "street lamps";
     mesh.computeBoundingSphere();
     group.add(mesh);
-    if (kind === "davit") continue;
+    if (kind !== "utility" && kind !== "bare") continue;
     // Wires: the primary on the crossarm and the lower telecom cable, from each pole to the next.
     const pos = [];
     for (const a of list) {

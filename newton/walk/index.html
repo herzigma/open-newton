@@ -15,7 +15,7 @@
 <meta name="twitter:image" content="https://opennewton.org/newton/home/previews/walk.jpg">
 <link rel="icon" href="../home/mark.svg">
 <link rel="stylesheet" href="walk.css">
-<script defer src="app.js?v=83336b550900"></script>
+<script defer src="app.js?v=0dfe0e95e7fa"></script>
 </head>
 <body data-mode="illustrated">
 <canvas id="scene" tabindex="0" aria-label="Street-level 3D view of Newton. Drag to look. W A S D or the up and down arrows walk, the left and right arrows turn, Space starts and pauses Walk. Click a structure or the ground to read its record."></canvas>
@@ -65,6 +65,8 @@
             <option value="15">3 pm</option>
             <option value="17.5">5:30 pm</option>
             <option value="21">9 pm</option>
+            <option value="36">Saturday, noon</option>
+            <option value="58">Sunday, 10 am</option>
           </select></label>
         <p id="cars-note" class="small" role="status" hidden></p>
         <h3>Transit</h3>
@@ -78,7 +80,7 @@
         <details id="legend" class="legend">
           <summary>Legend and sources</summary>
           <ul id="legend-list"></ul>
-          <p class="small">Structures use MassGIS outlines; heights, roof slopes, and steeples come from USGS LiDAR flown in March 2021. The same survey measured the ground, tracks, and bridge decks; state and federal records fill in what a bridge is built of where it’s listed (the railings and finishing touches are drawn to look right). If a street or path isn’t drawn, it just isn’t mapped here, so don’t assume nothing’s there. Trees show the crowns that same survey spotted, so some aren’t there anymore. Transit lines and stations are approximate, and addresses are MassGIS parcel label points. Cars park by the curb rules on the City’s street map, and traffic follows MassDOT’s 2024 estimates, hour by hour. Place names in the search box come from OpenStreetMap contributors, the City, and the Overture Maps Foundation. <a href="../about/">How this was made</a>.</p>
+          <p class="small">Structures use MassGIS outlines; heights, roof slopes, and steeples come from USGS LiDAR flown in March 2021. The same survey measured the ground, tracks, and bridge decks; state and federal records fill in what a bridge is built of where it’s listed (the railings and finishing touches are drawn to look right). If a street or path isn’t drawn, it just isn’t mapped here, so don’t assume nothing’s there. Trees show the crowns that same survey spotted, so some aren’t there anymore. Transit lines and stations are approximate, and addresses are MassGIS parcel label points. Cars park by the curb rules on the City’s street map, and traffic follows MassDOT’s 2024 estimates, hour by hour. Weekends, the Pike, and Route 128 follow the state’s permanent counters. Driveways, roof colors, evergreens, and hedges are measured from MassGIS aerial photos taken in spring 2025. Fences, storm drains, and lamps are City records; bike stations come from Bluebikes, and animals turn up where people have logged them on iNaturalist. Place names in the search box come from OpenStreetMap contributors, the City, and the Overture Maps Foundation. <a href="../about/">How this was made</a>.</p>
           <p id="sources" class="small"></p>
         </details>
         <p id="status" class="small"></p>
@@ -87,7 +89,7 @@
   </div>
 </header>
 <div id="placeBar" hidden>
-  <div id="streetSign" hidden><strong></strong><span id="signWhere"></span><small id="signFlow"></small></div>
+  <div id="streetSign" hidden><strong></strong><span id="signWhere"></span><small id="signFlow"></small><em id="signNote"></em></div>
   <div class="card"><button id="nextPlace" type="button"></button></div>
 </div>
 <div id="notice" role="status" hidden></div>

@@ -1,0 +1,37 @@
+{
+ "what": "How the surfaces newton_aerial.paved finds compare with the 2017 study on blocks it was not trained on. overlap: shared area over the area of both. found: the share of the study's surface it finds. right: the share of what it finds that the study has. The study is eight years older than the photographs.",
+ "squares": 320,
+ "steps": 9000,
+ "classes": {
+  "pervious": {
+   "overlap": 0.836,
+   "found": 0.911,
+   "right": 0.911
+  },
+  "building": {
+   "overlap": 0.777,
+   "found": 0.888,
+   "right": 0.862
+  },
+  "driveway or parking": {
+   "overlap": 0.554,
+   "found": 0.758,
+   "right": 0.673
+  },
+  "walk": {
+   "overlap": 0.197,
+   "found": 0.473,
+   "right": 0.253
+  },
+  "other hard ground": {
+   "overlap": 0.23,
+   "found": 0.276,
+   "right": 0.581
+  },
+  "street": {
+   "overlap": 0.655,
+   "found": 0.695,
+   "right": 0.919
+  }
+ }
+}

@@ -47,7 +47,8 @@ def osm(new, old, path=sources.OSM_RAW, asked=sources.OSM_QUERY):
 def live(key, new, old):
     layer, fields = sources.LIVE[key]
     path = sources.LIVE_DIR / f"{key}.geojson"
-    base = f"{sources.LIVE_SERVER}{layer}/query"
+    server = layer if layer.startswith("https://") else sources.LIVE_SERVER + layer
+    base = f"{server}/query"
     if new or not path.is_file():
         feats, offset = [], 0
         while True:
@@ -69,7 +70,7 @@ def live(key, new, old):
     if old and old["sha256"] == digest:
         return old
     n = len(json.loads(path.read_text(encoding="utf-8"))["features"])
-    return dict(url=sources.LIVE_SERVER + layer, sha256=digest, retrieved=now(), count=n)
+    return dict(url=server, sha256=digest, retrieved=now(), count=n)
 
 
 def state(new, old, path, server, page_size, **ask):

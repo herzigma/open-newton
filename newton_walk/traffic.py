@@ -13,13 +13,20 @@ Engineers' average for a detached house (Trip Generation Manual, 11th edition, l
 
 How a day runs comes from data/newton/traffic-counts.csv: every vehicle that passed on Washington Street west of Walnut
 Street and on Walnut Street north of Washington Street on Thursday, November 19, 2015, hour by hour, in the traffic study
-for Washington Place (VHB, May 2016), which the City published in its Friday Packet of June 3, 2016.
+for Washington Place (VHB, May 2016), which the City published in its Friday Packet of June 3, 2016. Weekends, and every day
+on the Turnpike and Route 128, come from the state's permanent counters in 2025 (data/newton/traffic-counters.csv,
+newton_walk.counters).
 
 ways    OpenStreetMap way: [vehicles a day, K in percent, D in percent, trucks in tenths of a percent, basis]; basis is
-        an index into `bases`.
+        an index into `bases`. A sixth number, 1 or 2, is an index into `roads`: the Turnpike, Route 128.
 hours   the share of a day's vehicles in each hour from midnight, in hundredths of a percent.
 lean    how far the eastbound share of each hour leans from the westbound one, with 100 the lean of the hour from 8 in the
         morning: toward Boston at breakfast, away from it at supper.
+limits  OpenStreetMap way: the posted limit in miles an hour, from the City's map of posted speeds, for streets whose mappers
+        gave none.
+days    by road and then weekday, saturday and sunday: the share of an average day's vehicles in each hour, in hundredths of a
+        percent, and for the two highways the percent of them heading east or north. The weekday of `hours` adds up to one
+        day, so `weekday` says how much busier than the average day it is.
 """
 import argparse
 import csv
@@ -30,7 +37,8 @@ from collections import defaultdict
 from newton_streets import OSM_ATTRIBUTION, OSM_NOTICE, OSM_OUT, ROOT, common, sources
 from newton_walk import OUT, SCHEMA
 
-FILE, COUNTS = OUT / "traffic.json.gz", ROOT / "data/newton/traffic-counts.csv"
+FILE, COUNTS, COUNTERS = OUT / "traffic.json.gz", ROOT / "data/newton/traffic-counts.csv", ROOT / "data/newton/traffic-counters.csv"
+ROADS = ("main roads", "turnpike", "route 128")
 PLACEHOLDER = 1154          # what the inventory gives a street nobody counted
 TRIPS = 9.43                # a day, for a detached house
 BASES = ("MassDOT estimate for 2024", "MassDOT's figure for streets without a count", "homes on a dead end")
@@ -47,6 +55,18 @@ def day():
     lean = [v if 6 <= h < 22 else 0 for h, v in enumerate(lean)]
     most = lean[8]              # the hour from 8, the busiest of the morning
     return [round(10000 * v / sum(total)) for v in total], [max(-100, min(100, round(100 * v / most))) for v in lean]
+
+
+def week():
+    """{road: {day: [shares of an average day], ...}} from the permanent counters."""
+    out = {road: {} for road in ROADS}
+    with COUNTERS.open(encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            held = out[r["road"]].setdefault(r["day"], dict(share=[], toward=[]))
+            held["share"].append(int(r["share"]))
+            if r["toward"]:
+                held["toward"].append(int(r["toward"]))
+    return out
 
 
 def build():
@@ -103,14 +123,41 @@ def build():
             a = json.loads(max(seen, key=lambda k: (seen[k], k)))
             trucks = (a["Av_Pct_SUT"] or 0) + (a["Av_Pct_CT"] or 0)
             ways[f["id"]] = [a["AADT"], a["K_Factor"] or 0, a["D_Factor"] or 0, round(1000 * trucks / a["AADT"]), int(a["AADT"] == PLACEHOLDER)]
+            road = {"I 90": 1, "I 95": 2}.get((t.get("ref") or "").split(";")[0]) if kind == "highway" else None
+            if road:
+                ways[f["id"]].append(road)
 
     for way, trips in dead_ends(lines).items():
         if way in ways and ways[way][4] == 1 and trips < PLACEHOLDER:
             ways[way][0], ways[way][4] = max(10, round(trips)), 2
+    # Posted limits: what the City's line beside most of a street says.
+    proj, posted, limits = common.Projector(), [], {}
+    for f in json.loads((sources.LIVE_DIR / "posted-speed.geojson").read_text(encoding="utf-8"))["features"]:
+        v, g = f["properties"]["KAI_Speed"], f["geometry"]
+        for part in [] if not g or not v else [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]:
+            flat = proj.flat([tuple(q[:2]) for q in part])
+            if len(flat) >= 4:
+                posted.append((shapely.LineString(np.reshape(flat, (-1, 2)) / 10), v))
+    posted_tree, seen = shapely.STRtree([g for g, _ in posted]), defaultdict(lambda: defaultdict(int))
+    for way, t, g in lines:
+        if t.get("maxspeed"):
+            continue
+        for s in np.arange(min(20, g.length / 2), g.length, 40):
+            p, a, b = g.interpolate(s), g.interpolate(max(0, s - 6)), g.interpolate(min(g.length, s + 6))
+            for k in posted_tree.query(p.buffer(20), predicate="intersects"):
+                h, v = posted[k]
+                at_ = h.project(p)
+                c, d = h.interpolate(max(0, at_ - 6)), h.interpolate(min(h.length, at_ + 6))
+                if abs((b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y)) > 0.85 * math.dist((a.x, a.y), (b.x, b.y)) * math.dist((c.x, c.y), (d.x, d.y)):
+                    seen[way][v] += 1
+    for way, votes in seen.items():
+        limits[way] = max(votes, key=lambda v: (votes[v], -v))
     hours, lean = day()
+    days = week()
     common.write_gz(FILE, dict(
         schema=SCHEMA, what=__doc__.split("\n\n", 5)[5].strip(), source=sources.TRAFFIC_SERVER, retrieved=sources.register()["state_traffic"]["retrieved"][:10],
-        counts=COUNTS.relative_to(ROOT).as_posix(), attribution=OSM_ATTRIBUTION, license=OSM_NOTICE, bases=BASES, hours=hours, lean=lean, ways=ways))
+        counts=COUNTS.relative_to(ROOT).as_posix(), attribution=OSM_ATTRIBUTION, license=OSM_NOTICE, bases=BASES, hours=hours, lean=lean, roads=ROADS, days=days,
+        weekday=round(sum(days["main roads"]["weekday"]["share"]) / 10000, 3), limits=limits, ways=ways))
     check()
 
 
@@ -189,8 +236,12 @@ def check():
         raise SystemExit("FAIL traffic.json.gz: the hours do not add up to a day")
     if [*map(list, day())] != [d["hours"], d["lean"]]:
         raise SystemExit("FAIL traffic.json.gz and traffic-counts.csv tell different days")
-    if any(len(r) != 5 or not 0 < r[0] < 250000 or not 0 <= r[4] < len(BASES) for r in d["ways"].values()):
+    if d["days"] != week() or any(len(v["share"]) != 24 for road in d["days"].values() for v in road.values()):
+        raise SystemExit("FAIL traffic.json.gz and traffic-counters.csv tell different weeks")
+    if any(len(r) not in (5, 6) or not 0 < r[0] < 250000 or not 0 <= r[4] < len(BASES) for r in d["ways"].values()):
         raise SystemExit("FAIL traffic.json.gz: a street's row is out of range")
+    if any(not 10 <= v <= 65 for v in d["limits"].values()):
+        raise SystemExit("FAIL traffic.json.gz: a speed limit is out of range")
     n = [sum(r[4] == k for r in d["ways"].values()) for k in range(3)]
     print(f"{FILE.relative_to(ROOT).as_posix()}: {len(d['ways'])} streets ({n[0]} estimated by MassDOT, {n[1]} on its figure for uncounted streets, {n[2]} dead ends), {FILE.stat().st_size:,} bytes")
 

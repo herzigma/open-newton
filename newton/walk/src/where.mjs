@@ -59,10 +59,11 @@ export function whereAt(index, paths, street, x, y, yaw) {
 }
 
 const round = n => (n >= 20000 ? Math.round(n / 1000) * 1000 : n >= 1000 ? Math.round(n / 100) * 100 : n >= 30 ? Math.round(n / 10) * 10 : Math.max(1, Math.round(n)));
-/** The sign's small line about traffic, from life.mjs streetAt: {aday, now, basis, hour, live}. */
+/** The sign's small line about traffic, from life.mjs streetAt: {aday, now, basis, mph, hour, live}. */
 export function trafficLine(s, hourName) {
   if (!s) return "";
-  if (s.basis === 1) return "No traffic count on this street";
+  const limit = s.mph ? ` · ${s.mph} mph` : "";
+  if (s.basis === 1) return "No traffic count on this street" + limit;
   const n = round(s.now).toLocaleString("en-US");
-  return `About ${round(s.aday).toLocaleString("en-US")} vehicles a day, ${s.now < 1 ? "hardly any" : n} ${s.live ? "this hour" : "an hour at " + hourName(s.hour)}`;
+  return `About ${round(s.aday).toLocaleString("en-US")} vehicles a day, ${s.now < 1 ? "hardly any" : n} ${s.live ? "this hour" : "an hour at " + hourName(s.hour)}${limit}`;
 }

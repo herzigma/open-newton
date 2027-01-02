@@ -46,6 +46,84 @@
    "sha256": "f1e6477b4588bc871844097970eb03cc1d0d37a9b590cc76d54d0dd2ca4dffe0",
    "retrieved": "2026-12-28T18:24:00Z",
    "count": 2350
+  },
+  "buildings": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer/46",
+   "sha256": "f5f0840877339525f8082b5fdc717d32b4dabd12d00446b37f59a93953af6aa9",
+   "retrieved": "2027-01-02T02:35:39Z",
+   "count": 30086
+  },
+  "drains": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/311/MapServer/0",
+   "sha256": "63a61916bbfb23173a2b50d866097424340613187f2aed9b2eb97d3917103b40",
+   "retrieved": "2027-01-02T01:56:09Z",
+   "count": 13356
+  },
+  "street-lights": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/311/MapServer/1",
+   "sha256": "648440d0f2517e4177eb6f6243af67b96afeb0f61ad5ad906fcdf358e25046c6",
+   "retrieved": "2027-01-02T01:56:11Z",
+   "count": 8743
+  },
+  "crosswalks": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/SchoolBusStops/MapServer/3",
+   "sha256": "8bd05534c3dbfb2a00cb264074f0581ebbad23af373179e337d1784addcaa11e",
+   "retrieved": "2027-01-02T01:56:11Z",
+   "count": 1613
+  },
+  "crossing-guards": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/SchoolBusStops/MapServer/2",
+   "sha256": "42419458049df97bae222cb58ba21257159ff27bf2c789cd9a0bc1898c3fff2a",
+   "retrieved": "2027-01-02T01:56:11Z",
+   "count": 51
+  },
+  "fences": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/Basemap4Esri/MapServer/5",
+   "sha256": "98f91eba738108f6423a70d01ddbe4cc15a98f2c16b19c1e42dfa44b756355e0",
+   "retrieved": "2027-01-02T02:05:07Z",
+   "count": 1052
+  },
+  "docks": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/Basemap4Esri/MapServer/10",
+   "sha256": "fe11c0716fc9f819f13ed9add2d818bd1c10e4282cf214c2dfddc6c78941a587",
+   "retrieved": "2027-01-02T01:56:12Z",
+   "count": 18
+  },
+  "trail-points": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/TrailMaps/MapServer/74",
+   "sha256": "c43dc7899ebf7355b18c6a2710b0172e084dec74497f1dd3fed3b1788143f9a1",
+   "retrieved": "2027-01-02T01:56:12Z",
+   "count": 940
+  },
+  "trail-lines": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/TrailMaps/MapServer/33",
+   "sha256": "5d3dbf613963a6af18e324316634c82f7d74988864c6f2ba78c6fd0d81824f43",
+   "retrieved": "2027-01-02T01:56:12Z",
+   "count": 44
+  },
+  "signal-boxes": {
+   "url": "https://gisweb.newtonma.gov/server/rest/services/TrafficSignalBoxes/MapServer/1",
+   "sha256": "c9b2d88150b45b80709604cbe114e123a2f8f95325e87f4aa08f59c5b5772d9d",
+   "retrieved": "2027-01-02T01:56:13Z",
+   "count": 128
+  },
+  "sidewalk-survey": {
+   "url": "https://services2.arcgis.com/tzEm6xoZwL8UEMn8/arcgis/rest/services/NewtonSidewalks_07142023/FeatureServer/0",
+   "sha256": "8df20a4aa41fc555fdc1640a180b432566a25f968c479c60dbf11a879ea3f181",
+   "retrieved": "2027-01-02T02:12:16Z",
+   "count": 11747
+  },
+  "posted-speed": {
+   "url": "https://services2.arcgis.com/tzEm6xoZwL8UEMn8/arcgis/rest/services/Posted_Speed/FeatureServer/0",
+   "sha256": "31e2c62bcea51bc01de26010ab0fea1555ed7b0a747b6e0d564e8bd6b01e637e",
+   "retrieved": "2027-01-02T01:56:31Z",
+   "count": 6330
+  },
+  "murals": {
+   "url": "https://services2.arcgis.com/tzEm6xoZwL8UEMn8/arcgis/rest/services/Murals2026/FeatureServer/0",
+   "sha256": "28cc616d4d81cfb606079c93b75c918765b3482fec141be9e2c232d697af3c41",
+   "retrieved": "2027-01-02T01:56:31Z",
+   "count": 21
   }
  },
  "state_roads": {

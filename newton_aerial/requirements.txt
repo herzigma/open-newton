@@ -1,0 +1,11 @@
+# For newton_aerial only, in an environment of its own. PyTorch: see pytorch.org for the build that matches your GPU.
+laspy[lazrs]==2.7.0
+numpy
+opencv-python-headless
+pyproj
+pyshp
+rasterio==1.5.2
+scipy
+segmentation-models-pytorch
+shapely
+torch

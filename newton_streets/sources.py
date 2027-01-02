@@ -66,14 +66,28 @@ class CityLayer:
     const: dict = field(default_factory=dict)   # added to every feature
 
 
-# Layers the City serves but does not put on GitHub. Only these fields are requested: the trails layer
-# also names the staff who drew each line, which is never downloaded.
+# Layers the City serves but does not put on GitHub, on its own map server or on ArcGIS Online. Only these fields are
+# requested: the trails layer also names the staff who drew each line, which is never downloaded.
+CITY_ONLINE = "https://services2.arcgis.com/tzEm6xoZwL8UEMn8/arcgis/rest/services/"
 LIVE = {
     "fields": ("Basemap4Esri/MapServer/12", "Name,Surface,Sport"),
     "trails": ("TrailMaps/MapServer/2", "Name,Type,Site,SurfaceType,Accessible"),
     "bikeways": ("Data/MapServer/22", "Name,Status,FacilityType"),
     "village-overlay": ("Data/MapServer/23", "Zone,Name"),
     "zoning-live": ("Data/MapServer/24", "Zoning,POLY_TYPE,LastEdit"),
+    "buildings": ("Data/MapServer/46", "Name,Type,Source,Update_Date,Update_Type"),
+    "drains": ("311/MapServer/0", "OBJECTID"),
+    "street-lights": ("311/MapServer/1", "LightType"),
+    "crosswalks": ("SchoolBusStops/MapServer/3", "Type_"),
+    "crossing-guards": ("SchoolBusStops/MapServer/2", "School"),
+    "fences": ("Basemap4Esri/MapServer/5", "Post,Post2,Post3,Rail,Rail2,Rail3," + ",".join(f"Type{i}" for i in range(1, 19))),
+    "docks": ("Basemap4Esri/MapServer/10", "NAME"),
+    "trail-points": ("TrailMaps/MapServer/74", "NAME,TYPE,Rotation"),
+    "trail-lines": ("TrailMaps/MapServer/33", "Type,Name"),
+    "signal-boxes": ("TrafficSignalBoxes/MapServer/1", "Intersection,Type,Year,Status,ShortText"),
+    "sidewalk-survey": (CITY_ONLINE + "NewtonSidewalks_07142023/FeatureServer/0", "condition,sdwlk_mat,grass_strp"),
+    "posted-speed": (CITY_ONLINE + "Posted_Speed/FeatureServer/0", "KAI_Speed"),
+    "murals": (CITY_ONLINE + "Murals2026/FeatureServer/0", "Name,Artist,Address,Location_or_Village,Year"),
 }
 
 OPEN = "Open Space/OpenSpace.geojson"

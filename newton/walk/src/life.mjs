@@ -265,7 +265,8 @@ export function createLife(ctx) {
     const f = furniturePlan(g, {avoid, drives, signals, walks, clear, lamps: false});
     // Lamps are planned a tile at a time, when the tile is built.
     // A lamp may stand beside a bus stop pole, just not on it.
-    const lamper = layers["city:poles"] ? recordedPoles(g, layers["city:poles"], {paved, deck: (x, y) => !!(data.terrain.deckAt(x, y) || data.terrain.deckBeside(x, y))})
+    const extra = layers.details ? layers.details.lamps.map(([k, a, b]) => ({g: [[a, b]], p: {TYPE: k < 2 ? "GAS" : "POST"}})) : [];
+    const lamper = layers["city:poles"] ? recordedPoles(g, [...layers["city:poles"], ...extra], {paved, drive: inLot, deck: (x, y) => !!(data.terrain.deckAt(x, y) || data.terrain.deckBeside(x, y))})
       : lampPlanner(g, {avoid: avoid.map(([x, y, r]) => [x, y, Math.min(r, 14)]), drives, walks, clear});
     const key = (x, y) => tileKey(...tileOf(x, y));
     // Signals by place, as far out as a car might have to stop for one.
@@ -279,7 +280,9 @@ export function createLife(ctx) {
     const stalls = stallPlan(g, painted.street).filter(p => !wet(p.x, p.y) && ![-7, 0, 7].some(d => inCrossing(p.x + Math.sin(p.h) * d, p.y + Math.cos(p.h) * d)));
     const poleAt = clearance((layers["city:poles"] || []).map(p => [p.g[0][0] / 10, p.g[0][1] / 10, 5]));
     const inLots = lotPlan(painted.lot, {clear: poleAt});
-    const stallAt = clearance(stalls.map(p => [p.x, p.y, 14]));
+    // No car at the curb on top of one in a painted stall, nor in front of a bike share station.
+    const racks = layers.details ? layers.details.things.filter(o => layers.details.thing_kinds[o[0]] === "bike share").map(o => [o[1] / 10, o[2] / 10, 10 + 1.3 * parseInt(o[4], 10)]) : [];
+    const stallAt = clearance([...stalls.map(p => [p.x, p.y, 14]), ...racks]);
     const busLines = features("mbta:bus").map(b => ({route: b.route, toward: b.toward, ...measure(Float64Array.from(b.g, v => v / 10))})).filter(m => m.len > 200);
     // No car parks in a bus's lane: the drawn buses, illustrated and live, run 5.5 ft right of the
     // route line, and a live one cannot wait (BUS_LANE_CAR_FT: a parked car's half-width, with room).
@@ -288,7 +291,10 @@ export function createLife(ctx) {
     const parked = [];
     const cells = new Map();
     const atCurb = curbs.spaces.map(c => ({x: c[0] / 10, y: c[1] / 10, h: c[2] / 1000 + (hash(c[0], c[1], 5) - 0.5) * 0.03, seed: Math.floor(hash(c[0], c[1], 9) * 1e6), space: c}));
-    for (const p of [...stalls, ...inLots, ...atCurb.filter(p => !stallAt(p.x, p.y))]) {
+    // Places in driveways. A car there is home by night and often out by day.
+    const own = layers.driveways || {cars: [], fill: [0, 0]};
+    const atHome = own.cars.map(([x, y, h, draw]) => ({x: x / 10, y: y / 10, h: h / 1000 + (hash(x, y, 5) - 0.5) * 0.05, seed: Math.floor(hash(x, y, 9) * 1e6), lot: true, home: draw / 1000}));
+    for (const p of [...stalls, ...inLots, ...atHome, ...atCurb.filter(p => !stallAt(p.x, p.y))]) {
       if (inLane(p.x, p.y, BUS_LANE_CAR_FT)) {
         busLaneCleared++;
         continue;
@@ -393,7 +399,7 @@ export function createLife(ctx) {
       g, signals, signalIndex, stops, walks, drives, clear, offStreet, kerbAvoid, sidewalk: new Map(), shops: new Map(), taken: new Set(),
       signalsByTile: byTile(signals, key), lamper, namesByTile: byTile(f.names, key),
       stopsByTile: byTile(placed, key), fittingsByTile: byTile(fittings, key),
-      curbs, volumes: layers.traffic || null, holds: new Map(stopSigns.map(o => [o.edge * 2 + (g.edges[o.edge].b === o.node ? 1 : 0), o])),
+      curbs, home: own.fill, volumes: layers.traffic || null, holds: new Map(stopSigns.map(o => [o.edge * 2 + (g.edges[o.edge].b === o.node ? 1 : 0), o])),
       stopSignsByTile: byTile(stopSigns.filter(o => o.x !== null), key),
       parked, parkedCells: cells, busLines, railLines, tracks,
       counts: {signals: signals.length, lamps: 0, parked: parked.length, busLaneCleared, stalls: stalls.length, inLots: inLots.length, curb: parked.filter(p => p.space).length, hydrants: fittings.filter(o => o.kind === "hydrant").length, stopSigns: stopSigns.length, names: f.names.length, kerbside: 0},
@@ -656,6 +662,12 @@ export function createLife(ctx) {
     const w = when();
     if (c.space) return taken(c.space, plan.curbs, w);
     if (c.stall && overnightBan(w)) return false;
+    if (c.home !== undefined) {
+      // Out to work and back: full by nine at night, emptiest from nine to three on a weekday.
+      const [day, night] = plan.home, work = w.day >= 1 && w.day <= 5, h = w.hour;
+      const out = h >= 9 && h < 15 ? 1 : h >= 7 && h < 9 ? (h - 7) / 2 : h >= 15 && h < 21 ? (21 - h) / 6 : 0;
+      return c.home < night + (day - night) * out * (work ? 1 : 0.6);
+    }
     return (c.seed % 997) / 997 < (w.hour >= 7 && w.hour < 20 ? 1 : w.hour >= 20 && w.hour < 23 ? 0.5 : 0.15);
   }
   function buildParked(x, y) {
@@ -2321,7 +2333,7 @@ export function createLife(ctx) {
       near.visible = illustrated();
       liveGroup.visible = illustrated();
     },
-    // The hour the traffic and the parking run on, 0 to 24, or null for Newton's own clock.
+    // The hour the traffic and the parking run on (traffic.mjs atHour), or null for Newton's own clock.
     setHour(h) {
       hour = h;
       parkedAt = null;
@@ -2329,6 +2341,8 @@ export function createLife(ctx) {
       while (cars.length) drop(cars, 0);
       fresh = true;
     },
+    /** Whether (x, y) is on a street or in a lot. */
+    onPavement: (x, y) => !!plan && !plan.offStreet(x, y),
     /** Side streets within r ft that carry fewer than a thousand vehicles a day, or too few for the state to have counted. */
     quietStreets(x, y, r) {
       const list = [];
@@ -2341,7 +2355,7 @@ export function createLife(ctx) {
       const hit = nearestEdge(plan.g, x, y, 60, e => e.rank >= 0 && e.name === name) || nearestEdge(plan.g, x, y, 60, e => e.rank >= 0);
       if (!hit) return null;
       const row = volume(hit.e), w = when(), one = hit.e.oneway && row[2] < 100;
-      return {name: hit.e.name, aday: row[0], now: hourly(row, plan.volumes, w)[0] * (hit.e.oneway ? (one ? 2 : 1) : 1) + (hit.e.oneway ? 0 : hourly(row, plan.volumes, w)[1]), basis: row[4], hour: w.hour, live: w.now, quiet: row[0] < 1000};
+      return {name: hit.e.name, aday: row[0], now: hourly(row, plan.volumes, w)[0] * (hit.e.oneway ? (one ? 2 : 1) : 1) + (hit.e.oneway ? 0 : hourly(row, plan.volumes, w)[1]), basis: row[4], mph: hit.e.mph, hour: hour ?? w.hour, live: w.now, quiet: row[0] < 1000};
     },
     setLive,
     liveUpdate,

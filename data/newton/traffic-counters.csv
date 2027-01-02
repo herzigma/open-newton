@@ -1,0 +1,217 @@
+road,day,hour,share,toward
+turnpike,weekday,0,84,40
+turnpike,weekday,1,49,43
+turnpike,weekday,2,37,50
+turnpike,weekday,3,49,65
+turnpike,weekday,4,107,71
+turnpike,weekday,5,329,77
+turnpike,weekday,6,574,70
+turnpike,weekday,7,713,55
+turnpike,weekday,8,682,53
+turnpike,weekday,9,580,58
+turnpike,weekday,10,558,58
+turnpike,weekday,11,556,55
+turnpike,weekday,12,590,51
+turnpike,weekday,13,647,47
+turnpike,weekday,14,696,47
+turnpike,weekday,15,698,50
+turnpike,weekday,16,678,52
+turnpike,weekday,17,683,52
+turnpike,weekday,18,638,50
+turnpike,weekday,19,486,47
+turnpike,weekday,20,365,47
+turnpike,weekday,21,282,46
+turnpike,weekday,22,208,44
+turnpike,weekday,23,151,41
+turnpike,saturday,0,133,37
+turnpike,saturday,1,82,38
+turnpike,saturday,2,62,36
+turnpike,saturday,3,53,53
+turnpike,saturday,4,71,61
+turnpike,saturday,5,130,63
+turnpike,saturday,6,205,56
+turnpike,saturday,7,285,51
+turnpike,saturday,8,365,51
+turnpike,saturday,9,470,53
+turnpike,saturday,10,574,54
+turnpike,saturday,11,631,55
+turnpike,saturday,12,649,54
+turnpike,saturday,13,661,54
+turnpike,saturday,14,671,54
+turnpike,saturday,15,655,54
+turnpike,saturday,16,645,54
+turnpike,saturday,17,616,56
+turnpike,saturday,18,565,58
+turnpike,saturday,19,473,54
+turnpike,saturday,20,392,50
+turnpike,saturday,21,355,47
+turnpike,saturday,22,316,43
+turnpike,saturday,23,231,41
+turnpike,sunday,0,138,40
+turnpike,sunday,1,89,39
+turnpike,sunday,2,68,34
+turnpike,sunday,3,50,50
+turnpike,sunday,4,59,59
+turnpike,sunday,5,90,61
+turnpike,sunday,6,142,56
+turnpike,sunday,7,199,50
+turnpike,sunday,8,278,51
+turnpike,sunday,9,402,53
+turnpike,sunday,10,522,53
+turnpike,sunday,11,611,54
+turnpike,sunday,12,651,54
+turnpike,sunday,13,647,54
+turnpike,sunday,14,644,54
+turnpike,sunday,15,636,53
+turnpike,sunday,16,638,53
+turnpike,sunday,17,613,55
+turnpike,sunday,18,553,57
+turnpike,sunday,19,464,55
+turnpike,sunday,20,381,54
+turnpike,sunday,21,285,52
+turnpike,sunday,22,205,51
+turnpike,sunday,23,145,47
+route 128,weekday,0,66,39
+route 128,weekday,1,43,34
+route 128,weekday,2,35,31
+route 128,weekday,3,41,33
+route 128,weekday,4,87,39
+route 128,weekday,5,306,43
+route 128,weekday,6,583,40
+route 128,weekday,7,695,40
+route 128,weekday,8,676,39
+route 128,weekday,9,647,39
+route 128,weekday,10,632,39
+route 128,weekday,11,622,40
+route 128,weekday,12,640,39
+route 128,weekday,13,683,38
+route 128,weekday,14,715,38
+route 128,weekday,15,689,38
+route 128,weekday,16,678,39
+route 128,weekday,17,681,38
+route 128,weekday,18,606,38
+route 128,weekday,19,437,40
+route 128,weekday,20,319,40
+route 128,weekday,21,248,40
+route 128,weekday,22,182,39
+route 128,weekday,23,125,40
+route 128,saturday,0,96,40
+route 128,saturday,1,60,38
+route 128,saturday,2,43,36
+route 128,saturday,3,37,34
+route 128,saturday,4,48,34
+route 128,saturday,5,106,39
+route 128,saturday,6,214,38
+route 128,saturday,7,328,38
+route 128,saturday,8,431,39
+route 128,saturday,9,543,40
+route 128,saturday,10,642,40
+route 128,saturday,11,693,39
+route 128,saturday,12,706,39
+route 128,saturday,13,699,39
+route 128,saturday,14,702,38
+route 128,saturday,15,690,39
+route 128,saturday,16,669,39
+route 128,saturday,17,641,39
+route 128,saturday,18,568,40
+route 128,saturday,19,442,40
+route 128,saturday,20,359,41
+route 128,saturday,21,309,41
+route 128,saturday,22,261,42
+route 128,saturday,23,179,42
+route 128,sunday,0,102,42
+route 128,sunday,1,62,38
+route 128,sunday,2,42,36
+route 128,sunday,3,33,34
+route 128,sunday,4,33,31
+route 128,sunday,5,57,34
+route 128,sunday,6,126,38
+route 128,sunday,7,209,38
+route 128,sunday,8,304,39
+route 128,sunday,9,439,39
+route 128,sunday,10,564,39
+route 128,sunday,11,651,39
+route 128,sunday,12,684,39
+route 128,sunday,13,676,39
+route 128,sunday,14,666,38
+route 128,sunday,15,656,39
+route 128,sunday,16,643,39
+route 128,sunday,17,608,39
+route 128,sunday,18,524,40
+route 128,sunday,19,424,40
+route 128,sunday,20,327,40
+route 128,sunday,21,244,39
+route 128,sunday,22,167,41
+route 128,sunday,23,111,40
+main roads,weekday,0,62,
+main roads,weekday,1,39,
+main roads,weekday,2,32,
+main roads,weekday,3,47,
+main roads,weekday,4,107,
+main roads,weekday,5,293,
+main roads,weekday,6,534,
+main roads,weekday,7,691,
+main roads,weekday,8,678,
+main roads,weekday,9,603,
+main roads,weekday,10,586,
+main roads,weekday,11,613,
+main roads,weekday,12,648,
+main roads,weekday,13,657,
+main roads,weekday,14,728,
+main roads,weekday,15,786,
+main roads,weekday,16,806,
+main roads,weekday,17,781,
+main roads,weekday,18,611,
+main roads,weekday,19,446,
+main roads,weekday,20,336,
+main roads,weekday,21,251,
+main roads,weekday,22,185,
+main roads,weekday,23,128,
+main roads,saturday,0,97,
+main roads,saturday,1,60,
+main roads,saturday,2,45,
+main roads,saturday,3,46,
+main roads,saturday,4,62,
+main roads,saturday,5,113,
+main roads,saturday,6,207,
+main roads,saturday,7,306,
+main roads,saturday,8,421,
+main roads,saturday,9,537,
+main roads,saturday,10,635,
+main roads,saturday,11,694,
+main roads,saturday,12,715,
+main roads,saturday,13,701,
+main roads,saturday,14,692,
+main roads,saturday,15,670,
+main roads,saturday,16,633,
+main roads,saturday,17,592,
+main roads,saturday,18,507,
+main roads,saturday,19,406,
+main roads,saturday,20,333,
+main roads,saturday,21,276,
+main roads,saturday,22,229,
+main roads,saturday,23,165,
+main roads,sunday,0,97,
+main roads,sunday,1,62,
+main roads,sunday,2,44,
+main roads,sunday,3,40,
+main roads,sunday,4,46,
+main roads,sunday,5,73,
+main roads,sunday,6,140,
+main roads,sunday,7,208,
+main roads,sunday,8,298,
+main roads,sunday,9,420,
+main roads,sunday,10,522,
+main roads,sunday,11,597,
+main roads,sunday,12,640,
+main roads,sunday,13,632,
+main roads,sunday,14,606,
+main roads,sunday,15,583,
+main roads,sunday,16,558,
+main roads,sunday,17,514,
+main roads,sunday,18,440,
+main roads,sunday,19,360,
+main roads,sunday,20,281,
+main roads,sunday,21,205,
+main roads,sunday,22,147,
+main roads,sunday,23,99,

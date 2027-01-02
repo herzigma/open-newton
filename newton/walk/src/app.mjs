@@ -24,7 +24,9 @@ import {createGreen} from "./green.mjs";
 import {createMovement} from "./movement.mjs";
 import {createLife} from "./life.mjs";
 import {createPlay} from "./play.mjs";
+import {createDetails} from "./details.mjs";
 import {createTurkeys} from "./turkeys.mjs";
+import {createWildlife} from "./wildlife.mjs";
 import {createUI} from "./ui.mjs";
 import {catalog} from "./departures.mjs";
 import {createBoard} from "./board.mjs";
@@ -272,6 +274,8 @@ async function start() {
   modules.green = createGreen(ctx);
   modules.life = createLife(ctx);
   modules.play = createPlay(ctx);
+  modules.details = createDetails(ctx);
+  modules.wildlife = createWildlife(ctx);
   modules.turkeys = createTurkeys(ctx);
   // Ride along runs after the street life has moved the live vehicles and before the light renders.
   modules.ride = W.ride = createRide(ctx);

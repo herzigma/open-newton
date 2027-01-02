@@ -33,8 +33,11 @@ A few other things are specific to Newton:
 
 - About 21,700 buildings, including 99% of houses, have the walls, roof type, and roofing on their City property record card. Colors are still made up.
 - 16,653 utility poles and streetlights stand where the City records them, and they only light up where it records a lamp. About 1,250 of the City's points fall just inside the road, so those poles are moved to the curb. Another 59 are left out, because aerial photos show no pole there or the lamp is on a bridge.
-- Cars park only where the City's posted curb rules allow it, at the hours they allow. Moving traffic follows MassDOT's 2024 volume for each street and a 2015 hourly count, and stops at the City's stop signs.
-- The City's courts, fields, and playgrounds are drawn in their recorded colors, and the search box knows about 2,500 places by name or kind.
+- Nobody maps Newton's driveways, so `newton_aerial` finds them in the state's 2025 aerial photos: about 22,400 driveways and lots, with dropped curbs where they meet the street. The same photos give 28,900 roofs their color, mark 15,600 trees as evergreens, and place the hedges.
+- The City's survey of 29 miles of park and school fences is drawn at its recorded heights, along with its storm drains, gas lamps, trail benches, and painted signal boxes.
+- Houses built since the 2021 laser survey, and the new Franklin and Countryside schools, come from the City's own outlines. Their heights are worked out from their stories.
+- Cars park only where the City's posted curb rules allow it, at the hours they allow, and never across a driveway. Moving traffic follows MassDOT's 2024 volume for each street, a 2015 hourly count, and the state's permanent counters for weekends and the Pike. It stops at the City's stop signs.
+- The City's courts, fields, and playgrounds are drawn in their recorded colors, and the search box knows about 2,600 places by name or kind.
 - Neither the City nor the state publishes building heights for Newton, so heights, slopes, steeples, and cupolas all come from laser points (lidar, measured in `newton_lidar`).
 - More than half of the Mass Pike in Newton sits at least 6 ft below the ground next to it. The Walk puts the Pike, the D Line, and the commuter rail at their surveyed heights, and runs the streets over them on measured bridges.
 - Zoning and old maps pull straight from layers the City already serves.
@@ -63,8 +66,9 @@ Later, `python build.py` rebuilds from the files you already have. After changin
 | `cities/newton.py` | Newton's profile: map origin, source files, digests and dates |
 | `massgis/` | Lots, outlines and the 3D atlas, from statewide layers |
 | `newton_lidar/` | Roof, tree and bridge measurement |
+| `newton_aerial/` | Driveways, roof colors, evergreens, hedges, and newer buildings, from the 2025 aerial photos. Needs its own environment and a GPU, so `build.py` only checks its files |
 | `newton_streets/` | OpenStreetMap and City of Newton layers, street widths |
-| `newton_walk/` | The Walk's tiles, ground heights, pavement, roofs, signs, addresses, curb parking, traffic, courts and places |
+| `newton_walk/` | The Walk's tiles, ground heights, pavement, roofs, signs, addresses, curb parking, traffic, courts, fences, wildlife and places |
 | `layers/` | Ground elevation and the MBTA |
 | `viewer/`, `tour/`, `journey/`, `trees/`, `walk/`, `audio/` | Drawing code and assets shared with Open Cambridge, at their original paths |
 | `data/newton/` | Everything the pages read. [Sources, terms and limits](data/newton/README.md) |

@@ -33,7 +33,7 @@ TWIGS = {"bank_or_credit_union", "laundry_service", "post_office", "shipping_cen
          "primary_care_or_general_clinic", "pediatric_clinic", "physical_medicine_and_rehabilitation", "veterinary_care", "community_center", "library"}
 NOT = {"atm", "social_or_community_service", "money_transfer_service", "parking", "airport", "ground_transport_facility_or_service", "massage_therapy", "transportation_service", "travel_service"}
 AT_A_HOUSE = {"place_of_worship", "school", "park", "historic_site", "museum", "library"}
-OSM_KIND = {"place_of_worship": "Place of worship", "fast_food": "Takeout", "cafe": "Cafe", "fuel": "Gas station", "bicycle_rental": "Bluebikes", "school": "School", "university": "University",
+OSM_KIND = {"place_of_worship": "Place of worship", "fast_food": "Takeout", "cafe": "Cafe", "fuel": "Gas station", "school": "School", "university": "University",
             "nature_reserve": "Conservation land", "recreation_ground": "Recreation ground", "golf_course": "Golf course", "sports_centre": "Sports center", "fitness_centre": "Gym",
             "fire_station": "Fire station", "charging_station": "Car charging", "swimming_pool": "Swimming pool", "garden": "Garden", "dog_park": "Dog park", "kindergarten": "Preschool",
             "community_centre": "Community center", "arts_centre": "Arts center", "parking": "Parking", "hospital": "Hospital"}
@@ -124,7 +124,7 @@ def build():
         for k in ("amenity", "shop", "leisure", "tourism", "office", "craft", "historic", "railway", "man_made", "landuse", "building"):
             v = t.get(k)
             if not v or k == "railway" and v not in ("station", "halt") or k == "man_made" and v != "bridge" or k == "landuse" and v != "cemetery" or k == "historic" and v in ("district", "yes") \
-                    or v in ("parking_entrance", "atm", "vending_machine", "pitch", "swimming_pool", "parking", "social_facility", "bench", "post_box", "recycling") or k == "building" and v in ("yes", "house", "residential") and "Hall" not in name:
+                    or v in ("parking_entrance", "atm", "vending_machine", "pitch", "swimming_pool", "parking", "social_facility", "bench", "post_box", "recycling", "bicycle_rental") or k == "building" and v in ("yes", "house", "residential") and "Hall" not in name:
                 continue
             if v == "place_of_worship":
                 v = {"jewish": "synagogue", "christian": "church", "muslim": "mosque"}.get(t.get("religion"), v)
@@ -135,6 +135,13 @@ def build():
             add(name, kind, *proj.point(p[1], p[0]), 1 if kind in ("Station", "Park", "Hospital", "School") else 2)
     for name, kind, x, y, n in common.read_gz(OUT / "ground/play.json.gz")["places"]:
         rows.append([f"{kind}, {name}" if n < 2 else f"{kind} ({n}), {name}", "Recreation", x, y, 2, ""])
+    small = common.read_gz(OUT / "ground/details.json.gz")
+    for kind, x, y, _, text in small["things"]:
+        what = small["thing_kinds"][kind]
+        if what == "bike share":
+            rows.append([f"Bluebikes, {text.split(' ', 1)[1]}", "Bike share", x, y, 2, ""])
+        elif what == "mural" and not text.startswith("Mural"):
+            rows.append([f"Mural: {text.split(',')[0]}", "Public art", x, y, 2, ""])
     why = Counter()
     for line in RAW.read_text(encoding="utf-8").splitlines():
         p = json.loads(line)

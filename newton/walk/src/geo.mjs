@@ -261,7 +261,7 @@ export function readState(search, hash, places, start = {place: "newton-centre",
   else if (parts.length >= 2 && parts.slice(0, 2).every(Number.isFinite)) {
     view = {x: parts[0], y: parts[1], heading: Number.isFinite(parts[2]) ? ((parts[2] % 360) + 360) % 360 : 0, place: null};
   }
-  const hour = q.get("hour") === null || !(Number(q.get("hour")) >= 0 && Number(q.get("hour")) < 24) ? null : Number(q.get("hour"));
+  const hour = q.get("hour") === null || !(Number(q.get("hour")) >= 0 && Number(q.get("hour")) < 72) ? null : Number(q.get("hour"));
   return {mode, city, hour, ...view};
 }
 
@@ -304,7 +304,7 @@ export function parcelsAt(tile, x10, y10) {
  * and that ground's elevation. Rows with no height are not in the file.
  */
 export function heightTable(json) {
-  return new Map(json.rows.map(([row, tenths, base]) => [row, {ft: tenths / 10, base: base / 10}]));
+  return new Map(json.rows.map(([row, tenths, base, guess]) => [row, {ft: tenths / 10, base: base / 10, ...(guess && {guess: true})}]));
 }
 
 /** Bucket features into walk tiles by bounding box. Each feature is {g: rings or lines in tenths, ...}. */

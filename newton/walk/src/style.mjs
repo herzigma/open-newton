@@ -86,6 +86,7 @@ const ILLUSTRATED = {
     {layer: "osm:streets", kind: "road", color: "#6c6e72", filter: f => isRoad(f) && !f.tags.pavement_ft, source: "OSM",
       illustration: "street color"},
     {layer: "city:parking-lots", kind: "fill", color: "#77797c", source: "City", illustration: "paving color"},
+    {layer: "city:driveways", kind: "fill", color: "#77797c", source: "MassGIS", illustration: "driveways seen in aerial photographs"},
     {layer: "osm:sidewalk-areas", kind: "fill", color: "#cfcbc2", source: "OSM", illustration: "sidewalk width"},
     {layer: "osm:paths", kind: "line", color: "#c9b99a", width: 4, source: "OSM", illustration: "path width"},
     {layer: "city:trails", kind: "line", color: "#b9a67f", width: 3, source: "City", illustration: "trail width"},

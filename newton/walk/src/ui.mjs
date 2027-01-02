@@ -166,13 +166,15 @@ export function createUI(ctx) {
     const name = w ? (w.off === true ? "Off " : "") + w.name : village ? village.name : "";
     const where = [village && w ? village.name : "", w ? w.where : ""].filter(Boolean).join(" · ");
     const flow = w && !w.off && life && life.streetAt ? trafficLine(life.streetAt(p.x, p.y, w.name), hourName) : "";
-    const key = name + "|" + where + "|" + flow;
+    const note = ctx.get("details").near(p.x, p.y) || "";
+    const key = name + "|" + where + "|" + flow + "|" + note;
     if (key === signed) return;
     signed = key;
     $("#streetSign").hidden = !name;
     $("#streetSign strong").textContent = name;
     $("#signWhere").textContent = where;
     $("#signFlow").textContent = flow;
+    $("#signNote").textContent = note;
   }
 
   function wireDisplay() {
@@ -711,7 +713,9 @@ export function createUI(ctx) {
     // Recorded height, or (Illustrated, buildings piece) the assessor storeys it is drawn from as illustration.
     const storeys = rec.drawnFrom || rec.storeys;
     let h;
-    if (rec.height !== null && rec.height !== undefined)
+    const ofCity = rec.type === "CITY"; // an outline newer than the state's (newton_aerial/newer.py)
+    if (rec.guess) h = `<span class="illus">About ${Math.round(rec.height)} ft, worked out from its stories.</span><small>Built since the laser survey of March 2021.</small>`;
+    else if (rec.height !== null && rec.height !== undefined)
       h = `${rec.height.toFixed(1)} ft<small>${esc(m.heights.basis)}. Flown ${esc(m.heights.flown[0].slice(0, 4))}.</small>`;
     else if (storeys && ctx.style().name === "illustrated")
       h = `<span class="illus">Height not recorded; drawn from ${storeys} stories as illustration.</span>` +
@@ -734,8 +738,8 @@ export function createUI(ctx) {
     // otherwise the parcel, renamed once the address list is in. [gauntlet feel r3] IDs sit in Record details.
     const title = rec.address ? esc(titleCase(rec.address)) : loc ? "Structure on parcel " + esc(loc) : "Structure";
     showInfo(`<h2 id="infoTitle">${title}</h2>` +
-      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · MassGIS records</p>` +
-      `<p class="act"><a class="primary" href="${MAP}#struct=${encodeURIComponent(rec.struct)}">Open in the parcel map</a></p>` +
+      `<p class="sub">${f && !f.main ? "One of several structures on its parcel" : "Structure"} · ${ofCity ? "City of Newton outline" : "MassGIS records"}</p>` +
+      (ofCity ? "" : `<p class="act"><a class="primary" href="${MAP}#struct=${encodeURIComponent(rec.struct)}">Open in the parcel map</a></p>`) +
       `<dl class="facts">` +
       row("Use", f && f.use ? esc(useOf(f.use)) : "") +
       row("Style", f && f.style ? esc(plain(f.style)) : "") +
@@ -754,12 +758,12 @@ export function createUI(ctx) {
       `</dl><dl class="height"><dt>Height</dt><dd>${h}</dd></dl>
       <details class="fold"><summary>Record details</summary><dl>
       ${rec.address ? `<dt>Site address (as recorded)</dt><dd>${esc(rec.address)}</dd>` : ""}
-      <dt>Structure</dt><dd>${esc(rec.struct)}</dd>
-      <dt>Snapshot and row</dt><dd>${esc(m.snapshot)}, row ${rec.row % STEP}${rec.row > STEP ? ", one part of an outline drawn in several, cut at a lot line or where the roof steps" : ""}</dd>
+      ${ofCity ? "" : `<dt>Structure</dt><dd>${esc(rec.struct)}</dd>
+      <dt>Snapshot and row</dt><dd>${esc(m.snapshot)}, row ${rec.row % STEP}${rec.row > STEP ? ", one part of an outline drawn in several, cut at a lot line or where the roof steps" : ""}</dd>`}
       ${loc ? `<dt>Parcel LOC_ID</dt><dd>${esc(loc)}</dd>` : ""}
-      <dt>Outline</dt><dd>${esc(rec.type)}, traced from ${esc(rec.imagery || "imagery not stated")} (${esc(rec.imageryDate || "no year")})</dd>
+      <dt>Outline</dt><dd>${ofCity ? "City of Newton building outlines" + (rec.imageryDate ? ", drawn " + esc(rec.imageryDate) : "") : ""}${ofCity ? "</dd>" : `${esc(rec.type)}, traced from ${esc(rec.imagery || "imagery not stated")} (${esc(rec.imageryDate || "no year")})</dd>`}
       ${assessor}${illustrated}</dl>
-      <p class="small">Outline: MassGIS Building Structures. The imagery year is when the picture was taken, not when the building was built.
+      <p class="small">${ofCity ? "The state's outlines do not have this building yet. Its outline is the City's, from an as-built plan or aerial photograph." : "Outline: MassGIS Building Structures."} The imagery year is when the picture was taken, not when the building was built.
       The address is the MassGIS site address of the parcel the structure stands on. Use, style, storeys and year are the
       MassGIS assessor record of that parcel; the footprint is the outline's area.</p></details>`);
     // The heading becomes the parcel's site address once the address list is in (it loads on first use).

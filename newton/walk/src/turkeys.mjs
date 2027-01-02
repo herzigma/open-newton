@@ -1,4 +1,5 @@
-// Wild turkeys, which walk Newton's quiet streets as if they owned them. Illustration: no record says where they are.
+// Wild turkeys, which walk Newton's quiet streets as if they owned them. Illustration, but for where: they come oftener
+// where people have logged them on iNaturalist (wildlife.mjs).
 //
 // A flock of three to nine keeps to one quiet street near the walker: along the grass beside it, pecking, now and then
 // across the road in a line while the cars wait (life.mjs asks inRoad()). A tom fans his tail when somebody comes near;
@@ -111,13 +112,15 @@ export function createTurkeys(ctx) {
     const root = home();
     if (!root || !root.visible || !ctx.ready() || ctx.state.mode !== "illustrated") return;
     clock += dt;
-    const x = ctx.camera.position.x, y = -ctx.camera.position.z, dark = ctx.state.hour !== null && ctx.state.hour !== undefined && (ctx.state.hour < 6 || ctx.state.hour >= 19);
+    const x = ctx.camera.position.x, y = -ctx.camera.position.z, dark = ctx.state.hour !== null && ctx.state.hour !== undefined && (ctx.state.hour % 24 < 6 || ctx.state.hour % 24 >= 19);
     if (flock && (dark || Math.hypot(flock.birds[0].x - x, flock.birds[0].y - y) > SEEN)) scatter();
     if (!flock) {
       look -= dt;
       if (look > 0 || dark) return;
       look = 5;
-      if (Math.random() < 0.4) gather(x, y);
+      // Oftener where people have logged them, and now and then anywhere.
+      const seen = ctx.get("wildlife").often("turkey", x, y);
+      if (Math.random() < Math.min(0.75, 0.08 + 0.12 * seen)) gather(x, y);
       return;
     }
     const e = flock.edge, near = Math.min(...flock.birds.map(b => Math.hypot(b.x - x, b.y - y))), scared = near < 11;

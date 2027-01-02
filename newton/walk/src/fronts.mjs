@@ -42,7 +42,7 @@ export function frontsTable(json) {
  * source_row -> {pitched, rise, tower: {x, y, w, top} or null, edge: rings in feet, material, form, osm}, from
  * roofs.json.gz (LiDAR) and walls.json.gz (OpenStreetMap). Lengths in feet; a tower's top is above the ground.
  */
-export function shapeTable(roofs, walls, historic = null) {
+export function shapeTable(roofs, walls, historic = null, colors = null) {
   const out = new Map();
   for (const [row, pitched, rise, tower, edge] of roofs.rows)
     out.set(row, {pitched: !!pitched, rise: rise / 10, tower: tower ? {x: tower[0] / 10, y: tower[1] / 10, w: tower[2] / 10, top: tower[3] / 10} : null,
@@ -51,6 +51,8 @@ export function shapeTable(roofs, walls, historic = null) {
   for (const [row, material, cite, cls, stories] of roofs.landmarks || []) out.set(row, {...out.get(row), material, cite, cls, stories: +stories || 0});
   // The style and date of the state's historic inventory (newton_walk/historic.py).
   for (const [row, style, year] of historic?.rows || []) out.set(row, {...out.get(row), recorded: {style: historic.styles[style], year}});
+  // The color of the roof in the state's 2025 aerial photographs (newton_aerial/colors.py).
+  for (const [row, ...rgb] of colors?.rows || []) out.set(row, {...out.get(row), photo: rgb});
   return out;
 }
 
@@ -183,6 +185,12 @@ export const recordOf = (cls, shape) => {
 const HOUSE_WALLS = [[/Tudor/, 87, 11, 0], [/Colonial/, 18, 5, 1], [/Cape/, 20, 2, 0], [/Ranch|Split/, 28, 5, 9], [/Modern|Contemp/, 0, 9, 0],
   [/Victorian/, 0, 2, 0], [/Old Style|Bungalow|Family|Duplex/, 6, 2, 0]];
 
+/** A roof's tint from its color in the aerial photographs: the middling grey there is the middling grey here, and the haze is taken out. */
+export function photoTint(rgb, grey = 0.52) {
+  const light = (rgb[0] + rgb[1] + rgb[2]) / 3;
+  return rgb.map(c => Math.max(0.16, Math.min(1.05, (grey * (light + (c - light) * 1.5)) / 112)));
+}
+
 /**
  * The look of a structure: wall finish (boards, shingle, brick, tan, stucco or block), paint, trim and
  * door colours, window shape and roof tint. All illustration; the assessor style and year only steer it.
@@ -233,8 +241,8 @@ export function lookOf(row, cls, info, measured = null) {
     kind: finish === "boards" || finish === "shingle" ? "wood" : masonry ? "brick" : "stucco",
     trim: trimFor(wall, seed),
     accent: ACCENT[(seed >>> 3) % ACCENT.length],
-    roofTint: pick(ROOFING.find(([re]) => re.test(info?.card?.roofing || ""))?.[1] || ROOFS, seed >>> 6),
-    flatTint: 0.62 + ((seed >>> 20) % 10) * 0.025,
+    roofTint: measured?.photo ? photoTint(measured.photo) : pick(ROOFING.find(([re]) => re.test(info?.card?.roofing || ""))?.[1] || ROOFS, seed >>> 6),
+    flatTint: measured?.photo ? photoTint(measured.photo, 0.6) : [0, 0, 0].fill(0.62 + ((seed >>> 20) % 10) * 0.025),
   };
 }
 

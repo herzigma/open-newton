@@ -37,7 +37,8 @@ def main():
     ap.add_argument("--lidar", action="store_true")
     a = ap.parse_args()
     if a.fetch:
-        run("-m", "newton_walk.places", "--fetch", "--only")
+        for step in ("places", "details", "wildlife"):
+            run("-m", f"newton_walk.{step}", "--fetch", "--only")
         run("-m", "newton_streets.fetch")
         run("-m", "newton_lidar.fetch")
         for path, url in DOWNLOADS.items():

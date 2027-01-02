@@ -60,8 +60,13 @@ export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
     layers: {}, items: new Map(), heights: null, trees: [], stations: [], transit: {}, boundary: null,
-    streets: null, nav: null, tiles: new Map(),
+    streets: null, nav: null, tiles: new Map(), newer: null,
   };
+  // Buildings newer than the state's outlines, from the City's (newton_aerial/newer.py): laid over the tiles, heights and
+  // fronts as they load. Without the file the Walk shows the state's alone.
+  const newerReady = typeof fetch === "undefined" ? Promise.resolve(null) : getJSON("data/newton/walk/fronts/newer.json.gz")
+    .then(d => (data.newer = {...d, hide: new Set(d.hide)})).catch(() => null);
+  data.newerReady = newerReady;
 
   data.load = async () => {
     data.manifest = await getJSON("data/newton/walk/manifest.json");
@@ -87,7 +92,7 @@ export function createData(ctx) {
       bucket(rest, items, "osm:" + ref.key);
       bucket(lines, items, "osm:" + ref.key + "-line");
     });
-    tasks.push(getJSON(m.heights.path).then(d => (heights = heightTable(d))));
+    tasks.push(Promise.all([getJSON(m.heights.path), newerReady]).then(([d, newer]) => (heights = heightTable(newer ? {...d, rows: [...d.rows, ...newer.heights]} : d))));
     const layers = Object.fromEntries(m.layers.map(r => [r.key, r]));
     tasks.push(getJSON(layers["service-shapes"].path).then(d => {
       const names = new Map(d.routes.map(r => [r.id, r.name]));
@@ -117,6 +122,21 @@ export function createData(ctx) {
         raw.play = d;
         d.surfaces.forEach(([c, , ...g]) => bucket([{g, kind: "area"}], items, "play:" + c));
       }));
+      // Driveways and their curb cuts, seen in the 2025 aerial photographs (newton_aerial/driveways.py).
+      tasks.push(getJSON("data/newton/walk/ground/driveways.json.gz").then(d => {
+        // Outlines come as steps from point to point, and cars as differences from the one before.
+        const points = r => r.map((v, k) => (k > 1 ? (r[k] = r[k - 2] + v) : v));
+        for (const a of d.areas) for (let k = 1; k < a.length; k++) points(a[k]);
+        for (const g of d.green) g.forEach(points);
+        for (let k = 1; k < d.cars.length; k++) for (let j = 0; j < 4; j++) d.cars[k][j] += d.cars[k - 1][j];
+        raw.driveways = d;
+        raw["city:driveways"] = d.areas.map(([k, ...g]) => ({kind: "area", p: {kind: k}, g}));
+        bucket(raw["city:driveways"], items, "city:driveways");
+      }));
+      // Fences, storm drains, benches, lamps and the like (newton_walk/details.py).
+      tasks.push(getJSON("data/newton/walk/ground/details.json.gz").then(d => (raw.details = d)));
+      // Where people have logged geese, turkeys and the rest (newton_walk/wildlife.py).
+      tasks.push(getJSON("data/newton/walk/wildlife.json.gz").then(d => (raw.wildlife = d)));
       tasks.push(getJSON("data/newton/walk/traffic.json.gz").then(d => (raw.traffic = d)));
       tasks.push(getJSON("data/newton/walk/ground/centrelines.json.gz").then(d => (centres = d.ways)));
       tasks.push(getJSON("data/newton/walk/ground/pavement.json.gz").then(d => {
@@ -131,7 +151,7 @@ export function createData(ctx) {
         bucket(raw["osm:beyond"], items, "osm:beyond-line");
       }));
       tasks.push(getJSON("data/newton/walk/ground/sidewalks.json.gz").then(d => {
-        const areas = (rows, tags) => rows.flatMap(([id, note, polys]) => polys.map(g => ({id, kind: "area", tags: tags(note), g})));
+        const areas = (rows, tags) => rows.flatMap(([id, note, polys, surface = ""]) => polys.map(g => ({id, kind: "area", tags: {surface, ...tags(note)}, g})));
         // OpenStreetMap's sidewalks, then the ones the state's road records give a width for.
         raw["osm:sidewalk-areas"] = [...areas(d.walks, surface => ({surface})), ...areas(d.state, width => ({width}))];
         raw["shop-fronts"] = d.fronts;
@@ -143,6 +163,8 @@ export function createData(ctx) {
     if (raw["city:pavement"]) raw["city:pavement"] = {...raw["city:pavement"], cells: joinCells(raw["city:pavement"].cells, beyond)};
     // The City's pavement edges give each street its real width and middle; the ids join the two sources here
     // only. The Geometry view keeps the OpenStreetMap lines, which were put in `items` above.
+    const limits = (raw.traffic && raw.traffic.limits) || {};
+    for (const f of raw["osm:streets"]) if (limits[f.id] && !f.tags.maxspeed) f.tags = {...f.tags, maxspeed: limits[f.id] + " mph"};
     for (const f of raw["osm:streets"]) if (widths[f.id]) f.tags = {...f.tags, pavement_ft: widths[f.id][0]};
     raw["osm:streets"] = raw["osm:streets"].map(f => (centres[f.id] ? {...f, g: centres[f.id]} : f));
     // A footbridge newer than the survey has no measured deck: left out, rather than laid across the water below it.
@@ -151,6 +173,8 @@ export function createData(ctx) {
       const wet = ["city:charles-river", "osm:water"].some(k => (raw[k] || []).some(w => w.kind !== "line" && inRings(x * 10, y * 10, w.g)));
       return !data.terrain.deckAt(x, y) && (wet || data.terrain.surface(x, y) < Math.min(z(0), z(n - 1)) - 5);
     }));
+    // Crosswalks the City lists and OpenStreetMap lacks join the mapped ones.
+    if (raw.details) raw["osm:crossings"] = [...raw["osm:crossings"], ...raw.details.crossings.map(([marks, ...g]) => ({id: "city", kind: "line", tags: {crossing: "marked", "crossing:markings": marks}, g: [g]}))];
     Object.assign(data, {layers: raw, items, boundary, stations, heights, trees});
     data.streets = streetSection(raw, trees);
     data.nav = data.streets.paths.length ? createNavigator(data.streets.paths) : null;
@@ -160,7 +184,8 @@ export function createData(ctx) {
   data.walkTile = key => {
     if (data.tiles.has(key)) return data.tiles.get(key);
     const entry = data.manifest.tiles.find(t => tileKey(...t.tile) === key);
-    const p = entry ? getJSON("data/newton/walk/" + entry.file) : Promise.resolve({tile: key.split("_").map(Number), b: [], p: []});
+    const p = Promise.all([entry ? getJSON("data/newton/walk/" + entry.file) : {tile: key.split("_").map(Number), b: [], p: []}, newerReady]).then(([t, newer]) =>
+      newer && (newer.tiles[key] || t.b.some(b => newer.hide.has(b[0]))) ? {...t, b: [...t.b.filter(b => !newer.hide.has(b[0])), ...(newer.tiles[key] || [])]} : t);
     data.tiles.set(key, p);
     return p;
   };
