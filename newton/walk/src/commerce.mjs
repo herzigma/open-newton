@@ -70,6 +70,7 @@ export function commerce(mark) {
       const zs = pts.map(p => p[2]), level = Math.max(...zs) - Math.min(...zs) < 1.6;
       k.face(level ? "flat" : "slate", level ? roofTone : slopeTone, pts);
     }
+    if (mark.draw === "pumps") return pumps();
     const c = Math.cos(mark.turn), d = Math.sin(mark.turn);
     const way = deg => { const x = Math.sin((deg * Math.PI) / 180), y = Math.cos((deg * Math.PI) / 180); return [x * c + y * d, y * c - x * d]; };
     const walls = mark.runs.map(lineOf), outer = walls.filter(w => w.outer);
@@ -237,6 +238,13 @@ export function commerce(mark) {
             k.face("plain", mix(look.awning, "#000000", 0.18), [Q(s, 3.4, head - 2.8), Q(t, 3.4, head - 2.8), Q(t, 3.4, head - 2.1), Q(s, 3.4, head - 2.1)]);
           }
         }
+        if (look.hood && w.outer) { // a sloped false roof over the shop windows
+          const Q = (s, r, z) => [A[0] + w.e[0] * s + w.n[0] * r, A[1] + w.e[1] * s + w.n[1] * r, z], z1 = Math.max(head + 2.4, Math.min(w.top + PARAPET, head + 6));
+          k.face("slate", look.hood, [Q(0, 3, head + 0.3), Q(len, 3, head + 0.3), Q(len, 0.2, z1), Q(0, 0.2, z1)]);
+          k.face("plain", mix(look.hood, "#000000", 0.3), [Q(0, 3, head - 0.3), Q(len, 3, head - 0.3), Q(len, 3, head + 0.3), Q(0, 3, head + 0.3)]);
+          k.face("plain", trim, [Q(0, 0, head - 0.3), Q(len, 0, head - 0.3), Q(len, 3, head - 0.3), Q(0, 3, head - 0.3)]);
+          for (const s of [0, len]) k.face("plain", trim, [Q(s, 0, head - 0.3), Q(s, 3, head - 0.3), Q(s, 3, head + 0.3), Q(s, 0.2, z1)]);
+        }
         if (look.canopy) k.along("plain", look.canopy, A, B, 0.2, len - 0.2, 0, 7, head + 0.25, head + 1.3);
       }
 
@@ -280,15 +288,46 @@ export function commerce(mark) {
           door = {...entrance(g.w, clamp(g.s, g.s0 + width / 2, g.s1 - width / 2), width, part), width};
         }
       }
-      for (const [text, color, where, size, height] of part.signs || []) {
+      const signs = part.signs || [], spots = signs.filter(q => q[2] !== "entrance").map(q => q[2] ?? 0.5);
+      for (const [text, color, where, size, height] of signs) {
         if (where === "entrance" && door) { letters(door.w, door.s, door.z, text, color, size || clamp(door.width / (text.length * 0.66), 1.4, 3.6), door.width - 1.5, door.out); continue; }
-        const g = pick(where === "entrance" ? part.entrance_at ?? 0.5 : where ?? 0.5, height === "high" ? 4 : 0), room = g.s1 - g.s0 - 1, h = size || (low ? 2 : 3);
+        const g = pick(where === "entrance" ? part.entrance_at ?? 0.5 : where ?? 0.5, height === "high" ? 4 : 0);
+        // A name stays clear of the next one along the front.
+        const next = Math.min(1, ...spots.map(q => Math.abs(q - where)).filter(q => q > 0.02)) * (part.to - part.from) * wide, room = Math.min(g.s1 - g.s0, next) - 1, h = Math.min(size || (low ? 2 : 3), Math.max(1, room / (0.68 * text.length)));
         const z = height === "high" ? g.w.top - 1 - h * 0.6 : height === "low" ? floor + ground + 0.6 : low ? head + 1.75 : Math.max(floor + ground * 0.6, g.w.top - 2.6), long = Math.min(room, h * 0.68 * text.length + 1);
-        letters(g.w, clamp(g.s, g.s0 + long / 2 + 0.4, g.s1 - long / 2 - 0.4), z, text, color, h, room, 0.75);
+        letters(g.w, clamp(g.s, g.s0 + long / 2 + 0.4, g.s1 - long / 2 - 0.4), z, text, color, h, room, part.hood && low ? 2.9 : 0.75);
       }
     }
     function letters(w, s, z, text, color, h, room, out) {
       k.sign(w.a, w.b, s, z, Math.min(room, h * 0.9 * text.length + 2), h * 1.5, text, color || "#f2f2f2", out);
+    }
+
+    /** The roof over the pumps of a gas station: a deep edge in the company's color, on posts, and the pumps on their islands. */
+    function pumps() {
+      const edge = mark.runs.map(lineOf).filter(w => w.outer && w.L > 3), top = median(edge.map(w => [median(w.rows.map(r => [r[2], 1])), w.L]));
+      const mid = [0, 1].map(i => edge.reduce((t, w) => t + (w.a[i] + w.b[i]) * w.L, 0) / edge.reduce((t, w) => t + 2 * w.L, 0));
+      const long = edge.reduce((a, b) => (b.L > a.L ? b : a)), e = long.e, n = long.n, [near, half] = [Math.abs((long.a[0] - mid[0]) * n[0] + (long.a[1] - mid[1]) * n[1]), long.L / 2];
+      for (const w of edge) {
+        k.along("plain", mark.color || "#e8e8e6", w.a, w.b, 0, w.L, -0.5, 0.3, top - 2.9, top + 0.4);
+        if (mark.accent) k.along("plain", mark.accent, w.a, w.b, 0, w.L, 0, 0.38, top - 2, top - 0.7);
+        const name = mark.sides?.[0]?.signs?.[0];
+        if (name && w.L > 20) k.sign(w.a, w.b, w.L * 0.12 + 3, top - 1.3, 8, 2.6, name[0], name[1], 0.5);
+      }
+      for (const ring of mark.faces) { // its ceiling
+        const pts = [];
+        for (let i = ring.length - 3; i >= 0; i -= 3) pts.push([ring[i] / 10, ring[i + 1] / 10, top - 2.7]);
+        k.face("plain", "#eeeeea", pts);
+      }
+      const rows = near > 17 ? [-0.5, 0.5] : [0], many = Math.max(2, Math.round(long.L / 24));
+      for (const r of rows) for (let i = 0; i < many; i++) {
+        const u = ((i + 0.5) / many - 0.5) * 2 * half * 0.94, p = [mid[0] + e[0] * u + n[0] * r * near, mid[1] + e[1] * u + n[1] * r * near], z = k.ground(...p);
+        const P = (a, b) => [p[0] + e[0] * a + n[0] * b, p[1] + e[1] * a + n[1] * b];
+        k.along("plain", "#dedfdc", P(-0.5, 0), P(0.5, 0), 0, 1, -0.5, 0.5, z - 2, top - 2.7);
+        k.along("plain", "#b9b6ac", P(-4.5, 0), P(4.5, 0), 0, 9, -1.6, 1.6, z - 2, z + 0.5);
+        k.along("plain", "#f0f0ee", P(-3.9, 0), P(-1.3, 0), 0, 2.6, -0.9, 0.9, z + 0.5, z + 6.4);
+        k.along("plain", mark.accent || "#3a4a86", P(-3.95, 0), P(-1.25, 0), 0, 2.7, -0.95, 0.95, z + 5.2, z + 6.45);
+        k.along("plain", "#23272a", P(-3.6, 0), P(-1.6, 0), 0, 2, -0.94, 0.94, z + 3.4, z + 4.8);
+      }
     }
 
     /** What marks the way in: a tower over the roof, a frame as high as the wall, a gable, a canopy, or only doors. */

@@ -11,7 +11,7 @@ One that stood in 2021 gets its height from the laser survey. A newer one has th
 data/newton/newer-buildings.csv, which names its source. An outline is used only if the 2025 photographs show a roof there, the
 City drew it since, or newer-buildings.csv names it.
 
-hide        source rows of state outlines no longer drawn, because a newer building stands there.
+hide        source rows of state outlines no longer drawn, because a newer building stands there, or a large site has been cleared (data/newton/building-sites.json).
 tiles       by tile, rows as in walk/tiles: [row, "", date of the outline, whose it is, "CITY", rings]. row is 90,000,000 and up.
 heights     [row, height, elevation of its ground, 1 if the height is worked out from its stories], as in walk/heights.json.gz.
 structures  as in walk/fronts/fronts.json.gz: [row, index into its parcels, main, 100, 0].
@@ -142,6 +142,8 @@ def build():
                         tall, high, _ = laid(q)
                         put(q.buffer(0.5, join_style="mitre").intersection(g), n + 1_000_000 * (1 + len(added)), when, "", kind, lot, False, tall > 0.3 and high > 7.5)
                         tally["additions"] += 1
+    for s in json.loads((ROOT / "data/newton/building-sites.json").read_text(encoding="utf-8"))["sites"]:
+        hide.update(s["gone"])                                  # torn down since the state drew it
     marks = shapely.STRtree(new_ground)
     canopy = json.loads(gzip.decompress((OUT / "green/canopy.json.gz").read_bytes()))["rows"]
     at = marks.query(shapely.points([(r[0] / 10, r[1] / 10) for r in canopy]), predicate="dwithin", distance=3)[0]

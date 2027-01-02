@@ -14,7 +14,7 @@ const BAY = 10;
 const STEEL = 0x8f989a, WOOD = 0x8a6a48, CEDAR = 0xa08a6c, GREEN = 0x2f5b45, BLACK = 0x23272a;
 // By kind in newton_walk/details.py KINDS: [post and rail color, mesh color or null, feet between posts].
 const FENCE = [[STEEL, 0x8d9698, 10], [BLACK, 0x23272a, 10], [GREEN, 0x2f5b45, 10], [0x4a5154, null, 8], [CEDAR, null, 8], [0x94765a, null, 8], [0x7d7a70, 0x8b8a84, 10],
-  [0x3f5a34, null, 6], [0x8b8880, null, 6], [BLACK, null, 8]];
+  [0x3f5a34, null, 6], [0x8b8880, null, 6], [BLACK, null, 8], [0x2c5f9c, null, 8]];
 
 /** A fence line cut into bays of about `step` ft: [[x0, y0, x1, y1, feet along at the start], ...]. */
 export function bays(line, step = BAY) {
@@ -256,6 +256,7 @@ export function createDetails(ctx) {
         plank(ax, za + h - 0.2, ay, bx, zb + h - 0.2, by, 0.33, 0.33, c);
         plank(ax, za + 1.3, ay, bx, zb + 1.3, by, 0.16, 0.66, c);
       } else if (kind === 5) plank(ax, za + h / 2, ay, bx, zb + h / 2, by, 0.16, h, frac(ax, ay) < 0.5 ? c : 0x8b6f54);
+      else if (kind === 10) plank(ax, za + h / 2, ay, bx, zb + h / 2, by, 0.12, h, c);
       else if (kind === 7) plank(ax, za + h / 2, ay, bx, zb + h / 2, by, 2.6, h * (0.92 + 0.12 * frac(ax, ay)), frac(bx, ay) < 0.5 ? c : 0x486539);
       else if (kind === 8) plank(ax, za + h / 2 - 0.3, ay, bx, zb + h / 2 - 0.3, by, 1.5, h + 0.6, [0x8b8880, 0x7d7a73, 0x989489][Math.floor(frac(ax, by) * 3)]);
     }

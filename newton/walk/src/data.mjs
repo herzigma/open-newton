@@ -59,7 +59,7 @@ export function joinCells(a, b) {
 export function createData(ctx) {
   const data = {
     manifest: null, terrain: null, viewerTerrain: null,
-    layers: {}, items: new Map(), heights: null, trees: [], stations: [], transit: {}, boundary: null,
+    layers: {}, open: new Set() /* rows of roofs on posts, which one can walk under */, items: new Map(), heights: null, trees: [], stations: [], transit: {}, boundary: null,
     streets: null, nav: null, tiles: new Map(), newer: null,
   };
   // Buildings newer than the state's outlines, from the City's (newton_aerial/newer.py): laid over the tiles, heights and

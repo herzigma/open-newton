@@ -628,7 +628,7 @@ test("malls, plazas and offices are drawn inside their outlines, with windows wh
     assert.equal(m.kind, "commercial", b.name);
     assert.ok(triangles > 20 && triangles < 40000, `${b.name}: ${triangles} triangles`);
     const looks = [b, ...(b.sides || []).flatMap(s => [s, ...(s.fronts || [])])];
-    if (!looks.every(l => /blank|decks|box/.test(l.draw || b.draw))) assert.ok(windows > 2, `${b.name} has no windows`);
+    if (!looks.every(l => /blank|decks|box|pumps/.test(l.draw || b.draw))) assert.ok(windows > 2, `${b.name} has no windows`);
     const high = Math.max(...b.faces.flatMap(f => f.filter((_, i) => i % 3 === 2))) / 10;
     assert.ok(box.max.y - m.level < high + 16, `${b.name} is ${high} ft high and drawn ${(box.max.y - m.level).toFixed(0)}`);
     const wide = Math.max(...b.runs.flatMap(r => [Math.hypot(r[0], r[1]), Math.hypot(r[2], r[3])])) / 10 + 14;

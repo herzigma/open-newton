@@ -31,7 +31,7 @@ FILE = OUT / "ground/details.json.gz"
 LIVE = ROOT / "sources/newton/city-live"
 BIKES = ROOT / "sources/newton/places/bluebikes.json"
 BIKES_URL = "https://gbfs.lyft.com/gbfs/1.1/bos/en/station_information.json"
-KINDS = ("chain link", "black chain link", "green chain link", "pipe rail", "timber rail", "boards", "wire", "hedge", "stone wall", "metal pickets")
+KINDS = ("chain link", "black chain link", "green chain link", "pipe rail", "timber rail", "boards", "wire", "hedge", "stone wall", "metal pickets", "site fence")
 LAMPS = ("Gas Lamp", "Gas Specialty Light", "Electric Specialty Light", "Shoebox Specialty Light")
 THINGS = ("bench", "picnic table", "kiosk", "trail sign", "bike rack", "post box", "flagpole", "drinking fountain", "bin", "signal box", "bike share", "gazebo", "bollard", "mural")
 COURT = ("Tennis", "Basketball", "Pickleball")
@@ -150,6 +150,9 @@ def build():
         near = [len(courts.query(shapely.LineString(a).interpolate(0.5, normalized=True).buffer(16), predicate="intersects")) > 0 for a in held]
         for a, (kind, high) in zip(held, assign([shapely.LineString(a).length for a in held], near, notes)):
             put(kind, high, a)
+    for s in json.loads((ROOT / "data/newton/building-sites.json").read_text(encoding="utf-8"))["sites"]:
+        for a in s["fences"]:
+            put(KINDS.index("site fence"), s["fence_high"], np.reshape(a, (-1, 2)))
     known = shapely.STRtree([line(f[2:]) for f in fences])
     for e, t in tagged:
         b = t.get("barrier")

@@ -99,7 +99,7 @@ export function createMovement(ctx) {
   function tileFootprints(key) {
     const t = ctx.W.tiles.get(key);
     if (!t || !t.data) return;
-    const list = footprintsOf(t.data.b || []);
+    const list = footprintsOf((t.data.b || []).filter(b => !ctx.data.open.has(b[0])));
     footprints.set(key, list);
     wallsKey = "";
   }

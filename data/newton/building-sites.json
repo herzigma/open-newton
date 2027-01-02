@@ -1,0 +1,95 @@
+{
+ "what": "Large sites cleared for building: bare ground where the older records still show lots, lawns or buildings. Local feet; outlines traced from the state's 2025 aerial photographs.",
+ "sites": [
+  {
+   "name": "Pattern District (Northland), Needham and Oak Streets",
+   "outline": [
+    -2361,
+    -9662,
+    -2294,
+    -9682,
+    -2337,
+    -9816,
+    -2374,
+    -9949,
+    -2308,
+    -9996,
+    -2174,
+    -9949,
+    -2161,
+    -9889,
+    -2021,
+    -9898,
+    -1854,
+    -9916,
+    -1714,
+    -9965,
+    -1737,
+    -10082,
+    -1781,
+    -10189,
+    -1841,
+    -10349,
+    -1901,
+    -10469,
+    -1994,
+    -10596,
+    -2054,
+    -10582,
+    -2321,
+    -10529,
+    -2414,
+    -10529,
+    -2714,
+    -10472,
+    -2894,
+    -10422,
+    -2974,
+    -10422,
+    -3054,
+    -10336,
+    -3008,
+    -10242,
+    -2974,
+    -10149,
+    -2788,
+    -10042,
+    -2654,
+    -9929,
+    -2481,
+    -9722
+   ],
+   "fences": [
+    [
+     -1708,
+     -9973,
+     -1736,
+     -10089
+    ],
+    [
+     -1761,
+     -10156,
+     -1781,
+     -10194,
+     -1841,
+     -10356,
+     -1901,
+     -10476,
+     -1990,
+     -10600
+    ]
+   ],
+   "fence_high": 8,
+   "gone": [
+    427992
+   ],
+   "note": "The old buildings came down and the ground was cleared; the Saco-Pettee mill is being turned into apartments and has lost its north wing. The blue fence runs along Needham Street. New buildings are going up and are not drawn.",
+   "source": "Northland news post; Mapillary photo, May 2025, by Lanka6359; MassGIS aerial photographs, spring 2025",
+   "url": "https://northland.com/?p=21356",
+   "also": [
+    "https://www.mapillary.com/app/?lat=42.3083&lng=-71.2155&z=18",
+    "https://www.boston.com/news/the-boston-globe/2026/06/05/heres-how-newtons-822-unit-housing-development-finally-happened/"
+   ]
+  }
+ ]
+}

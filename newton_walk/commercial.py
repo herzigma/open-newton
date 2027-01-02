@@ -13,9 +13,9 @@ compass bearing the side looks to, and `fronts`, if it is a row of unlike ones, 
 its share `to` of the side's width. A look is made of
 
     wall, color, trim      what the wall is made of (a word of WALLS in landmarks.mjs), and its colors
-    draw                   glass, ribbon, curtain, banks, single, shops, box, blank or decks (see PATTERNS here)
+    draw                   glass, ribbon, curtain, banks, single, shops, box, blank, decks, or pumps for the roof over a gas station's pumps
     street                 the same for the ground floor, where it differs; also "parking"
-    street_wall, street_color, glass, accent, awning, canopy, unit (ft to a shopfront), raise (ft it stands over the roof)
+    street_wall, street_color, glass, accent, awning, hood (a sloped false roof over shop windows), canopy, unit (ft to a shopfront), raise (ft it stands over the roof)
     entrance               tower, portal, gable, canopy or plain, with entrance_at (0 to 1), entrance_wide, entrance_color
     signs                  [name, color of the letters, place: 0 to 1 or "entrance", height of the letters in ft, "high" or "low" on the wall]
     back, back_look        the pattern of the walls on no side, and what else differs there (levels: the decks of a garage)
@@ -35,7 +35,7 @@ from newton_walk import OUT, SCHEMA
 from newton_walk.landmarks import HEIGHTS, PARTS, flat, outlines, structures, tenths
 
 TABLE, FILE, COLORS = ROOT / "data/newton/commercial-buildings.json", OUT / "fronts/commercial.json.gz", OUT / "fronts/roof-colors.json.gz"
-PATTERNS = {"glass", "ribbon", "curtain", "banks", "single", "shops", "box", "blank", "decks"}
+PATTERNS = {"glass", "ribbon", "curtain", "banks", "single", "shops", "box", "blank", "decks", "pumps"}
 STREET, ENTRANCES = PATTERNS | {"parking", ""}, {"tower", "portal", "gable", "canopy", "plain"}
 
 

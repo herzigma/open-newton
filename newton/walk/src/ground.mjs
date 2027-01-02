@@ -152,7 +152,7 @@ export function createGround(ctx) {
     ground.userData.parcels = t.data.p;
     ground.receiveShadow = true;
     group.add(ground);
-    footprints.set(t.key, t.data.b.map(b => {
+    footprints.set(t.key, t.data.b.filter(b => !data.open.has(b[0])).map(b => {
       const rings = b[5].flat(1);
       let l = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
       for (const ring of rings)

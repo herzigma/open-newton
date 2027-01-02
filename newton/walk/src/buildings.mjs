@@ -91,7 +91,11 @@ export function createBuildings(ctx) {
       .catch(err => console.warn("Newton sign names not loaded; sign boards stay plain.", err)),
     fetch(LANDMARKS).then(gunzip).then(setLandmarks)
       .catch(err => console.warn("Newton landmarks not loaded; they are drawn by the general rules.", err)),
-    commerce.then(doc => doc && setCommercial(doc)),
+    commerce.then(doc => {
+      if (!doc) return;
+      setCommercial(doc);
+      for (const m of doc.buildings) if (m.draw === "pumps") data.open.add(m.row);
+    }),
   ]);
 
   // ---------- relief near the walker ----------

@@ -18,6 +18,7 @@ cars    [x, y, heading x 1000, draw]: places a car fits in a driveway. draw is 0
         share `fill` gives the hour. Each row after the first is the difference from the one before. Which house has a car out is illustration, never what a photograph showed.
 """
 import argparse
+import json
 import math
 import zlib
 from collections import Counter, defaultdict
@@ -227,6 +228,7 @@ def build(box=None, save=True):
 
     # ---- what it is made of ----
     kinds = [surface(g) for g in whole]
+    whole, kinds, green = cleared(whole, kinds, green)
 
     # ---- places for cars ----
     sidewalks = common.read_gz(OUT / "ground/sidewalks.json.gz")
@@ -358,6 +360,18 @@ def places(g, walks, curbs):
             taken.append(body)
             out.append((x, y, turn + (math.pi if draw(x, y, 7) < 350 else 0)))
     return out
+
+
+def cleared(whole, kinds, green):
+    """The same with each large building site (data/newton/building-sites.json) one stretch of bare ground."""
+    import numpy as np
+    import shapely
+    for s in json.loads((ROOT / "data/newton/building-sites.json").read_text(encoding="utf-8"))["sites"]:
+        g = shapely.Polygon(np.reshape(s["outline"], (-1, 2)))
+        out = lambda q: shapely.intersection(q, g).area < 0.5 * q.area  # noqa: E731, B023
+        kept = [(q, k) for q, k in zip(whole, kinds) if out(q)]
+        whole, kinds, green = [q for q, _ in kept] + [g], [k for _, k in kept] + [KINDS.index("gravel")], [q for q in green if out(q)]
+    return whole, kinds, green
 
 
 def check():
