@@ -15,6 +15,7 @@ import {shellMeshes} from "../newton/walk/src/shell.mjs";
 import {along, driveGraph, furniturePlan, levelAlong, lotPlan, measure, onRoad, parkingLines, polygonIndex, recordedPoles, signalPhase, signalPlan, stallPlan, stopPlan} from "../newton/walk/src/life-streets.mjs";
 import {thingModel} from "../newton/walk/src/play.mjs";
 import {bays, guardModel, thingModel as detailModel} from "../newton/walk/src/details.mjs";
+import {cut, mausoleum, shaft, stoneModel} from "../newton/walk/src/graves.mjs";
 import {ANIMALS, animalParts} from "../newton/walk/src/wildlife.mjs";
 import {norm, rankSpots} from "../newton/walk/src/search.mjs";
 import {atHour, clockAt, hourly, hourName, hourShare, overnightBan, taken} from "../newton/walk/src/traffic.mjs";
@@ -387,6 +388,31 @@ test("fences, benches and animals can be drawn, and a curb stops at a driveway",
     sound(body), sound(head);
   }
   assert.deepEqual(Object.keys(load("walk/wildlife.json.gz").cells).filter(k => k !== "turkey").sort(), Object.keys(ANIMALS).sort());
+});
+
+test("headstones stand on the grass of their cemeteries, as many in the old grounds as are on record", async t => {
+  const d = load("walk/graves.json.gz"), record = JSON.parse(readFileSync(new URL("../data/newton/burying-grounds.json", import.meta.url))).grounds, kinds = new Set(), roads = load("walk/ground/pavement.json.gz").cells.flatMap(c => c[2]).map(g => g[0]);
+  for (const [name, g] of Object.entries(record)) assert.equal(d.stones[name], g.stones + g.obelisks.length, name);
+  const boxes = roads.map(r => [Math.min(...r.filter((_, i) => i % 2 === 0)), Math.max(...r.filter((_, i) => i % 2 === 0)), Math.min(...r.filter((_, i) => i % 2)), Math.max(...r.filter((_, i) => i % 2)), r]);
+  let n = 0, onRoad = 0;
+  for (const [i, j, ...v] of d.cells) {
+    const near = boxes.filter(b => b[0] < (i + 1) * 2500 && b[1] > i * 2500 && b[2] < (j + 1) * 2500 && b[3] > j * 2500);
+    for (let k = 0; k < v.length; k += 7, n++) {
+      const x = i * 2500 + v[k], y = j * 2500 + v[k + 1];
+      kinds.add(cut(v[k + 2] / 10, v[k + 5] / 10, v[k + 6], (n % 10) / 10));
+      if (near.some(b => inRings(x, y, [b[4]]))) onRoad++;
+    }
+  }
+  assert.ok(n > 20000 && onRoad === 0, `${onRoad} of ${n} stones stand in a road`);
+  const THREE = await import("../viewer/node_modules/three/build/three.module.js").catch(() => null);
+  if (!THREE) return t.skip("needs npm ci --prefix viewer");
+  for (const kind of kinds) {
+    const g = stoneModel(THREE, kind);
+    g.computeBoundingBox();
+    const {min, max} = g.boundingBox;
+    assert.ok(g.attributes.position.array.every(Number.isFinite) && min.y < 0 && Math.abs(max.y - 1) < 0.02 && max.x - min.x < 1.001, `a ${kind} is one foot high and wide`);
+  }
+  for (const parts of [mausoleum(THREE, 14, 19, 13), shaft(THREE, 7.5, 28)]) for (const g of parts) assert.ok(g.attributes.position.array.every(Number.isFinite));
 });
 
 // ---- roads, tracks and bridges at their own heights ----

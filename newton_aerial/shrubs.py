@@ -4,7 +4,7 @@
     python -m newton_aerial.shrubs --check    # check the committed file; standard library only
 
 A hedge was green and bright in the infrared before the leaves came out, like a pine, but the laser found it between 1.5 and
-13 ft high. Those within 70 ft of a building are kept, or 45 ft of a street; deeper in the woods nobody walks by. Each patch is filled with round shrubs, the largest that fit first, so a hedge comes out as a row of them. Shrubs
+13 ft high. Those within 70 ft of a building are kept, or 45 ft of a street, or in a cemetery; deeper in the woods nobody walks by. Each patch is filled with round shrubs, the largest that fit first, so a hedge comes out as a row of them. Shrubs
 that lose their leaves do not show in the photographs, so there are more than these.
 
 rows    by 250 ft square: [east, north, x, y, width, height, x, y, ...]. east and north count squares; x and y are feet inside
@@ -14,7 +14,7 @@ import argparse
 from collections import defaultdict
 
 from newton_aerial import CREDIT, ROOT
-from newton_streets import OSM_OUT, common
+from newton_streets import CITY_OUT, OSM_OUT, common
 from newton_walk import OUT, SCHEMA
 
 FILE, CELL, BLOCK = OUT / "green/shrubs.json.gz", 250, 1000
@@ -43,6 +43,9 @@ def build():
     for f in common.read_gz(OSM_OUT / "streets.json.gz")["features"]:
         for g in f["g"] if f["kind"] == "line" else []:
             cv2.polylines(beside, [spot(np.reshape(g, (-1, 2)) / 10)], False, 1, 24)
+    for f in common.read_gz(CITY_OUT / "cemeteries.json.gz")["features"]:
+        for g in f["g"]:
+            cv2.fillPoly(beside, [spot(np.reshape(g[0] if isinstance(g[0], list) else g, (-1, 2)) / 10)], 1)
     yy, xx = np.mgrid[-6:7, -6:7]
     for r in range(0, H, BLOCK):
         for c in range(0, W, BLOCK):

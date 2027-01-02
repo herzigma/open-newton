@@ -1,0 +1,22 @@
+{
+ "what": "Newton's three colonial and early burying grounds, as their National Register forms describe them. The laser survey and the aerial photographs are too coarse for thin slates, so newton_aerial/graves.py lays out as many stones as are on record, in rows running north and south, facing west. Keyed by the City's name for each.",
+ "monuments": [
+  {"name": "Soldiers' Monument, 1864", "at": [-386, -1618], "high": 28, "wide": 7.5,
+   "source": "S. F. Smith, History of Newton, Massachusetts, 1880, page 591: \"an octagonal shaft of Quincy granite, resting upon a die and plinth of the same material\", twenty-eight feet high. Place: the state's 2025 aerial photograph, at the point MassGIS gives for NWT.979. Its width is an estimate.",
+   "url": "https://archive.org/details/historyofnewtonm00smit_0"}
+ ],
+ "grounds": {
+  "East Parish Burying Ground": {
+   "walls": {"sides": ["north", "east", "south", "west"], "high": 2.2, "gates": ["west", "south"]}, "stones": 415, "slate": 340, "marble": 55, "other": 20, "obelisks": [[9, "highest"]], "tombs": {"count": 4, "where": "west", "front": "granite"},
+   "source": "National Register form, 1983: 340 west-facing slates \"mostly in relatively straight lines with numerous gaps\" in the sections of 1660 and 1701, 75 markers in the addition of 1834, four sealed tombs in the toe of the western slope, and a marble obelisk at the highest point for the meeting house of 1660, and a dry stone wall all round with a gate on each street. The height of the wall and of the obelisk, and the split of the 75 into marble and other stone, are estimates.",
+   "url": "https://npgallery.nps.gov/NRHP/GetAsset/NRHP/83004010_text"},
+  "River St Cemetery": {
+   "name": "West Parish Burying Ground", "walls": {"sides": ["south", "east"], "high": 2.8, "gates": ["south"]}, "stones": 170, "slate": 111, "marble": 56, "other": 3, "obelisks": [[5, "north"]], "tombs": {"count": 10, "where": "northeast", "front": "granite"},
+   "source": "National Register form, 2004: about 170 headstones and small monuments, 111 of them slate and 56 marble, most facing west in rough rows running north and south; ten attached mound tombs with granite lintels in the northeast corner; a fieldstone wall 30 to 36 in. high on the south and east",
+   "url": "https://npgallery.nps.gov/GetAsset/2bb7e00c-86f8-4f09-91e9-801ac89f633d"},
+  "Evergreen St Cemetery": {
+   "name": "South Burying Ground", "walls": {"sides": ["east"], "high": 2, "gates": ["east"]}, "stones": 165, "slate": 55, "marble": 109, "other": 1, "obelisks": [[4, "middle"], [5, "middle"], [6, "middle"], [7, "middle"], [8, "middle"]], "tombs": {"count": 8, "where": "southeast", "front": "brick"},
+   "source": "National Register form, 2004: 165 standing headstones, about 55 slate and 110 marble, most facing west; five marble obelisks 4 to 8 ft tall; eight attached mound tombs with brick fronts to the west in the southeast quadrant; a dry-laid fieldstone wall about 24 in. high on the east, with the gate near its middle",
+   "url": "https://npgallery.nps.gov/NRHP/GetAsset/NRHP/04001256_text"}
+ }
+}

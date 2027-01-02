@@ -115,6 +115,13 @@ def build():
             add(f["p"]["NAME"], "School", *f["g"][0], 0)
     for f in common.read_gz(CITY_OUT / "facilities.json.gz")["features"]:
         add(f["p"]["NAME"], {"Rec": "Recreation", "Muni": "City building", "FireSta": "Fire station", "Library": "Library", "Police": "Police"}.get(f["p"]["TYPE"], "City building"), *f["g"][0], 0)
+    # Calvary lies in Waltham for the most part, and OpenStreetMap's point for it does too.
+    for f in common.read_gz(CITY_OUT / "cemeteries.json.gz")["features"]:
+        if f["p"]["NAME"] in ("Calvary Cemetery", "Mount Benedict Cemetery"):
+            p = shapely.Polygon(np.reshape(f["g"][0] if not isinstance(f["g"][0][0], list) else f["g"][0][0], (-1, 2))).representative_point()
+            add(f["p"]["NAME"], "Cemetery", round(p.x), round(p.y), 2)
+    for name, x, y, *_ in common.read_gz(OUT / "graves.json.gz")["monuments"]:
+        add(name, "Monument", x, y, 2)
     _, els = load_extract()
     for e in sorted(els, key=lambda e: (e["type"], e["id"])):
         t, kind = e.get("tags", {}), None

@@ -135,6 +135,8 @@ export function createData(ctx) {
       }));
       // Fences, storm drains, benches, lamps and the like (newton_walk/details.py).
       tasks.push(getJSON("data/newton/walk/ground/details.json.gz").then(d => (raw.details = d)));
+      // Headstones, tombs and the walls of the old burying grounds (newton_aerial/graves.py).
+      tasks.push(getJSON("data/newton/walk/graves.json.gz").then(d => (raw.graves = d)));
       // Where people have logged geese, turkeys and the rest (newton_walk/wildlife.py).
       tasks.push(getJSON("data/newton/walk/wildlife.json.gz").then(d => (raw.wildlife = d)));
       tasks.push(getJSON("data/newton/walk/traffic.json.gz").then(d => (raw.traffic = d)));

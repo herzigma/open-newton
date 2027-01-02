@@ -67,7 +67,7 @@ export function createBuildings(ctx) {
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
   };
   for (const m of Object.values(materials)) m.userData.shared = true;
-  let walls = null, stonework = null;
+  let walls = null, stonework = null, tombs = null;
   const byTile = new Map(), plansByTile = new Map();
   let fronts = null, index = null;
   let signs = [], shapes = new Map();
@@ -218,11 +218,13 @@ export function createBuildings(ctx) {
     const group = new THREE.Group();
     let planned = [];
     let rest = t.data.b;
+    tombs ??= new Set(((data.layers.graves && data.layers.graves.tombs) || []).map(g => g[0]));
     if (style.name === "illustrated" && fronts) {
       walls ??= createWallMaterials(THREE, ctx.renderer);
       index ??= data.streets ? streetIndex(data.streets.paths) : null;
       rest = [];
       for (const b of t.data.b) {
+        if (tombs.has(b[0])) continue;                            // a mausoleum, drawn by graves.mjs
         const box = boxOf(b, data.heights, ground, data.terrain.over);
         const p = plan(b, box, fronts.get(b[0]), ground, index, shapes.get(b[0]), joinedTo(b, t.data.b, o => boxOf(o, data.heights, ground, data.terrain.over).top));
         if (!p) {

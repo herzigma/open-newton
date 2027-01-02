@@ -166,7 +166,7 @@ export function createUI(ctx) {
     const name = w ? (w.off === true ? "Off " : "") + w.name : village ? village.name : "";
     const where = [village && w ? village.name : "", w ? w.where : ""].filter(Boolean).join(" · ");
     const flow = w && !w.off && life && life.streetAt ? trafficLine(life.streetAt(p.x, p.y, w.name), hourName) : "";
-    const note = ctx.get("details").near(p.x, p.y) || "";
+    const note = ctx.get("details").near(p.x, p.y) || ctx.get("graves").near(p.x, p.y) || "";
     const key = name + "|" + where + "|" + flow + "|" + note;
     if (key === signed) return;
     signed = key;

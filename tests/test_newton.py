@@ -34,7 +34,7 @@ class Data(unittest.TestCase):
                      ["-m", "newton_walk.skyline", "--check"], ["-m", "newton_walk.grades", "--check"], ["-m", "newton_walk.landmarks", "--check"], ["-m", "newton_walk.commercial", "--check"],
                      ["-m", "newton_walk.curbs", "--check"], ["-m", "newton_walk.traffic", "--check"], ["-m", "newton_walk.play", "--check"], ["-m", "newton_walk.places", "--check"], ["-m", "newton_walk.historic", "--check"],
                      ["-m", "newton_walk.details", "--check"], ["-m", "newton_walk.wildlife", "--check"], ["-m", "newton_aerial.colors", "--check"], ["-m", "newton_aerial.driveways", "--check"],
-                     ["-m", "newton_aerial.newer", "--check"], ["-m", "newton_aerial.shrubs", "--check"],
+                     ["-m", "newton_aerial.newer", "--check"], ["-m", "newton_aerial.shrubs", "--check"], ["-m", "newton_aerial.graves", "--check"],
                      ["-m", "newton_lidar.measure", "--check"]):
             with self.subTest(check=args[1]):
                 r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
